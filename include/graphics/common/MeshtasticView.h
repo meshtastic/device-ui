@@ -40,6 +40,7 @@ class MeshtasticView : public DeviceGUI
         eHoldingBootLogo,
         eEnterProgrammingMode,
         eProgrammingMode,
+        eConnectScreen,
         eWaitingForReboot,
         eScreenSavingBoot,
         eBootScreenDone,

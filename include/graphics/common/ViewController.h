@@ -12,6 +12,14 @@ class ViewController
   public:
     ViewController();
     virtual void init(MeshtasticView *gui, IClientBase *_client);
+    /**
+     * @brief take over a client that is already connected
+     *
+     * Used by the connect screen: it pre-connects the client on a worker and
+     * hands it over, so neither init() nor connect() is called here. Session
+     * state is reset and the persistent log is not re-initialised.
+     */
+    virtual void attachClient(MeshtasticView *gui, IClientBase *connectedClient);
     virtual void runOnce(void);
     virtual bool sleep(int16_t pin);
     virtual void processEvent(void);

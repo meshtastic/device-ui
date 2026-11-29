@@ -36,8 +36,14 @@
 #include "util/About.h"
 #include "util/FileLoader.h"
 #include "util/ILog.h"
+#include "util/HeapProbe.h" // TEMP DIAGNOSTIC
 #include "util/ISpiLock.h"
 #include "util/KeyFingerprint.h"
+#include "comms/BluetoothClient.h"
+#include "comms/UARTClient.h"
+#include "comms/WLANClient.h"
+#include "comms/LinuxSerialClient.h"
+#include "comms/EthClient.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -444,7 +450,12 @@ void TFTView_320x240::init(IClientBase *client)
         },
         LV_EVENT_SCREEN_LOAD_START, NULL);
 
-    lv_timer_create(timer_event_programming_mode, 3000, NULL); // timer for programming mode button active
+    if (client && !client->isStandalone()) {
+       lv_timer_create(timer_event_programming_mode, 3000, NULL); // timer for programming mode button active
+    }
+    else {
+        lv_timer_create(timer_event_connect_screen, 3000, NULL); // wait 3s to show boot screen
+    }
 }
 
 /**
@@ -452,6 +463,8 @@ void TFTView_320x240::init(IClientBase *client)
  */
 bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
 {
+    // the connect screen replaced the version with "Connecting to <endpoint>"
+    updateBootMessage(firmware_version);
     if (uiconfig.version == 1) {
         ILOG_INFO("setupUIConfig version %d", uiconfig.version);
         db.uiConfig = uiconfig;
@@ -481,8 +494,10 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
     state = MeshtasticView::eSetupUIConfig;
 
     // now we have set language, continue creating all screens
+    HeapProbe::probe("before init_screens");
     if (!screensInitialised)
         init_screens();
+    HeapProbe::probe("after init_screens");
 
     // set language
     setLanguage(db.uiConfig.language);
@@ -492,6 +507,7 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
 
     // set theme
     setTheme(db.uiConfig.theme);
+    HeapProbe::probe("after setTheme");
 
     // grey out bell until we got the ringtone (0 = silent)
     Themes::recolorButton(objects.home_bell_button, false);
@@ -546,6 +562,7 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
     setBellText(db.uiConfig.banner_enabled, db.uiConfig.alert_enabled);
 
     // check SD card
+    HeapProbe::probe("before updateSDCard");
     updateSDCard();
 
     // function callback for the map panel node symbol
@@ -1772,6 +1789,60 @@ void TFTView_320x240::timer_event_shutdown(lv_timer_t *timer)
 #else
     // TODO: implement for other platforms
 #endif
+}
+
+void TFTView_320x240::timer_event_connect_screen(lv_timer_t *timer)
+{
+    // one shot: the delay is only there to keep the boot logo up for a moment.
+    // Running again would create a second connect screen and wire it twice.
+    lv_timer_delete(timer);
+
+    if (THIS->state == eBooting)
+        THIS->state = MeshtasticView::eBootScreenDone;
+    if (!THIS->hasClient()) {
+        create_screen_connect_screen();
+        loadScreen(SCREEN_ID_CONNECT_SCREEN);
+        THIS->state = MeshtasticView::eConnectScreen;
+
+        if (!THIS->connectScreen)
+            THIS->connectScreen = std::make_unique<ConnectScreen>(static_cast<ConnectSink &>(*THIS));
+        THIS->connectScreen->attach();
+    }
+}
+
+/**
+ * @brief the connect screen pre-connected a client: take ownership and continue
+ *
+ * The screen itself is already gone (ConnectScreen loaded the boot screen and
+ * deleted its objects before calling this). Setting eBootScreenDone lets the
+ * controller request the config and the normal setupUIConfig flow take over.
+ */
+void TFTView_320x240::onClientReady(IClientBase *client)
+{
+    ILOG_INFO("connect screen: handing over connected client");
+    HeapProbe::probe("client ready");
+    setAttachedClient(client);
+    controller->attachClient(this, client);
+    state = MeshtasticView::eBootScreenDone;
+}
+
+void TFTView_320x240::requestConnectingScreen(const char *target)
+{
+    // lv_screen_load() switches synchronously, so every screen event of the connect
+    // screen is delivered before it is deleted. The generated loadScreen() starts a
+    // 200 ms animation that keeps a pointer to the outgoing screen alive.
+    //
+    // The config download of the new client takes several seconds, which used to be a
+    // black screen. Show the boot screen with its version label replaced by the endpoint
+    // instead - setupUIConfig() restores the version when the config arrives, and a link
+    // that drops during the download reports over the same label.
+    if (objects.boot_screen && objects.firmware_label && target && *target &&
+        !lv_obj_has_flag(objects.firmware_label, LV_OBJ_FLAG_HIDDEN)) {
+        updateBootMessage(target);
+        lv_screen_load(objects.boot_screen);
+    } else {
+        lv_screen_load(objects.blank_screen);
+    }
 }
 
 void TFTView_320x240::timer_event_programming_mode(lv_timer_t *timer)
@@ -7306,6 +7377,9 @@ void TFTView_320x240::screenSaving(bool enabled)
             }
             screenLocked = false;
             restoreActivePanelFocus();
+        } else if (state == MeshtasticView::eConnectScreen) {
+            ILOG_DEBUG("showing connect screen");
+            lv_screen_load_anim(objects.connect_screen, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
         } else {
             ILOG_DEBUG("showing boot screen");
             setInputGroup(defaultPanelGroup);
@@ -9050,11 +9124,26 @@ bool TFTView_320x240::updateSDCard(void)
     formatSD = false;
     sdStatsPolls = 0; // a fresh detection gets a fresh poll budget
     mapStylesScanned = false;
+#if defined(ARDUINO_ARCH_ESP32)
+    // mounting + reading the card needs a contiguous internal (DMA-capable) block; on the
+    // RAM-tight ESP32-C5 the full UI can leave none, and FatFs then aborts inside an SPI DMA
+    // read. Skip SD rather than crash.
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) < 16384) {
+        ILOG_WARN("SD skipped: internal largest-free-block %u < 16384",
+                  (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        cardDetected = false;
+        return false;
+    }
+#endif
+    HeapProbe::probe("before createStorage");
     if (!storage)
         storage = createStorage().release();
+    HeapProbe::probe("after createStorage");
 
     ILOG_DEBUG("init SDCard");
+    HeapProbe::probe("before mount");
     IStorage::Status status = storage->mount();
+    HeapProbe::probe("after mount");
     cardDetected = status == IStorage::Status::Ok;
 
     if (!storage->hasSlot()) {
@@ -9237,6 +9326,13 @@ void TFTView_320x240::updateFreeMem(void)
 void TFTView_320x240::task_handler(void)
 {
     MeshtasticView::task_handler();
+
+    // scan and pre-connect results are applied on the UI thread only
+    if (connectScreen && state == MeshtasticView::eConnectScreen) {
+        connectScreen->tick();
+        if (connectScreen->handedOver())
+            connectScreen.reset();
+    }
 
     if (screensInitialised) {
 

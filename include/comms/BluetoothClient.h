@@ -1,8 +1,16 @@
 #pragma once
 
+#include "comms/ScanWorker.h"
 #include "comms/SerialClient.h"
 #include <atomic>
 #include <time.h>
+
+// Two arduino-esp32 BLE APIs exist: the unified backend-agnostic BLE.h umbrella
+// (arduino-esp32 >= 4.0) and the classic BLEDevice/NimBLE API (3.x). HAVE_BLE_CLIENT
+// selects the unified one when <BLE.h> is present; otherwise the classic one is used.
+#if defined(ARCH_ESP32) && __has_include(<BLE.h>)
+#define HAVE_BLE_CLIENT 1
+#endif
 
 #if defined(ARCH_ESP32)
 #include <deque>
@@ -12,14 +20,24 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#ifdef HAVE_BLE_CLIENT
 #include <BLE.h>
+#else
+#include <BLEAdvertisedDevice.h>
+#include <BLEClient.h>
+#include <BLERemoteCharacteristic.h>
+#include <BLEScan.h>
+#include <BLESecurity.h>
+#include <BLEUUID.h>
+#endif
 #endif
 
 /**
  * @brief PhoneAPI over BLE, built on the SerialClient framing/queue machinery.
  *
- * Uses the arduino-esp32 >= 3.x core BLE API (BLE.h, backend-agnostic: NimBLE
- * on C5/S3, Bluedroid on ESP32). An internal worker task scans, connects,
+ * Uses the arduino-esp32 core BLE API: the unified BLE.h umbrella on >= 4.0
+ * (backend-agnostic: NimBLE on C5/S3, Bluedroid on ESP32) or the classic
+ * BLEDevice/NimBLE API on 3.x. An internal worker task scans, connects,
  * pairs (Keyboard/PassKey, default PIN 123456) and drains the fromRadio
  * characteristic into a byte ring; the base class task_loop picks the frames
  * up here: receive() re-attaches the 4-byte envelope header the base
@@ -44,6 +62,16 @@ class BluetoothClient : public SerialClient
     void setDeviceName(const std::string &name);
     // peer pairing PIN, default 123456
     void setPasskey(uint32_t passkey);
+
+    // --- IConfigurableParams ---
+    const std::vector<ParamSpec> &paramSpec(void) const override;
+    bool setParams(const NVL &params) override;
+    NVL getParams(void) const override;
+    bool scanSupported(void) override;
+    bool startScan(void) override;
+    bool scanRunning(void) override;
+    std::vector<ScanResult> scanResults(void) override;
+    void cancelScan(void) override;
 #endif
 
   protected:
@@ -63,15 +91,24 @@ class BluetoothClient : public SerialClient
     void push_rx(std::vector<uint8_t> &&frame);
     void start_stack(void);
     void stop_stack(void);
+    void scanJob(std::vector<ScanResult> &results, const std::atomic<bool> &cancel);
     // setConnectionStatus + one INFO line per phase change
     void phase(ConnectionStatus status, const char *detail);
 
+    // GATT handles: value types on the 4.0 unified API, pointers on the 3.x classic API.
+#ifdef HAVE_BLE_CLIENT
     BLEClient m_client;
     BLERemoteCharacteristic m_toRadio;
     BLERemoteCharacteristic m_fromRadio;
     BLERemoteCharacteristic m_fromNum;
+#else
+    BLEClient *m_client = nullptr;
+    BLERemoteCharacteristic *m_toRadio = nullptr;
+    BLERemoteCharacteristic *m_fromRadio = nullptr;
+    BLERemoteCharacteristic *m_fromNum = nullptr;
+#endif
 
-    std::mutex m_mutex; // guards m_rx, m_tx, m_name, m_passkey
+    mutable std::mutex m_mutex; // guards m_rx, m_tx, m_name, m_passkey
     std::deque<std::vector<uint8_t>> m_rx;
     std::deque<std::vector<uint8_t>> m_tx;
     size_t m_rxPartial = 0; // bytes of m_rx.front() already handed to the base class
@@ -92,5 +129,7 @@ class BluetoothClient : public SerialClient
     uint8_t m_consecutiveFails = 0;
     std::string m_lastPhase;
     TaskHandle_t m_taskHandle = nullptr;
+
+    ScanWorker m_scan;
 #endif
 };

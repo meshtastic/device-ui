@@ -1074,6 +1074,88 @@ void remove_style_tab_style(lv_obj_t *obj) {
 };
 
 //
+// Style: ConnectScreenStyle
+//
+
+void init_style_connect_screen_style_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(0x202020));
+};
+
+lv_style_t *get_style_connect_screen_style_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_connect_screen_style_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void add_style_connect_screen_style(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_connect_screen_style_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+void remove_style_connect_screen_style(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_connect_screen_style_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+};
+
+//
+// Style: ConnectButtonStyle
+//
+
+void init_style_connect_button_style_MAIN_DEFAULT(lv_style_t *style) {
+    lv_style_set_bg_color(style, lv_color_hex(0x606060));
+    lv_style_set_bg_image_recolor_opa(style, 255);
+    lv_style_set_bg_image_recolor(style, lv_color_hex(0xf0f0f0));
+    lv_style_set_shadow_width(style, 5);
+    lv_style_set_shadow_ofs_x(style, 2);
+    lv_style_set_shadow_opa(style, 127);
+    lv_style_set_shadow_color(style, lv_color_hex(0xbbad16));
+    lv_style_set_shadow_spread(style, 2);
+    lv_style_set_border_color(style, lv_color_hex(0xe6e5b4));
+    lv_style_set_border_width(style, 1);
+};
+
+lv_style_t *get_style_connect_button_style_MAIN_DEFAULT() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_connect_button_style_MAIN_DEFAULT(style);
+    }
+    return style;
+};
+
+void init_style_connect_button_style_MAIN_PRESSED(lv_style_t *style) {
+    lv_style_set_outline_width(style, 2);
+    lv_style_set_outline_color(style, lv_color_hex(0xe6e5b4));
+};
+
+lv_style_t *get_style_connect_button_style_MAIN_PRESSED() {
+    static lv_style_t *style;
+    if (!style) {
+        style = (lv_style_t *)lv_malloc(sizeof(lv_style_t));
+        lv_style_init(style);
+        init_style_connect_button_style_MAIN_PRESSED(style);
+    }
+    return style;
+};
+
+void add_style_connect_button_style(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_add_style(obj, get_style_connect_button_style_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_add_style(obj, get_style_connect_button_style_MAIN_PRESSED(), LV_PART_MAIN | LV_STATE_PRESSED);
+};
+
+void remove_style_connect_button_style(lv_obj_t *obj) {
+    (void)obj;
+    lv_obj_remove_style(obj, get_style_connect_button_style_MAIN_DEFAULT(), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_remove_style(obj, get_style_connect_button_style_MAIN_PRESSED(), LV_PART_MAIN | LV_STATE_PRESSED);
+};
+
+//
 //
 //
 
@@ -1108,6 +1190,8 @@ void add_style(lv_obj_t *obj, int32_t styleIndex) {
         add_style_statistics_table_style,
         add_style_map_arrow_style,
         add_style_tab_style,
+        add_style_connect_screen_style,
+        add_style_connect_button_style,
     };
     add_style_funcs[styleIndex](obj);
 }
@@ -1143,6 +1227,8 @@ void remove_style(lv_obj_t *obj, int32_t styleIndex) {
         remove_style_statistics_table_style,
         remove_style_map_arrow_style,
         remove_style_tab_style,
+        remove_style_connect_screen_style,
+        remove_style_connect_button_style,
     };
     remove_style_funcs[styleIndex](obj);
 }

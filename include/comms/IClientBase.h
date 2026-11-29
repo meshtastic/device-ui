@@ -1,5 +1,6 @@
 #pragma once
 
+#include "comms/IConfigurableParams.h"
 #include "mesh-pb-constants.h"
 #include "stdint.h"
 #include <functional>
@@ -11,7 +12,7 @@
  * @tparam T
  */
 
-class IClientBase
+class IClientBase : public IConfigurableParams
 {
   public:
     enum ConnectionStatus { eDisconnected = 0, eConnected, eConnecting, eDisconnecting, eError };

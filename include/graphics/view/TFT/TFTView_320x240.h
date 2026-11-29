@@ -4,6 +4,7 @@
 #include "graphics/common/MeshtasticView.h"
 #include "graphics/common/NodeStore.h"
 #include "graphics/common/VisibleNodeIndex.h"
+#include "graphics/view/TFT/ConnectScreen.h"
 #include "graphics/view/TFT/VirtualNodeList.h"
 #include "input/policy/InputTypes.h"
 #include "meshtastic/clientonly.pb.h"
@@ -48,7 +49,7 @@ class GroupGuard
  * Note: due to static callbacks in lvgl this class is modelled as
  *       a singleton with static callback members
  */
-class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
+class TFTView_320x240 : public MeshtasticView, private NodeListActionSink, private ConnectSink
 {
   public:
     void init(IClientBase *client) override;
@@ -294,6 +295,9 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     DisplayDriverConfig::scrollbar_mode_t navigationScrollbarMode = DisplayDriverConfig::scrollbar_mode_t::AUTO;
 
     void enterProgrammingMode(void);
+    // ConnectSink: the connect screen hands over a client that is already connected
+    void onClientReady(IClientBase *client) override;
+    void requestConnectingScreen(const char *target) override;
     void updateTheme(void);
     void ui_events_init(void);
     void ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp);
@@ -406,6 +410,7 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     // lvgl timer callbacks
     static void timer_event_reboot(lv_timer_t *timer);
     static void timer_event_shutdown(lv_timer_t *timer);
+    static void timer_event_connect_screen(lv_timer_t *timer);
     static void timer_event_programming_mode(lv_timer_t *timer);
 
     // lvgl event callbacks
@@ -616,6 +621,7 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     NodeStore nodeStore;
     VisibleNodeIndex visibleNodes;
     std::unique_ptr<VirtualNodeList> virtualNodeList;
+    std::unique_ptr<ConnectScreen> connectScreen;
     uint32_t publishedMapFilterGeneration = 0;
     bool mapFilterPublicationValid = false;
     bool virtualNodeListInputVisibilityKnown = false;
