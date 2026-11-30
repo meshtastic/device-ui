@@ -386,9 +386,8 @@ void BluetoothClient::attempt_link(void)
 
     if (paired) {
         if (m_fromNum) {
-            m_fromNum.subscribe(BLESubscription::Notify, [this](BLERemoteCharacteristic &, const uint8_t *, size_t, BLESubscription) {
-                m_doorbell = true;
-            });
+            m_fromNum.subscribe(BLESubscription::Notify, [this](BLERemoteCharacteristic &, const uint8_t *, size_t,
+                                                                BLESubscription) { m_doorbell = true; });
         }
         m_client = client;
         m_linkUp = true;
@@ -645,9 +644,7 @@ void BluetoothClient::attempt_link(void)
 
     if (paired) {
         if (m_fromNum) {
-            m_fromNum->subscribe(true, [this](BLERemoteCharacteristic *, uint8_t *, size_t, bool) {
-                m_doorbell = true;
-            });
+            m_fromNum->subscribe(true, [this](BLERemoteCharacteristic *, uint8_t *, size_t, bool) { m_doorbell = true; });
         }
         m_client = client;
         m_linkUp = true;

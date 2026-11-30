@@ -46,8 +46,8 @@
 #define ARP_RETRY_WAIT_MS 150
 
 WLANClient::WLANClient(void)
-    : SerialClient("wifi"), m_want(false), m_stage(0), m_apUp(false), m_sleeping(false), m_pumpParked(false),
-      m_linkUp(false), m_state(eLinkIdle), m_retryAt(0), m_assocDeadline(0), m_consecutiveFails(0)
+    : SerialClient("wifi"), m_want(false), m_stage(0), m_apUp(false), m_sleeping(false), m_pumpParked(false), m_linkUp(false),
+      m_state(eLinkIdle), m_retryAt(0), m_assocDeadline(0), m_consecutiveFails(0)
 {
 }
 
@@ -578,9 +578,8 @@ bool WLANClient::startScan(void)
 {
 #if defined(ARCH_ESP32)
     // the job drives the WiFi driver and lwIP sockets, so it wants more than the default
-    bool started =
-        scan.start([this](std::vector<ScanResult> &results, const std::atomic<bool> &cancel) { scanJob(results, cancel); },
-                   12288);
+    bool started = scan.start(
+        [this](std::vector<ScanResult> &results, const std::atomic<bool> &cancel) { scanJob(results, cancel); }, 12288);
     if (started)
         HeapProbe::probe("scan start");
     return started;
@@ -681,7 +680,8 @@ namespace
 // any other context. The scan runs on its own worker, so the accesses below take the core
 // lock - the same pattern Arduino's NetworkManager uses. The lock is never held across a
 // socket call, which would stall the whole stack behind a connect timeout.
-class LwipCoreLock {
+class LwipCoreLock
+{
   public:
     LwipCoreLock(void) : m_locked(false)
     {
@@ -862,9 +862,8 @@ void WLANClient::endpointScan(std::vector<ScanResult> &results, const std::atomi
                        (unsigned)eth->addr[4], (unsigned)eth->addr[5]);
         }
     }
-    ILOG_INFO("WLANClient::scan: %" PRIu32 " live hosts, %d offered on port %u (%" PRIu32
-              " requests without ARP slot)",
-              arpHits, (int)results.size(), (unsigned)port_c, noRoom);
+    ILOG_INFO("WLANClient::scan: %" PRIu32 " live hosts, %d offered on port %u (%" PRIu32 " requests without ARP slot)", arpHits,
+              (int)results.size(), (unsigned)port_c, noRoom);
 #else
     (void)results;
     (void)cancel;

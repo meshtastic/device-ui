@@ -14,8 +14,7 @@
  */
 namespace ConnectorFactory
 {
-struct Info
-{
+struct Info {
     const char *kind;
     const char *label;
     IClientBase *(*create)(void);

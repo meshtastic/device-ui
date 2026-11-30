@@ -123,10 +123,8 @@ const std::vector<Info> &connectors(void)
 {
     // order mirrors connect_{wifi,bluetooth,serial,usb,network}_button
     static const std::vector<Info> table = {
-        {"wifi", "WiFi", createWifi, wifiAvailable},
-        {"bt", "Bluetooth", createBt, btAvailable},
-        {"uart", "UART", createUart, uartAvailable},
-        {"usb", "USB", createUsb, usbAvailable},
+        {"wifi", "WiFi", createWifi, wifiAvailable}, {"bt", "Bluetooth", createBt, btAvailable},
+        {"uart", "UART", createUart, uartAvailable}, {"usb", "USB", createUsb, usbAvailable},
         {"net", "Network", createNet, netAvailable},
     };
     return table;

@@ -121,7 +121,7 @@ class BluetoothClient : public SerialClient
     std::atomic<bool> m_want{false};   // user intent, set by connect()/disconnect()
     std::atomic<bool> m_linkUp{false}; // actual GATT link state
     std::atomic<bool> m_doorbell{false};
-    std::atomic<bool> m_sleeping{false};  // set while the core is in light sleep
+    std::atomic<bool> m_sleeping{false};   // set while the core is in light sleep
     std::atomic<bool> m_workerIdle{false}; // worker parked, no scan/connection in flight
     std::atomic<int> m_dropReason{-1};
 
