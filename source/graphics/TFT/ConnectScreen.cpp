@@ -90,12 +90,12 @@ void selectOption(lv_obj_t *dropdown, const std::string &value)
 // lv_theme_default_init() (generated/ui_320x240/ui.c) installs the light theme, so
 // every widget of the panel has to set its colours explicitly - otherwise the
 // widgets come out white with dark text and blue buttons.
-constexpr uint32_t COLOR_PANEL = 0x303030;   // same as the picker card
-constexpr uint32_t COLOR_FIELD = 0x202020;   // same as the connect screen
-constexpr uint32_t COLOR_BUTTON = 0x606060;  // same as the picker buttons
-constexpr uint32_t COLOR_BORDER = 0xe6e5b4;  // same as the picker buttons
-constexpr uint32_t COLOR_ACCENT = 0x67ea94;  // same as the picker card border
-constexpr uint32_t COLOR_SHADOW = 0xbbad16;  // same as the picker button shadow
+constexpr uint32_t COLOR_PANEL = 0x303030;  // same as the picker card
+constexpr uint32_t COLOR_FIELD = 0x202020;  // same as the connect screen
+constexpr uint32_t COLOR_BUTTON = 0x606060; // same as the picker buttons
+constexpr uint32_t COLOR_BORDER = 0xe6e5b4; // same as the picker buttons
+constexpr uint32_t COLOR_ACCENT = 0x67ea94; // same as the picker card border
+constexpr uint32_t COLOR_SHADOW = 0xbbad16; // same as the picker button shadow
 constexpr uint32_t COLOR_TEXT = 0xf0f0f0;
 constexpr uint32_t COLOR_ON_ACCENT = 0x000000;
 
@@ -243,9 +243,8 @@ void ConnectScreen::attach(void)
     };
 
     const Wiring wiring[] = {
-        {objects.connect_wifi_button, "wifi"},    {objects.connect_bluetooth_button, "bt"},
-        {objects.connect_serial_button, "uart"},  {objects.connect_usb_button, "usb"},
-        {objects.connect_network_button, "net"},
+        {objects.connect_wifi_button, "wifi"}, {objects.connect_bluetooth_button, "bt"}, {objects.connect_serial_button, "uart"},
+        {objects.connect_usb_button, "usb"},   {objects.connect_network_button, "net"},
     };
 
     size_t used = 0;
@@ -386,8 +385,8 @@ void ConnectScreen::open(const std::string &connectorKind)
     // once per open: tells from the log whether the explicit colours resolve and
     // how big the panel became on this display
     lv_color_t bg = lv_obj_get_style_bg_color(panel, LV_PART_MAIN);
-    ILOG_INFO("connect panel: bg=%02x%02x%02x screen=%dx%d", (unsigned)bg.red, (unsigned)bg.green,
-              (unsigned)bg.blue, (int)lv_obj_get_width(screen), (int)lv_obj_get_height(screen));
+    ILOG_INFO("connect panel: bg=%02x%02x%02x screen=%dx%d", (unsigned)bg.red, (unsigned)bg.green, (unsigned)bg.blue,
+              (int)lv_obj_get_width(screen), (int)lv_obj_get_height(screen));
 
     buildForm();
     startStageScan();
@@ -625,8 +624,8 @@ bool ConnectScreen::endpointSelection(std::string &key, std::string &value) cons
             const std::string name = field.spec.key;
             if (!endsWith(name, suffix))
                 continue;
-            const std::string current = field.dropdown ? field.listValue
-                                                       : (field.area ? lv_textarea_get_text(field.area) : std::string());
+            const std::string current =
+                field.dropdown ? field.listValue : (field.area ? lv_textarea_get_text(field.area) : std::string());
             if (current.empty())
                 continue;
             key = name;
@@ -641,8 +640,8 @@ NVL ConnectScreen::mergedValues(void) const
 {
     NVL merged = values;
     for (const Field &field : fields) {
-        const std::string current = field.dropdown ? field.listValue
-                                                   : (field.area ? lv_textarea_get_text(field.area) : std::string());
+        const std::string current =
+            field.dropdown ? field.listValue : (field.area ? lv_textarea_get_text(field.area) : std::string());
         if (current.empty())
             continue;
         const std::string *stored = findParam(merged, field.spec.key);
@@ -747,8 +746,8 @@ void ConnectScreen::showKeyboardFor(lv_obj_t *textarea)
     lv_keyboard_set_textarea(keyboard, textarea);
     for (const Field &field : fields) {
         if (field.area == textarea) {
-            lv_keyboard_set_mode(keyboard, field.spec.type == ParamType::integer ? LV_KEYBOARD_MODE_NUMBER
-                                                                                 : LV_KEYBOARD_MODE_TEXT_LOWER);
+            lv_keyboard_set_mode(keyboard,
+                                 field.spec.type == ParamType::integer ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_LOWER);
             break;
         }
     }

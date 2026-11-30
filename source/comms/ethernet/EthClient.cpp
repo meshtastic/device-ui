@@ -52,7 +52,6 @@ std::string EthClient::defaultHost(void)
 #endif
 }
 
-
 void EthClient::init(void)
 {
     ILOG_DEBUG("EthClient::init()");
@@ -332,7 +331,8 @@ void EthClient::scanJob(std::vector<ScanResult> &results, const std::atomic<bool
         ILOG_WARN("EthClient::scan: no subnet found, run 'nmap <subnet>' manually");
         return;
     }
-    std::string command = "nmap -sT -p " + std::to_string(serverPort) + " --open -T4 --host-timeout 3s " + target + " 2>/dev/null";
+    std::string command =
+        "nmap -sT -p " + std::to_string(serverPort) + " --open -T4 --host-timeout 3s " + target + " 2>/dev/null";
     ILOG_INFO("EthClient::scan: %s", command.c_str());
     FILE *pipe = popen(command.c_str(), "r");
     if (!pipe) {

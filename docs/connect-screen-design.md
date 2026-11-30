@@ -23,7 +23,7 @@ the user could not reach a radio at all.
   finished (or been cancelled) before `connect()` re-initialises the stack.
 - **Only the connected client is handed over.** A failed connect deletes the pending client and
   keeps the panel open, so the user can fix parameters, rescan or pick another connector.
-- **The connect screen dies with the handover.** The boot screen is loaded *before* the connect
+- **The connect screen dies with the handover.** The boot screen is loaded _before_ the connect
   screen objects are deleted (`ConnectSink::requestConnectingScreen()`), showing
   `Connecting to <endpoint>` in the label that normally holds the firmware version - the config
   download of the handed-over client takes several seconds and used to be a black screen.
@@ -50,14 +50,14 @@ TFTView_320x240 ──owns──► ConnectScreen ──uses──► ConnectorF
 
 ## Source Placement
 
-| Path | Role |
-| --- | --- |
-| `include/comms/IConfigurableParams.h` | `NVL`, `ParamType`, `ParamSpec`, `ScanResult`, `IConfigurableParams` |
-| `include/comms/ScanWorker.h`, `source/comms/ScanWorker.cpp` | one-shot worker (`xTaskCreateUniversal` / `std::thread`) with cancel and move-out results |
-| `include/comms/NetScan.h`, `source/comms/NetScan.cpp` | nmap output parsing and subnet derivation, socket free so it is unit testable |
-| `include/comms/ConnectorFactory.h`, `source/comms/ConnectorFactory.cpp` | kind table, availability matrix, creation |
-| `include/util/ConnParamsStore.h`, `source/util/ConnParamsStore.cpp` | `/conn_params.ini` persistence |
-| `include/graphics/view/TFT/ConnectScreen.h`, `source/graphics/TFT/ConnectScreen.cpp` | picker wiring, parameter panel, scan/pre-connect orchestration |
+| Path                                                                                 | Role                                                                                      |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `include/comms/IConfigurableParams.h`                                                | `NVL`, `ParamType`, `ParamSpec`, `ScanResult`, `IConfigurableParams`                      |
+| `include/comms/ScanWorker.h`, `source/comms/ScanWorker.cpp`                          | one-shot worker (`xTaskCreateUniversal` / `std::thread`) with cancel and move-out results |
+| `include/comms/NetScan.h`, `source/comms/NetScan.cpp`                                | nmap output parsing and subnet derivation, socket free so it is unit testable             |
+| `include/comms/ConnectorFactory.h`, `source/comms/ConnectorFactory.cpp`              | kind table, availability matrix, creation                                                 |
+| `include/util/ConnParamsStore.h`, `source/util/ConnParamsStore.cpp`                  | `/conn_params.ini` persistence                                                            |
+| `include/graphics/view/TFT/ConnectScreen.h`, `source/graphics/TFT/ConnectScreen.cpp` | picker wiring, parameter panel, scan/pre-connect orchestration                            |
 
 ## Core Data Model
 
@@ -91,25 +91,25 @@ answered at that point.
 
 ## Parameter Vocabulary
 
-| kind | key | type | required | default | meaning |
-| --- | --- | --- | --- | --- | --- |
-| `wifi` | `wifi.ssid` | text | yes | | stage 1: access point name, filled by scan |
-| `wifi` | `wifi.psk` | secret | no | | stage 1: WPA key, password field |
-| `wifi` | `wifi.host` | text | yes | | stage 2: PhoneAPI host, filled by the endpoint scan |
-| `wifi` | `wifi.port` | integer | no | `4403` | stage 2: PhoneAPI TCP port |
-| `bt` | `bt.name` | list | no | | BLE name, empty means first `Meshtastic_*` |
-| `bt` | `bt.passkey` | integer | no | `123456` | numeric pairing code |
-| `uart` | `uart.port` | list | yes | `0` | ESP32 peripheral index |
-| `uart` | `uart.baud` | list | no | `115200` | baud rate |
-| `uart` | `uart.rx` | list | no | `SERIAL_RX` | GPIO of the connector's RX line, from `SERIAL_GPIO_LIST` |
-| `uart` | `uart.tx` | list | no | `SERIAL_TX` | GPIO of the connector's TX line, from `SERIAL_GPIO_LIST` |
-| `usb` | `usb.tty` | list | yes | | device node found by the scan |
-| `net` | `net.host` | text | yes | `localhost` | TCP API host |
-| `net` | `net.port` | integer | no | `4403` | TCP API port |
-| `net` | `net.subnet` | text | no | | CIDR (`192.168.178.0/24`) or dotted-mask override for the sweep |
+| kind   | key          | type    | required | default     | meaning                                                         |
+| ------ | ------------ | ------- | -------- | ----------- | --------------------------------------------------------------- |
+| `wifi` | `wifi.ssid`  | text    | yes      |             | stage 1: access point name, filled by scan                      |
+| `wifi` | `wifi.psk`   | secret  | no       |             | stage 1: WPA key, password field                                |
+| `wifi` | `wifi.host`  | text    | yes      |             | stage 2: PhoneAPI host, filled by the endpoint scan             |
+| `wifi` | `wifi.port`  | integer | no       | `4403`      | stage 2: PhoneAPI TCP port                                      |
+| `bt`   | `bt.name`    | list    | no       |             | BLE name, empty means first `Meshtastic_*`                      |
+| `bt`   | `bt.passkey` | integer | no       | `123456`    | numeric pairing code                                            |
+| `uart` | `uart.port`  | list    | yes      | `0`         | ESP32 peripheral index                                          |
+| `uart` | `uart.baud`  | list    | no       | `115200`    | baud rate                                                       |
+| `uart` | `uart.rx`    | list    | no       | `SERIAL_RX` | GPIO of the connector's RX line, from `SERIAL_GPIO_LIST`        |
+| `uart` | `uart.tx`    | list    | no       | `SERIAL_TX` | GPIO of the connector's TX line, from `SERIAL_GPIO_LIST`        |
+| `usb`  | `usb.tty`    | list    | yes      |             | device node found by the scan                                   |
+| `net`  | `net.host`   | text    | yes      | `localhost` | TCP API host                                                    |
+| `net`  | `net.port`   | integer | no       | `4403`      | TCP API port                                                    |
+| `net`  | `net.subnet` | text    | no       |             | CIDR (`192.168.178.0/24`) or dotted-mask override for the sweep |
 
 The panel is built from `paramSpec()`, so a connector can add a parameter without touching the
-view. A `list` spec that matches a scan result *is* the endpoint dropdown; if a scan returns
+view. A `list` spec that matches a scan result _is_ the endpoint dropdown; if a scan returns
 parameters for other fields (`wifi.ssid`, `net.host`) they are filled in as well - but only for the
 entry the user selects. A scan that finishes over an already filled form must not overwrite it:
 `setEndpointOptions()` first asks `endpointSelection()` for the value the chooser stands for
@@ -130,13 +130,13 @@ spaces tolerated); `UARTClient::init()` then applies the selection with `setPins
 
 ## Availability Matrix
 
-| kind | ESP32 | portduino | reason when unavailable |
-| --- | --- | --- | --- |
-| `wifi` | yes | greyed out | `no WiFi radio on this platform` |
-| `bt` | yes | greyed out | `no BLE stack on this platform` |
-| `uart` | yes | greyed out | `no UART transport on this platform` |
-| `usb` | greyed out | yes | `no /dev serial devices` |
-| `net` | yes | yes | |
+| kind   | ESP32      | portduino  | reason when unavailable              |
+| ------ | ---------- | ---------- | ------------------------------------ |
+| `wifi` | yes        | greyed out | `no WiFi radio on this platform`     |
+| `bt`   | yes        | greyed out | `no BLE stack on this platform`      |
+| `uart` | yes        | greyed out | `no UART transport on this platform` |
+| `usb`  | greyed out | yes        | `no /dev serial devices`             |
+| `net`  | yes        | yes        |                                      |
 
 `ConnectScreen::attach()` greys out unavailable buttons and shows the reason in the hint line when
 one is pressed. `ConnectorFactory::create()` returns `nullptr` for anything the platform cannot
@@ -144,13 +144,13 @@ use, so an unavailable kind can never produce a client that would only fail late
 
 ## Scanners
 
-| kind | ESP32 | portduino |
-| --- | --- | --- |
-| `wifi` | stage 1 `WiFi.scanNetworks(false, false)`, sorted by RSSI, deduped per SSID; stage 2 ARP sweep of the joined network, offered as live hosts (the API port is deliberately not probed - see below) | not supported |
-| `bt` | chunked GAP discovery (`6 x 500 ms`), keeps `Meshtastic_*`, stack stopped afterwards | not supported |
-| `uart` | built-in list `UART0..UART(SOC_UART_NUM-1)` | not supported |
-| `usb` | not supported | `/dev/serial/by-id/*` (symlinks resolved), else `/dev/ttyACM*` + `/dev/ttyUSB*` |
-| `net` | `/24` sweep of `net.port`, cancel checked per address | `nmap -sT -p <port> --open` over the local subnet; without `nmap` `scanSupported()` is false and `scanReason()` reports it |
+| kind   | ESP32                                                                                                                                                                                             | portduino                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `wifi` | stage 1 `WiFi.scanNetworks(false, false)`, sorted by RSSI, deduped per SSID; stage 2 ARP sweep of the joined network, offered as live hosts (the API port is deliberately not probed - see below) | not supported                                                                                                              |
+| `bt`   | chunked GAP discovery (`6 x 500 ms`), keeps `Meshtastic_*`, stack stopped afterwards                                                                                                              | not supported                                                                                                              |
+| `uart` | built-in list `UART0..UART(SOC_UART_NUM-1)`                                                                                                                                                       | not supported                                                                                                              |
+| `usb`  | not supported                                                                                                                                                                                     | `/dev/serial/by-id/*` (symlinks resolved), else `/dev/ttyACM*` + `/dev/ttyUSB*`                                            |
+| `net`  | `/24` sweep of `net.port`, cancel checked per address                                                                                                                                             | `nmap -sT -p <port> --open` over the local subnet; without `nmap` `scanSupported()` is false and `scanReason()` reports it |
 
 The WLAN stage-2 sweep sends batched ARP requests (6 at a time) and reads the replies back out of
 the lwIP ARP table with `etharp_find_addr()` - the technique of the ESP32-NetworkScanner project.
@@ -171,7 +171,7 @@ runs inside a short-lived `LwipCoreLock` guard - the `LOCK_TCPIP_CORE()` pattern
 `NetworkManager` uses.
 
 The table itself has to be paced: it only holds `ARP_TABLE_SIZE` (10) addresses, and a lookup that
-is never answered keeps its slot as *pending*, so a plain sweep stops sending requests once the
+is never answered keeps its slot as _pending_, so a plain sweep stops sending requests once the
 table is full. Each group therefore starts by calling `etharp_cleanup_netif()` to return the slots to
 lwIP, then polls the table for its replies (every 10 ms, ending 60 ms after the last one, capped at
 250 ms) and asks the still-silent addresses a second time - a broadcast ARP request is
@@ -372,7 +372,7 @@ Back (`<`) on stage 2 drops the station link and returns to stage 1 with the val
 ## Threading Rules
 
 - Worker jobs may only touch the client and their `results` vector, never LVGL.
-- `pending` is destroyed *after* the connect worker has left: the destructor calls
+- `pending` is destroyed _after_ the connect worker has left: the destructor calls
   `connectJob.waitForEnd()` first, and member order (`connectJob` before `pending` is destroyed)
   guarantees the same for the implicit path.
 - `open()`, `close()` and panel destruction are refused while `connecting` is true.
@@ -400,15 +400,15 @@ the checkbox text is the only warning, which is acceptable for a personal device
 
 ## Implementation Phases
 
-| phase | content | status |
-| --- | --- | --- |
-| P0 | interfaces, `hasClient()`, `attachClient()` groundwork | done |
-| P1 | `paramSpec()`/`setParams()`/`getParams()` in all five clients | done |
-| P2 | `ScanWorker`, `NetScan`, five scanners, `ConnectorFactory` | done |
-| P3 | `ConnectScreen` class, descriptor panel, grey-out | done |
-| P4 | pre-connect modal, handover, teardown, `attachClient()` | done |
-| P5 | `ConnParamsStore` | done |
-| P6 | this document, hardware verification | document done, hardware pending |
+| phase | content                                                       | status                          |
+| ----- | ------------------------------------------------------------- | ------------------------------- |
+| P0    | interfaces, `hasClient()`, `attachClient()` groundwork        | done                            |
+| P1    | `paramSpec()`/`setParams()`/`getParams()` in all five clients | done                            |
+| P2    | `ScanWorker`, `NetScan`, five scanners, `ConnectorFactory`    | done                            |
+| P3    | `ConnectScreen` class, descriptor panel, grey-out             | done                            |
+| P4    | pre-connect modal, handover, teardown, `attachClient()`       | done                            |
+| P5    | `ConnParamsStore`                                             | done                            |
+| P6    | this document, hardware verification                          | document done, hardware pending |
 
 ## Validation
 
@@ -524,7 +524,7 @@ stops when a link comes up, so the scan can no longer disturb a live session.
   `LV_OBJ_FLAG_FLOATING` child of the panel, so it is ignored by the flex layout and deleted with it.
 - `generated/ui_320x240/ui.c` calls `lv_theme_default_init(..., false /* dark */ ...)`, and the app's
   own `Themes::set()` only runs once the config has been received, so while the connect screen is up
-  the *light* LVGL theme is active: every widget that does not set its own colours comes out white
+  the _light_ LVGL theme is active: every widget that does not set its own colours comes out white
   with dark text and blue buttons. `ConnectScreen.cpp` therefore sets colours explicitly on every
   widget it creates (panel, rows, labels, textareas, dropdowns incl. `LV_PART_ITEMS`, checkbox
   indicator, buttons incl. pressed, keyboard main/items) from the palette of the generated picker:

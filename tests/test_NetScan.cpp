@@ -4,24 +4,23 @@
 namespace
 {
 // nmap -sT -p 4403 --open -T4 192.168.1.0/24 (trimmed to the parts that matter)
-const char *nmapFixture =
-    "Starting Nmap 7.93 ( https://nmap.org ) at 2026-11-26 19:04 CET\n"
-    "Nmap scan report for 192.168.1.1\n"
-    "Host is up (0.0021s latency).\n"
-    "\n"
-    "PORT     STATE SERVICE\n"
-    "4403/tcp open  unknown\n"
-    "\n"
-    "Nmap scan report for repeater (192.168.1.10)\n"
-    "Host is up (0.0130s latency).\n"
-    "4403/tcp closed unknown\n"
-    "\n"
-    "Nmap scan report for 192.168.1.22\n"
-    "Host is up (0.0044s latency).\n"
-    "4403/tcp open  telnet\n"
-    "\n"
-    "Nmap done: 254 IP addresses (3 hosts up) scanned in 12.31 seconds\n";
-}
+const char *nmapFixture = "Starting Nmap 7.93 ( https://nmap.org ) at 2026-11-26 19:04 CET\n"
+                          "Nmap scan report for 192.168.1.1\n"
+                          "Host is up (0.0021s latency).\n"
+                          "\n"
+                          "PORT     STATE SERVICE\n"
+                          "4403/tcp open  unknown\n"
+                          "\n"
+                          "Nmap scan report for repeater (192.168.1.10)\n"
+                          "Host is up (0.0130s latency).\n"
+                          "4403/tcp closed unknown\n"
+                          "\n"
+                          "Nmap scan report for 192.168.1.22\n"
+                          "Host is up (0.0044s latency).\n"
+                          "4403/tcp open  telnet\n"
+                          "\n"
+                          "Nmap done: 254 IP addresses (3 hosts up) scanned in 12.31 seconds\n";
+} // namespace
 
 TEST_CASE("NetScan::parseIPv4")
 {
