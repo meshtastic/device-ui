@@ -57,6 +57,16 @@ class RP2040StorageFile : public IFile
         return n == 0 && len != 0 ? -1 : (int32_t)n;
     }
 
+    bool sync(void) override
+    {
+        ISpiLock::Guard bus;
+        std::lock_guard<std::mutex> io(storage.state->ioMutex);
+        if (!file || syncFailed)
+            return false;
+        syncFailed = file.getWriteError() || !file.sync();
+        return !syncFailed;
+    }
+
     bool seek(uint64_t pos) override
     {
         ISpiLock::Guard bus;
@@ -80,6 +90,7 @@ class RP2040StorageFile : public IFile
   private:
     RP2040Storage &storage;
     FsFile file;
+    bool syncFailed = false;
 };
 
 namespace

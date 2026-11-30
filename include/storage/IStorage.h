@@ -30,6 +30,16 @@ class IFile
     virtual bool seek(uint64_t pos) = 0;
     virtual uint64_t size(void) = 0;
 
+    /**
+     * Synchronize accepted writes without closing the file. Check write counts first.
+     * False means unsupported, invalidated, or failed; a failed supported handle keeps
+     * returning false. Recovery requires reopening and rewriting the intended data.
+     * Handle invalidation follows the backend's existing lifetime rules.
+     * Success is limited to the backend's file synchronization guarantee, not atomic
+     * replacement, parent-directory persistence, or immunity to power loss.
+     */
+    virtual bool sync(void) { return false; }
+
     bool readAt(uint64_t pos, void *buf, uint32_t len) { return seek(pos) && read(buf, len) == (int32_t)len; }
     // reads up to (excluding) the next '\n'; false at end of file
     bool readLine(char *buf, uint32_t len);
