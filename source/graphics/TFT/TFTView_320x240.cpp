@@ -2,6 +2,11 @@
 
 #include "graphics/view/TFT/TFTView_320x240.h"
 #include "Arduino.h"
+#include "comms/BluetoothClient.h"
+#include "comms/EthClient.h"
+#include "comms/LinuxSerialClient.h"
+#include "comms/UARTClient.h"
+#include "comms/WLANClient.h"
 #include "graphics/common/BatteryLevel.h"
 #include "graphics/common/LoRaPresets.h"
 #include "graphics/common/NodeListRowPresentation.h"
@@ -35,15 +40,10 @@
 #include "ui.h"
 #include "util/About.h"
 #include "util/FileLoader.h"
-#include "util/ILog.h"
 #include "util/HeapProbe.h" // TEMP DIAGNOSTIC
+#include "util/ILog.h"
 #include "util/ISpiLock.h"
 #include "util/KeyFingerprint.h"
-#include "comms/BluetoothClient.h"
-#include "comms/UARTClient.h"
-#include "comms/WLANClient.h"
-#include "comms/LinuxSerialClient.h"
-#include "comms/EthClient.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -451,9 +451,8 @@ void TFTView_320x240::init(IClientBase *client)
         LV_EVENT_SCREEN_LOAD_START, NULL);
 
     if (client && !client->isStandalone()) {
-       lv_timer_create(timer_event_programming_mode, 3000, NULL); // timer for programming mode button active
-    }
-    else {
+        lv_timer_create(timer_event_programming_mode, 3000, NULL); // timer for programming mode button active
+    } else {
         lv_timer_create(timer_event_connect_screen, 3000, NULL); // wait 3s to show boot screen
     }
 }
