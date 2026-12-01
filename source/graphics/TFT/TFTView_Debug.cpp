@@ -239,8 +239,8 @@ void TFTView_Debug::logObjectChain320x240(lv_obj_t *obj)
         uint32_t flags = getObjFlagsMask320x240(node);
         std::string flagCompact = flagsMaskToCompactString320x240(flags);
         ILOG_INFO("chain[%d]: %p name=%s class=%s hidden=%d state=0x%08lx flags=0x%08lx [%s]", depth, (void *)node,
-                  name ? name : "<unknown>", className, lv_obj_is_hidden(node), (unsigned long)state,
-                  (unsigned long)flags, flagCompact.c_str());
+                  name ? name : "<unknown>", className, lv_obj_is_hidden(node), (unsigned long)state, (unsigned long)flags,
+                  flagCompact.c_str());
         node = lv_obj_get_parent(node);
         depth++;
     }

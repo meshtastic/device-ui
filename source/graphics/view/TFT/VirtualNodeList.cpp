@@ -1313,8 +1313,8 @@ bool VirtualNodeList::detailLabelsHiddenForTesting(NodeId id) const
 {
     for (const auto &row : rowPool) {
         if (row.boundId == id) {
-            return lv_obj_is_hidden(row.lblPos1) && lv_obj_is_hidden(row.lblPos2) &&
-                   lv_obj_is_hidden(row.lblTm1) && lv_obj_is_hidden(row.lblTm2);
+            return lv_obj_is_hidden(row.lblPos1) && lv_obj_is_hidden(row.lblPos2) && lv_obj_is_hidden(row.lblTm1) &&
+                   lv_obj_is_hidden(row.lblTm2);
         }
     }
     return false;

@@ -2830,7 +2830,7 @@ void TFTView_320x240::ui_event_KeyboardButton(lv_event_t *e)
             ILOG_ERROR("missing keyboard <-> textarea assignment");
         }
         lv_obj_is_hidden(objects.keyboard) ? lv_obj_set_hidden(objects.keyboard, false)
-                                                              : lv_obj_set_hidden(objects.keyboard, true);
+                                           : lv_obj_set_hidden(objects.keyboard, true);
     }
 }
 
@@ -7361,7 +7361,7 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
         lv_obj_set_width(lockImage, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(lockImage, LV_SIZE_CONTENT); /// 1
         lv_obj_set_align(lockImage, LV_ALIGN_LEFT_MID);
-        lv_obj_set_adv_hittest(lockImage, true);   /// Flags
+        lv_obj_set_adv_hittest(lockImage, true); /// Flags
         lv_obj_set_scrollable(lockImage, false); /// Flags
         lv_obj_set_style_image_recolor(lockImage, lv_color_hex(recolor), LV_PART_MAIN);
         lv_obj_set_style_image_recolor_opa(lockImage, 255, LV_PART_MAIN);
@@ -7374,7 +7374,7 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
         lv_obj_set_width(bellImage, LV_SIZE_CONTENT);  /// 1
         lv_obj_set_height(bellImage, LV_SIZE_CONTENT); /// 1
         lv_obj_set_align(bellImage, LV_ALIGN_RIGHT_MID);
-        lv_obj_set_adv_hittest(bellImage, true);   /// Flags
+        lv_obj_set_adv_hittest(bellImage, true); /// Flags
         lv_obj_set_scrollable(bellImage, false); /// Flags
         lv_obj_set_style_image_recolor_opa(bellImage, 255, LV_PART_MAIN);
         updateGroupChannel(ch.index);
