@@ -30,6 +30,7 @@
 #include "lv_i18n.h"
 #include "lvgl_private.h"
 #include "storage/IStorage.h"
+#include "storage/KeyBackup.h"
 #include "storage/MapStorage.h"
 #include "styles.h"
 #include "ui.h"
@@ -7606,25 +7607,13 @@ void TFTView_320x240::backup(uint32_t option)
     meshtastic_Config_SecurityConfig_public_key_t &pubkey = db.config.security.public_key;
     meshtastic_Config_SecurityConfig_private_key_t &privkey = db.config.security.private_key;
 
-    std::string fullPath = std::string("/keys/") + db.device_str + ".yml";
-
-    bool written = false;
-    if (storage) {
-        if (!storage->mkdir("/keys"))
-            ILOG_WARN("mkdir /keys failed");
-
-        auto file = storage->open(fullPath.c_str(), OpenMode::Write);
-        if (file) {
-            std::string content = "config:\n  security:\n      privateKey: base64:" + pskToBase64(privkey.bytes, privkey.size) +
-                                  "\n      publicKey: base64:" + pskToBase64(pubkey.bytes, pubkey.size) + "\n";
-            written = file->print(content.c_str());
-        }
-    }
+    const bool written = storage && KeyBackup::save(*storage, db.device_str, pskToBase64(privkey.bytes, privkey.size),
+                                                    pskToBase64(pubkey.bytes, pubkey.size));
 
     if (written) {
         ILOG_INFO("backup pub/priv keys done.");
     } else {
-        ILOG_ERROR("open file %s for backup failed", fullPath.c_str());
+        ILOG_ERROR("backup keys for %s failed", db.device_str);
         messageAlert(_("Failed to write keys!"), true);
     }
 }

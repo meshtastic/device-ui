@@ -15,8 +15,10 @@ add_executable(storage_sync_tests
     ../test_main.cpp
     test_PosixSync.cpp
     test_FatFsSync.cpp
+    test_KeyBackup.cpp
     test_RemoteSync.cpp
     ${storage_root}/source/storage/IStorage.cpp
+    ${storage_root}/source/storage/KeyBackup.cpp
     ${storage_root}/source/storage/PosixStorage.cpp
     ${storage_root}/source/storage/FatFsStorage.cpp
     ${storage_root}/source/storage/RemoteStorage.cpp
