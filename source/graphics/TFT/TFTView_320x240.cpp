@@ -2,11 +2,6 @@
 
 #include "graphics/view/TFT/TFTView_320x240.h"
 #include "Arduino.h"
-#include "comms/BluetoothClient.h"
-#include "comms/EthClient.h"
-#include "comms/LinuxSerialClient.h"
-#include "comms/UARTClient.h"
-#include "comms/WLANClient.h"
 #include "graphics/common/BatteryLevel.h"
 #include "graphics/common/LoRaPresets.h"
 #include "graphics/common/NodeListRowPresentation.h"
