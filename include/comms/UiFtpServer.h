@@ -6,7 +6,7 @@
 #include <mutex>
 #include <string>
 
-#if !defined(CONFIG_IDF_TARGET_ESP32P4)
+#if __has_include(<WiFi.h>)
 #include <WiFi.h>
 #else // replace with stubbed version
 using WiFiServer = int;

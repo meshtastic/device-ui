@@ -8,7 +8,7 @@
 #include <memory>
 #include <mutex>
 
-#if !defined(CONFIG_IDF_TARGET_ESP32P4)
+#if __has_include(<WiFi.h>)
 #include <WiFi.h>
 #else
 using WiFiServer = int;
