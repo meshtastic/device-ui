@@ -10,6 +10,9 @@
 #include <functional>
 #include <future>
 #include <string>
+#include <type_traits>
+
+static_assert(!std::is_convertible_v<IFile::SyncResult, bool>);
 
 namespace
 {
@@ -75,7 +78,7 @@ TEST_CASE("IFile synchronization is unsupported unless implemented")
 {
     LegacyFile file;
     CHECK(file.write("x", 1) == 1);
-    CHECK_FALSE(file.sync());
+    CHECK(file.sync() == IFile::SyncResult::Unsupported);
 }
 
 TEST_CASE("PosixStorage sync leaves the file open and flushes its contents")
@@ -88,7 +91,7 @@ TEST_CASE("PosixStorage sync leaves the file open and flushes its contents")
     FsyncHook hook;
 #endif
     REQUIRE(out->write("first", 5) == 5);
-    REQUIRE(out->sync());
+    REQUIRE(out->sync() == IFile::SyncResult::Synced);
 #ifdef STORAGE_SYNC_WRAP_FSYNC
     CHECK(fsyncCalls == 1);
 #endif
@@ -100,7 +103,7 @@ TEST_CASE("PosixStorage sync leaves the file open and flushes its contents")
         CHECK(std::string(data, sizeof(data)) == "first");
     }
     REQUIRE(out->write(" second", 7) == 7);
-    REQUIRE(out->sync());
+    REQUIRE(out->sync() == IFile::SyncResult::Synced);
     auto in = storage.open("/data", OpenMode::Read);
     REQUIRE(in);
     char data[12];
@@ -115,8 +118,8 @@ TEST_CASE("PosixStorage retains a real delayed ENOSPC failure")
     auto file = storage.open("/full", OpenMode::Write);
     REQUIRE(file);
     REQUIRE(file->write("buffered bytes", 14) == 14);
-    CHECK_FALSE(file->sync());
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
+    CHECK(file->sync() == IFile::SyncResult::Failed);
 }
 #endif
 
@@ -130,19 +133,19 @@ TEST_CASE("PosixStorage retains a failed fsync after stdio flush succeeds")
     REQUIRE(file);
     REQUIRE(file->write("payload", 7) == 7);
     nextFsyncError = EIO;
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     REQUIRE(fsyncCalls == 1);
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     CHECK(fsyncCalls == 1);
     REQUIRE(file->write("more", 4) == 4);
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     CHECK(fsyncCalls == 1);
 
     file.reset();
     auto replacement = storage.open("/data", OpenMode::Write);
     REQUIRE(replacement);
     REQUIRE(replacement->write("replacement", 11) == 11);
-    CHECK(replacement->sync());
+    CHECK(replacement->sync() == IFile::SyncResult::Synced);
     CHECK(fsyncCalls == 2);
 }
 
@@ -186,17 +189,17 @@ TEST_CASE("PosixStorage concurrent sync cannot overwrite a failed barrier")
     // An unserialized second call reaches fsync while the first is still pending.
     const bool overlapped = secondEnteredFuture.wait_for(100ms) == std::future_status::ready;
     releaseFirst.set_value();
-    const bool firstResult = first.get();
+    const auto firstResult = first.get();
     // If the calls overlapped, let the successful result follow the failed one.
     releaseSecond.set_value();
-    const bool secondResult = second.get();
+    const auto secondResult = second.get();
 
     CHECK_FALSE(timedOut);
     CHECK_FALSE(overlapped);
-    CHECK_FALSE(firstResult);
-    CHECK_FALSE(secondResult);
+    CHECK(firstResult == IFile::SyncResult::Failed);
+    CHECK(secondResult == IFile::SyncResult::Failed);
     CHECK(fsyncCalls == 1);
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     CHECK(fsyncCalls == 1);
 }
 #endif

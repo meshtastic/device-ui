@@ -133,11 +133,11 @@ TEST_CASE("FatFsStorage sync keeps a valid file open")
     auto file = fixture.storage.open("/data", OpenMode::Write);
     REQUIRE(file);
     REQUIRE(file->write("first", 5) == 5);
-    REQUIRE(file->sync());
+    REQUIRE(file->sync() == IFile::SyncResult::Synced);
     CHECK(syncCalls == 1);
     CHECK(closeCalls == 0);
     REQUIRE(file->write("second", 6) == 6);
-    CHECK(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Synced);
     CHECK(syncCalls == 2);
     CHECK(file->size() == 11);
     CHECK(closeCalls == 0);
@@ -165,12 +165,12 @@ TEST_CASE("FatFsStorage retains sync errors until the handle is destroyed")
     {
         nextSyncResult = FR_TIMEOUT;
     }
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     REQUIRE(syncCalls == 1);
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     CHECK(syncCalls == 1);
     REQUIRE(file->write("new", 3) == 3);
-    CHECK_FALSE(file->sync());
+    CHECK(file->sync() == IFile::SyncResult::Failed);
     CHECK(syncCalls == 1);
     file.reset();
     CHECK(closeCalls == 1);
@@ -178,7 +178,7 @@ TEST_CASE("FatFsStorage retains sync errors until the handle is destroyed")
     auto replacement = fixture.storage.open("/data", OpenMode::Write);
     REQUIRE(replacement);
     REQUIRE(replacement->write("replacement", 11) == 11);
-    CHECK(replacement->sync());
+    CHECK(replacement->sync() == IFile::SyncResult::Synced);
     CHECK(syncCalls == 2);
 }
 
@@ -188,7 +188,7 @@ TEST_CASE("FatFsStorage sync rejects handles invalidated by volume lifecycle")
     auto oldFile = fixture.storage.open("/data", OpenMode::Write);
     REQUIRE(oldFile);
     REQUIRE(oldFile->write("data", 4) == 4);
-    REQUIRE(oldFile->sync());
+    REQUIRE(oldFile->sync() == IFile::SyncResult::Synced);
     SUBCASE("remount")
     {
         REQUIRE(fixture.storage.mount() == IStorage::Status::Ok);
@@ -201,7 +201,7 @@ TEST_CASE("FatFsStorage sync rejects handles invalidated by volume lifecycle")
     {
         REQUIRE(fixture.storage.format());
     }
-    CHECK_FALSE(oldFile->sync());
+    CHECK(oldFile->sync() == IFile::SyncResult::Failed);
     CHECK(syncCalls == 1);
     CHECK(closeCalls == 1);
     oldFile.reset();
@@ -210,6 +210,6 @@ TEST_CASE("FatFsStorage sync rejects handles invalidated by volume lifecycle")
     auto newFile = fixture.storage.open("/data", OpenMode::Write);
     REQUIRE(newFile);
     REQUIRE(newFile->write("new", 3) == 3);
-    CHECK(newFile->sync());
+    CHECK(newFile->sync() == IFile::SyncResult::Synced);
     CHECK(syncCalls == 2);
 }

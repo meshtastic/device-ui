@@ -41,15 +41,15 @@ class FatFsFile : public IFile
         return (int32_t)n;
     }
 
-    bool sync(void) override
+    SyncResult sync(void) override
     {
         ISpiLock::Guard bus;
         std::lock_guard<std::mutex> io(owner.ioLock);
         if (!fil || syncFailed)
-            return false;
+            return SyncResult::Failed;
         // A failed backend sync may have already cleared its dirty state.
         syncFailed = f_sync(fil) != FR_OK;
-        return !syncFailed;
+        return syncFailed ? SyncResult::Failed : SyncResult::Synced;
     }
 
     bool seek(uint64_t pos) override

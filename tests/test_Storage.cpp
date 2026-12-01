@@ -225,7 +225,7 @@ TEST_CASE("RemoteStorage")
         std::string data(9000, 'z');
         auto out = storage.open("/keys/node.yml", OpenMode::Write);
         CHECK(out->write(data.data(), data.size()) == (int32_t)data.size());
-        CHECK_FALSE(out->sync()); // chunk acknowledgments cannot confirm a filesystem barrier
+        CHECK(out->sync() == IFile::SyncResult::Unsupported); // chunk acknowledgments cannot confirm a filesystem barrier
         CHECK_FALSE(out->seek(0));
         out.reset();
         CHECK(fake.files["/keys/node.yml"] == data);
