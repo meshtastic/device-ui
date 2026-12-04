@@ -100,6 +100,11 @@ extern const lv_img_dsc_t img_groups_bell_image;
 extern const lv_img_dsc_t img_home_webdav_image;
 extern const lv_img_dsc_t img_map_google_logo_image;
 extern const lv_img_dsc_t img_top_about_image;
+extern const lv_img_dsc_t img_connect_usb_image;
+extern const lv_img_dsc_t img_connect_network_image;
+extern const lv_img_dsc_t img_connect_bluetooth_image;
+extern const lv_img_dsc_t img_connect_wifi_image;
+extern const lv_img_dsc_t img_connect_uart_image;
 
 #ifndef EXT_IMG_DESC_T
 #define EXT_IMG_DESC_T
@@ -109,7 +114,7 @@ typedef struct _ext_img_desc_t {
 } ext_img_desc_t;
 #endif
 
-extern const ext_img_desc_t images[93];
+extern const ext_img_desc_t images[98];
 
 #ifdef __cplusplus
 }

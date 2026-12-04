@@ -1,6 +1,6 @@
 #include "images.h"
 
-const ext_img_desc_t images[93] = {
+const ext_img_desc_t images[98] = {
     { "meshtastic_boot_logo_image", &img_meshtastic_boot_logo_image },
     { "settings_button_image", &img_settings_button_image },
     { "map_button_image", &img_map_button_image },
@@ -94,4 +94,9 @@ const ext_img_desc_t images[93] = {
     { "home_webdav_image", &img_home_webdav_image },
     { "map_google_logo_image", &img_map_google_logo_image },
     { "top_about_image", &img_top_about_image },
+    { "connect_usb_image", &img_connect_usb_image },
+    { "connect_network_image", &img_connect_network_image },
+    { "connect_bluetooth_image", &img_connect_bluetooth_image },
+    { "connect_wifi_image", &img_connect_wifi_image },
+    { "connect_uart_image", &img_connect_uart_image },
 };
