@@ -148,10 +148,10 @@ void MapPanel::drawLocation(void)
         if (it != tiles.end()) {
             MapTile &tile = *it->second;
             lv_obj_set_pos(gpsPositionImage, current.xPos + tile.getX() - 4, current.yPos + tile.getY() - 10);
-            lv_obj_clear_flag(gpsPositionImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(gpsPositionImage, false);
             lv_obj_move_foreground(gpsPositionImage);
         } else {
-            lv_obj_add_flag(gpsPositionImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(gpsPositionImage, true);
         }
     }
     if (homeLocationImage) {
@@ -159,10 +159,10 @@ void MapPanel::drawLocation(void)
         if (it != tiles.end()) {
             MapTile &tile = *it->second;
             lv_obj_set_pos(homeLocationImage, home.xPos + tile.getX() - 4, home.yPos + tile.getY() - 10);
-            lv_obj_clear_flag(homeLocationImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(homeLocationImage, false);
             lv_obj_move_foreground(homeLocationImage);
         } else {
-            lv_obj_add_flag(homeLocationImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(homeLocationImage, true);
         }
     }
     if (objects.map_location_label) {
