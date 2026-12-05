@@ -5531,6 +5531,8 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
 
                 device.role = role;
                 THIS->controller->sendConfig(meshtastic_Config_DeviceConfig{device}, THIS->ownNode);
+                THIS->controller->requestReboot(3, THIS->ownNode);
+                THIS->notifyReboot(true);
             }
             lv_obj_set_hidden(objects.settings_device_role_panel, true);
             lv_group_focus_obj(objects.basic_settings_role_button);
@@ -6517,6 +6519,7 @@ void TFTView_320x240::applyOwnUserNames(const char *userShort, const char *userL
         ILOG_ERROR("Failed to send user config");
         return;
     }
+    controller->requestReboot(3, ownNode);
 
     char buf[64];
     lv_snprintf(buf, sizeof(buf), _("User name: %s"), userShort);
