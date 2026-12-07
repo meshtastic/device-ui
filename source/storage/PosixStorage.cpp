@@ -9,6 +9,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
+#include <unistd.h>
 
 namespace
 {
@@ -30,6 +31,18 @@ class PosixFile : public IFile
         return n == 0 && len > 0 ? -1 : (int32_t)n;
     }
 
+    SyncResult sync(void) override
+    {
+        // Keep the barrier and its failure latch serialized with stdio operations.
+        flockfile(f);
+        // A later empty-buffer flush must not hide an earlier failure.
+        if (!syncFailed)
+            syncFailed = ferror(f) || fflush(f) != 0 || fsync(fileno(f)) != 0;
+        const SyncResult result = syncFailed ? SyncResult::Failed : SyncResult::Synced;
+        funlockfile(f);
+        return result;
+    }
+
     bool seek(uint64_t pos) override { return fseeko(f, (off_t)pos, SEEK_SET) == 0; }
 
     uint64_t size(void) override
@@ -40,6 +53,7 @@ class PosixFile : public IFile
 
   private:
     FILE *f;
+    bool syncFailed = false;
 };
 } // namespace
 
