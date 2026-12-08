@@ -97,6 +97,7 @@ constexpr uint32_t COLOR_BORDER = 0xe6e5b4; // same as the picker buttons
 constexpr uint32_t COLOR_ACCENT = 0x67ea94; // same as the picker card border
 constexpr uint32_t COLOR_SHADOW = 0xbbad16; // same as the picker button shadow
 constexpr uint32_t COLOR_TEXT = 0xf0f0f0;
+constexpr uint32_t COLOR_HEADER = 0xaafbff;
 constexpr uint32_t COLOR_ON_ACCENT = 0x000000;
 
 constexpr lv_style_selector_t sel(lv_part_t part, lv_state_t state)
@@ -139,7 +140,7 @@ void styleButton(lv_obj_t *btn)
 // text fields and the option lists share the recessed look
 void styleField(lv_obj_t *field)
 {
-    styleSurface(field, COLOR_FIELD, COLOR_BORDER, 1);
+    styleSurface(field, COLOR_FIELD, COLOR_BORDER, 0);
     lv_obj_set_style_pad_left(field, 4, LV_PART_MAIN);
     lv_obj_set_style_pad_right(field, 4, LV_PART_MAIN);
     lv_obj_set_style_text_color(field, lv_color_hex(COLOR_TEXT), LV_PART_MAIN);
@@ -200,6 +201,9 @@ lv_obj_t *makeButton(lv_obj_t *parent, lv_coord_t width, lv_coord_t height, cons
     styleButton(btn);
     lv_obj_t *label = lv_label_create(btn);
     lv_label_set_text(label, text);
+    // LV_SYMBOL_* glyphs (back arrow, OK check) are only embedded in the LVGL built-in
+    // montserrat_16 - the SquareLine ui_font_montserrat_16 does not contain them
+    lv_obj_set_style_text_font(label, &lv_font_montserrat_16, LV_PART_MAIN);
     styleLabel(label);
     lv_obj_center(label);
     return btn;
@@ -311,7 +315,9 @@ void ConnectScreen::open(const std::string &connectorKind)
     lv_obj_set_style_max_height(panel, 300, LV_PART_MAIN);
     styleSurface(panel, COLOR_PANEL, COLOR_ACCENT, 3);
     lv_obj_set_style_radius(panel, 12, LV_PART_MAIN);
-    lv_obj_set_style_pad_all(panel, 6, LV_PART_MAIN);
+    // 4 px (was 6): keeps the buttons row's left/right margins symmetric while leaving
+    // the Connect button enough room at the right edge
+    lv_obj_set_style_pad_all(panel, 4, LV_PART_MAIN);
     lv_obj_remove_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(panel, 2, LV_PART_MAIN);
@@ -330,8 +336,9 @@ void ConnectScreen::open(const std::string &connectorKind)
 
     titleArea = lv_label_create(header);
     lv_label_set_text_fmt(titleArea, "%s", kindLabel);
-    lv_obj_set_style_text_font(titleArea, &ui_font_montserrat_16, LV_PART_MAIN);
     styleLabel(titleArea);
+    lv_obj_set_style_text_font(titleArea, &ui_font_montserrat_16, LV_PART_MAIN);
+    lv_obj_set_style_text_color(titleArea, lv_color_hex(COLOR_HEADER), LV_PART_MAIN);
 
     content = lv_obj_create(panel);
     // base height 0 + grow: content takes exactly the space left by header/status/
@@ -370,9 +377,11 @@ void ConnectScreen::open(const std::string &connectorKind)
     updateScanButton();
 
     remember = lv_checkbox_create(buttons);
-    lv_checkbox_set_text(remember, "Remember");
+    lv_checkbox_set_text(remember, "Save");
     lv_obj_set_style_text_font(remember, &ui_font_montserrat_12, LV_PART_MAIN);
     styleCheckbox(remember);
+    // nudge the checkbox+label 2 px left so the text does not crowd the Connect button
+    lv_obj_set_style_translate_x(remember, 2, LV_PART_MAIN);
     if (findParam(values, "wifi.psk") || findParam(values, "bt.passkey"))
         lv_obj_add_state(remember, LV_STATE_CHECKED);
 
@@ -1041,12 +1050,15 @@ void ConnectScreen::okCallback(lv_event_t *e)
         // floating child of the panel: ignored by its flex layout, deleted with the panel.
         // kept as a strip at the bottom so the entered values stay visible while connecting
         self->connectPanel = lv_obj_create(self->panel);
-        lv_obj_set_size(self->connectPanel, LV_PCT(100), 50);
+        lv_obj_set_size(self->connectPanel, LV_PCT(100), 56);
         lv_obj_align(self->connectPanel, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_add_flag(self->connectPanel, LV_OBJ_FLAG_FLOATING);
         styleSurface(self->connectPanel, COLOR_FIELD, COLOR_ACCENT, 3);
         lv_obj_set_style_radius(self->connectPanel, 12, LV_PART_MAIN);
         lv_obj_remove_flag(self->connectPanel, LV_OBJ_FLAG_SCROLLABLE);
+        // the theme's default padding shifts BOTTOM_MID-aligned children up (LVGL aligns
+        // inside the padded content box), which put the cancel button on top of the label
+        lv_obj_set_style_pad_all(self->connectPanel, 0, LV_PART_MAIN);
 
         self->connectLabel = lv_label_create(self->connectPanel);
         lv_obj_set_style_text_font(self->connectLabel, &ui_font_montserrat_14, LV_PART_MAIN);
@@ -1054,7 +1066,7 @@ void ConnectScreen::okCallback(lv_event_t *e)
         lv_obj_align(self->connectLabel, LV_ALIGN_TOP_MID, 0, 4);
 
         lv_obj_t *cancel = makeButton(self->connectPanel, 70, 22, "Cancel");
-        lv_obj_align(cancel, LV_ALIGN_BOTTOM_MID, 0, -4);
+        lv_obj_align(cancel, LV_ALIGN_BOTTOM_MID, 0, 0);
         lv_obj_add_event_cb(cancel, connectCancelCallback, LV_EVENT_CLICKED, self);
         lv_obj_move_foreground(self->connectPanel);
     }
