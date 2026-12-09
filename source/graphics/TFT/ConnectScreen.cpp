@@ -16,6 +16,7 @@
 #include <thread>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 
@@ -473,12 +474,15 @@ void ConnectScreen::startStageScan(void)
     if (!pending->scanSupported())
         return;
 
-    if (pending->startScan()) {
+    NVL entered;
+    collectParams(entered);
+    if (pending->startScanWithParams(entered)) {
         scanning = true;
         setStatus("Scanning ...", false);
         setFormEnabled(false);
     } else {
-        setStatus("Scan not started", true);
+        const char *error = pending->scanError();
+        setStatus(error ? error : "Scan not started", true);
     }
 }
 
@@ -850,11 +854,15 @@ void ConnectScreen::tick(void)
             return;
         scanning = false;
         std::vector<ScanResult> found = pending->scanResults();
-        setEndpointOptions(found);
-        char buf[48];
-        snprintf(buf, sizeof(buf), "%d found", static_cast<int>(found.size()));
-        setStatus(buf, found.empty());
         setFormEnabled(true);
+        if (const char *error = pending->scanError()) {
+            setStatus(error, true);
+        } else {
+            setEndpointOptions(found);
+            char buf[48];
+            snprintf(buf, sizeof(buf), "%d found", static_cast<int>(found.size()));
+            setStatus(buf, found.empty());
+        }
     }
 }
 
@@ -985,16 +993,7 @@ void ConnectScreen::scanCallback(lv_event_t *e)
     if (!self || !self->pending || self->connecting || self->scanning)
         return;
 
-    if (!self->pending->scanSupported())
-        return;
-
-    if (self->pending->startScan()) {
-        self->scanning = true;
-        self->setStatus("Scanning ...", false);
-        self->setFormEnabled(false);
-    } else {
-        self->setStatus("Scan not started", true);
-    }
+    self->startStageScan();
 }
 
 void ConnectScreen::okCallback(lv_event_t *e)
@@ -1027,7 +1026,7 @@ void ConnectScreen::okCallback(lv_event_t *e)
     // a staged connector has already collected the parameters of the earlier stages, and
     // they are not on screen anymore - keep them, otherwise saving would drop them
     for (const auto &entered2 : self->values) {
-        if (!findParam(entered, entered2.first.c_str()))
+        if (std::none_of(self->fields.begin(), self->fields.end(), [&](const Field &f) { return entered2.first == f.spec.key; }))
             entered.push_back(entered2);
     }
 

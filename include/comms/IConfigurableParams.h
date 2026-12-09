@@ -76,6 +76,9 @@ class IConfigurableParams
     // why scanning is not possible here, shown next to the scan button (nullptr = no reason given)
     virtual const char *scanReason(void) { return nullptr; }
     virtual bool startScan(void) { return false; }
+    // The visible fields are a fresh snapshot; discovery must not require a connection host.
+    virtual bool startScanWithParams(const NVL &) { return startScan(); }
+    virtual const char *scanError(void) const { return nullptr; }
     virtual bool scanRunning(void) { return false; }
     virtual std::vector<ScanResult> scanResults(void) { return {}; }
     virtual void cancelScan(void) {}

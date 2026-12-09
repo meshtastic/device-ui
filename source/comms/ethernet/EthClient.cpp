@@ -264,7 +264,36 @@ const char *EthClient::scanReason(void)
 
 bool EthClient::startScan(void)
 {
-    return scan.start([this](std::vector<ScanResult> &results, const std::atomic<bool> &cancel) { scanJob(results, cancel); });
+    return startScanWithParams(getParams());
+}
+
+bool EthClient::startScanWithParams(const NVL &params)
+{
+    if (scan.running())
+        return false;
+    scanFailure = nullptr;
+    std::string target;
+    uint16_t port = SERVER_PORT;
+    for (const auto &p : params) {
+        if (p.first == "net.subnet") {
+            target = p.second;
+        } else if (p.first == "net.port" && !p.second.empty()) {
+            char *end = nullptr;
+            long n = strtol(p.second.c_str(), &end, 10);
+            if (end != p.second.data() + p.second.size() || n < 1 || n > 65535) {
+                scanFailure = "Invalid port (1-65535)";
+                return false;
+            }
+            port = static_cast<uint16_t>(n);
+        }
+    }
+
+    return scan.start([this, target, port](std::vector<ScanResult> &results, const std::atomic<bool> &cancel) {
+        const char *error = scanJob(target, port, results, cancel);
+        if (error)
+            ILOG_WARN("EthClient::scan: %s", error);
+        scanFailure = error;
+    });
 }
 
 bool EthClient::scanRunning(void)
@@ -323,22 +352,25 @@ bool probeTcp(uint32_t address, uint16_t port, uint32_t timeoutMs)
 } // namespace
 #endif
 
-void EthClient::scanJob(std::vector<ScanResult> &results, const std::atomic<bool> &cancel)
+const char *EthClient::scanJob(std::string target, uint16_t port, std::vector<ScanResult> &results,
+                               const std::atomic<bool> &cancel)
 {
+    if (const char *reason = scanReason())
+        return reason;
+    if (target.find_first_not_of(" \t\r\n") == std::string::npos && !NetScan::localSubnet(target))
+        return "No local IPv4 subnet; enter a subnet";
+    uint32_t base;
+    uint8_t prefix;
+    if (!NetScan::parseSubnet(target, base, prefix))
+        return "Invalid scan subnet";
+
 #if defined(ARCH_PORTDUINO)
-    std::string target = subnet;
-    if (target.empty() && !NetScan::localSubnet(target)) {
-        ILOG_WARN("EthClient::scan: no subnet found, run 'nmap <subnet>' manually");
-        return;
-    }
     std::string command =
-        "nmap -sT -p " + std::to_string(serverPort) + " --open -T4 --host-timeout 3s " + target + " 2>/dev/null";
+        "nmap -sT -p " + std::to_string(port) + " --open -T4 --host-timeout 3s " + NetScan::formatSubnet(base, prefix);
     ILOG_INFO("EthClient::scan: %s", command.c_str());
     FILE *pipe = popen(command.c_str(), "r");
-    if (!pipe) {
-        ILOG_ERROR("EthClient::scan: popen failed");
-        return;
-    }
+    if (!pipe)
+        return "Could not start Nmap";
     std::string output;
     char line[256];
     while (fgets(line, sizeof(line), pipe)) {
@@ -346,37 +378,24 @@ void EthClient::scanJob(std::vector<ScanResult> &results, const std::atomic<bool
         if (cancel)
             break;
     }
-    pclose(pipe);
+    bool readFailed = ferror(pipe) != 0;
+    int status = pclose(pipe);
     if (cancel)
-        return;
-    results = NetScan::parseNmapOutput(output, serverPort);
+        return nullptr;
+    if (readFailed || status != 0)
+        return "Nmap scan failed";
+    results = NetScan::parseNmapOutput(output, port);
     ILOG_INFO("EthClient::scan: %d endpoints found", (int)results.size());
 #elif defined(ARCH_ESP32)
-    std::string own = WiFi.localIP().toString().c_str();
-    std::string mask = WiFi.subnetMask().toString().c_str();
-    std::string network;
-    if (!subnet.empty()) {
-        network = subnet;
-    } else if (!NetScan::deriveSubnet(own, mask, network)) {
-        ILOG_WARN("EthClient::scan: no local subnet (%s/%s)", own.c_str(), mask.c_str());
-        return;
-    }
-    uint32_t base = 0;
-    uint8_t prefix = 24;
-    if (!NetScan::parseSubnet(network, base, prefix)) {
-        ILOG_WARN("EthClient::scan: invalid subnet '%s'", network.c_str());
-        return;
-    }
-
     // the sweep is bounded to the first 253 addresses of the network
-    ILOG_INFO("EthClient::scan: sweeping %s (/%u) for port %d", network.c_str(), (unsigned)prefix, serverPort);
+    ILOG_INFO("EthClient::scan: sweeping %s for port %d", NetScan::formatSubnet(base, prefix).c_str(), port);
     for (uint32_t host = 1; host < 254; host++) {
         if (cancel)
-            return;
+            return nullptr;
         uint32_t address = base + host;
         if (address == base) // skip network address
             continue;
-        if (!probeTcp(address, serverPort, 200))
+        if (!probeTcp(address, port, 200))
             continue;
 
         char ip[16];
@@ -384,11 +403,12 @@ void EthClient::scanJob(std::vector<ScanResult> &results, const std::atomic<bool
                  address & 0xff);
         ScanResult result;
         char label[64];
-        snprintf(label, sizeof(label), "%s:%u", ip, serverPort);
+        snprintf(label, sizeof(label), "%s:%u", ip, port);
         result.label = label;
         result.params.push_back({"net.host", ip});
-        result.params.push_back({"net.port", std::to_string(serverPort)});
+        result.params.push_back({"net.port", std::to_string(port)});
         results.push_back(std::move(result));
     }
 #endif
+    return nullptr;
 }

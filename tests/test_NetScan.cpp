@@ -47,6 +47,8 @@ TEST_CASE("NetScan::deriveSubnet")
     CHECK_FALSE(NetScan::deriveSubnet("10.20.30.40", "255.0.255.0", subnet));
     CHECK_FALSE(NetScan::deriveSubnet("10.20.30.40", "bogus", subnet));
     CHECK_FALSE(NetScan::deriveSubnet("nope", "255.255.255.0", subnet));
+    CHECK_FALSE(NetScan::deriveSubnet("0.0.0.0", "255.255.255.0", subnet));
+    CHECK_FALSE(NetScan::deriveSubnet("10.20.30.40", "0.0.0.0", subnet));
 }
 
 TEST_CASE("NetScan::parseNmapOutput keeps only hosts with the port open")
@@ -118,6 +120,7 @@ TEST_CASE("NetScan::parseSubnet accepts what is typed and what is auto derived")
 
     CHECK_FALSE(NetScan::parseSubnet("192.168.178.0/255.0.255.0", network, prefix));
     CHECK_FALSE(NetScan::parseSubnet("192.168.178.0/33", network, prefix));
+    CHECK_FALSE(NetScan::parseSubnet("192.168.178.0/24junk", network, prefix));
     CHECK_FALSE(NetScan::parseSubnet("192.168.178", network, prefix));
     CHECK_FALSE(NetScan::parseSubnet("", network, prefix));
 }

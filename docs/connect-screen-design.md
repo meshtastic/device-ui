@@ -106,7 +106,7 @@ answered at that point.
 | `usb`  | `usb.tty`    | list    | yes      |             | device node found by the scan                                   |
 | `net`  | `net.host`   | text    | yes      | `localhost` | TCP API host                                                    |
 | `net`  | `net.port`   | integer | no       | `4403`      | TCP API port                                                    |
-| `net`  | `net.subnet` | text    | no       |             | CIDR (`192.168.178.0/24`) or dotted-mask override for the sweep |
+| `net`  | `net.subnet` | text    | no       | automatic   | local IPv4 subnet when blank; CIDR, dotted mask or bare IPv4 (`/24`) to override |
 
 The panel is built from `paramSpec()`, so a connector can add a parameter without touching the
 view. A `list` spec that matches a scan result _is_ the endpoint dropdown; if a scan returns
@@ -200,6 +200,8 @@ classDiagram
         +scanSupported() bool
         +scanReason() const char*
         +startScan() bool
+        +startScanWithParams(NVL) bool
+        +scanError() const char*
         +scanRunning() bool
         +scanResults() vector~ScanResult~
         +cancelScan() void
@@ -291,7 +293,7 @@ sequenceDiagram
     U->>CS: tap connector
     CS->>C: ConnectorFactory::create(kind)
     CS->>CS: build rows from paramSpec(), prefill from ConnParamsStore
-    CS->>C: startScan()
+    CS->>C: startScanWithParams(current fields)
     C->>W: start(scanJob)
     W-->>W: discover endpoints (no LVGL)
     loop every task_handler()
@@ -487,12 +489,16 @@ stops when a link comes up, so the scan can no longer disturb a live session.
   before `connect()` and `MeshtasticView::init()` → `ViewController::init()` call it again at
   handover, which started a **second and third pump** on the same client: they raced through the
   link state machine, duplicated associations and connected the API socket twice.
-- `net.subnet` is `a.b.c.0/24` - the same form `NetScan::localSubnet()`/`deriveSubnet()` emit, so the
-  auto-detected value feeds straight back in. `NetScan::parseSubnet()` also accepts
-  `192.168.178.47/255.255.255.0` (dotted mask, masked down to the network) and a bare address
-  (treated as the `/24` it lives in); a prefix > 32 or a non-contiguous mask is rejected. On native
-  the string is handed to `nmap` verbatim, which speaks both notations; the ESP32 sweep is bounded to
-  the first 253 addresses of the network regardless of prefix.
+- Leave **Scan subnet** blank for automatic discovery. Native uses the first up, non-loopback
+  IPv4 interface with a usable netmask; ESP32 uses the connected WiFi station's address and mask.
+  Opening the panel uses the displayed settings, and pressing **Scan** uses the current subnet and
+  port without requiring a connection host. Clearing a saved override selects automatic again.
+  If no local subnet can be determined the panel reports that, rather than `0 found`.
+- On both platforms `192.168.178.47/24`, `192.168.178.47/255.255.255.0` and `192.168.178.47`
+  select the network base `192.168.178.0` with prefix 24. A malformed prefix or non-contiguous
+  mask is rejected. Native passes only the resulting numeric CIDR to `nmap`; use `/32` for a
+  single native host. ESP32 retains its fixed sweep of offsets 1 through 253 from the network base
+  regardless of prefix.
 - `t-hmi-mui` defines neither `HAS_ETHERNET` nor `HAS_WIFI`, so the `net` connector uses
   `WiFiClient` there: the same TCP API over the station link.
 - The panel does not manage LVGL input groups (touch only), matching the picker it replaced. A

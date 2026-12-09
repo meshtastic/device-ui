@@ -31,6 +31,8 @@ class EthClient : public SerialClient
     bool scanSupported(void) override;
     const char *scanReason(void) override;
     bool startScan(void) override;
+    bool startScanWithParams(const NVL &params) override;
+    const char *scanError(void) const override { return scanFailure.load(); }
     bool scanRunning(void) override;
     std::vector<ScanResult> scanResults(void) override;
     void cancelScan(void) override;
@@ -44,7 +46,7 @@ class EthClient : public SerialClient
     // low-level receive method, periodically being called via thread
     size_t receive(uint8_t *buf, size_t space_left) override;
 
-    void scanJob(std::vector<ScanResult> &results, const std::atomic<bool> &cancel);
+    const char *scanJob(std::string target, uint16_t port, std::vector<ScanResult> &results, const std::atomic<bool> &cancel);
 
     Client *client;
     uint8_t mac[6];
@@ -53,5 +55,6 @@ class EthClient : public SerialClient
     std::string server;
     std::string subnet;
     uint16_t serverPort;
+    std::atomic<const char *> scanFailure{nullptr};
     ScanWorker scan;
 };

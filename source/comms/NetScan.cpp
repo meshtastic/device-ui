@@ -12,6 +12,8 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
+#elif defined(ARCH_ESP32)
+#include <WiFi.h>
 #endif
 
 namespace
@@ -57,6 +59,8 @@ bool parseIPv4(const std::string &text, uint32_t &address)
 {
     // typed in by hand in the connect panel, so surrounding blanks are tolerated
     const std::string trimmed = trim(text);
+    if (trimmed.find_first_not_of("0123456789.") != std::string::npos)
+        return false;
     unsigned int a, b, c, d;
     char extra;
     if (sscanf(trimmed.c_str(), "%3u.%3u.%3u.%3u%c", &a, &b, &c, &d, &extra) != 4)
@@ -70,19 +74,22 @@ bool parseIPv4(const std::string &text, uint32_t &address)
 bool deriveSubnet(const std::string &ip, const std::string &netmask, std::string &subnet)
 {
     uint32_t address, mask;
-    if (!parseIPv4(ip, address) || !parseIPv4(netmask, mask))
+    if (!parseIPv4(ip, address) || !parseIPv4(netmask, mask) || address == 0 || mask == 0)
         return false;
     uint8_t prefix = 0;
     if (!prefixFromMask(mask, prefix))
         return false;
 
-    uint32_t network = address & mask;
+    subnet = formatSubnet(address & mask, prefix);
+    return true;
+}
 
+std::string formatSubnet(uint32_t network, uint8_t prefix)
+{
     char buf[32];
     snprintf(buf, sizeof(buf), "%u.%u.%u.%u/%u", (network >> 24) & 0xff, (network >> 16) & 0xff, (network >> 8) & 0xff,
              network & 0xff, prefix);
-    subnet = buf;
-    return true;
+    return buf;
 }
 
 bool parseSubnet(const std::string &text, uint32_t &network, uint8_t &prefix)
@@ -101,9 +108,10 @@ bool parseSubnet(const std::string &text, uint32_t &network, uint8_t &prefix)
             if (!parseIPv4(spec, mask) || !prefixFromMask(mask, bits))
                 return false;
         } else {
-            char *end = nullptr;
-            long value = strtol(spec.c_str(), &end, 10);
-            if (end == spec.c_str() || value < 0 || value > 32)
+            if (spec.empty() || spec.find_first_not_of("0123456789") != std::string::npos)
+                return false;
+            long value = strtol(spec.c_str(), nullptr, 10);
+            if (value > 32)
                 return false;
             bits = (uint8_t)value;
         }
@@ -228,6 +236,9 @@ bool localSubnet(std::string &subnet)
     }
     freeifaddrs(ifaddr);
     return found;
+#elif defined(ARCH_ESP32)
+    return WiFi.status() == WL_CONNECTED &&
+           deriveSubnet(WiFi.localIP().toString().c_str(), WiFi.subnetMask().toString().c_str(), subnet);
 #else
     (void)subnet;
     return false;
