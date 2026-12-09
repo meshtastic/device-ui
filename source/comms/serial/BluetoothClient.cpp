@@ -30,20 +30,19 @@ BluetoothClient::BluetoothClient(void) : SerialClient("ble") {}
 BluetoothClient::~BluetoothClient()
 {
     m_shutdown = true;
-    if (m_taskHandle == nullptr && !m_linkUp) {
-        stop_stack();
-    }
-    if (m_taskHandle != nullptr) {
-        while (!m_taskDone) {
-            vTaskDelay(pdMS_TO_TICKS(10));
-        }
-    }
+    m_scan.cancel();
+    m_scan.waitForEnd();
+    while (m_taskHandle != nullptr && !m_taskDone)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    stop_stack();
 }
 
 void BluetoothClient::init(void)
 {
     SerialClient::init();
 
+    if (m_taskHandle != nullptr)
+        return;
     start_stack();
     xTaskCreate(task_entry, "blelink", 8192, this, 1, &m_taskHandle);
 }
@@ -166,12 +165,13 @@ void BluetoothClient::worker_loop(void)
         if (m_sleeping) {
             if (m_linkUp)
                 teardown_link(false);
-            if (!m_workerIdle.exchange(true))
-                ILOG_INFO("BLE worker parked");
-            vTaskDelay(pdMS_TO_TICKS(500));
+            m_workerIdle = true;
+            ILOG_INFO("BLE worker parked");
+            while (m_sleeping && !m_shutdown)
+                vTaskDelay(pdMS_TO_TICKS(20));
+            m_workerIdle = false;
             continue;
         }
-        m_workerIdle = false;
         if (!m_want) {
             if (m_linkUp)
                 teardown_link(false);
@@ -200,12 +200,25 @@ bool BluetoothClient::sleep(int16_t pin)
 {
     ILOG_INFO("BLE sleep request: parking worker");
     m_sleeping = true;
-    // let the worker drop the link first; a scan chunk takes up to SCAN_CHUNK_MS
+    m_scan.cancel();
+    const auto ready = [this] {
+        if (!m_workerIdle || m_scan.running())
+            return false;
+#ifndef HAVE_BLE_CLIENT
+        // Classic disconnect() only requests GAP termination.
+        if (m_client && m_client->isConnected())
+            return false;
+#endif
+        return true;
+    };
     uint32_t deadline = millis() + 1500;
-    while (!m_workerIdle && (int32_t)(millis() - deadline) < 0)
+    while (!ready() && (int32_t)(millis() - deadline) < 0)
         vTaskDelay(pdMS_TO_TICKS(20));
-    if (!m_workerIdle)
-        ILOG_WARN("BLE worker busy at sleep request");
+    if (!ready()) {
+        ILOG_WARN("BLE still busy, deferring light sleep");
+        m_sleeping = false;
+        return false;
+    }
 
     // the BLE controller does not survive light sleep - tear it down and restart below
     stop_stack();
@@ -552,6 +565,7 @@ void BluetoothClient::stop_stack(void)
         // release_memory=false: keep the controller allocation. Re-running
         // BLEDevice::init() after a full release corrupts the heap on 3.x.
         BLEDevice::deinit(false);
+        m_client = nullptr;
         ILOG_INFO("BLE stack stopped");
     }
 }
@@ -598,17 +612,10 @@ void BluetoothClient::attempt_link(void)
     BLESecurity::setCapability(BLE_HS_IO_KEYBOARD_ONLY);
     BLESecurity::setPassKey(true, passkey);
 
-    // a lingering client from a dropped link would starve createClient()'s slot
-    if (m_client) {
-        ILOG_WARN("BLE reclaiming stale client before new connect");
-        if (m_client->isConnected())
-            m_client->disconnect();
-        delete m_client;
-        m_client = nullptr;
-    }
-
-    BLEClient *client = BLEDevice::createClient();
-    if (!client) {
+    // BLEDevice retains this pointer and deletes it in deinit(), even after disconnect.
+    if (!m_client)
+        m_client = BLEDevice::createClient();
+    if (!m_client) {
         ILOG_WARN("BLE createClient() returned null (no free client slot), retrying");
         m_consecutiveFails = m_consecutiveFails < MAX_CONSECUTIVE_FAILS ? m_consecutiveFails + 1 : MAX_CONSECUTIVE_FAILS;
         m_retryAt = millis() + (m_consecutiveFails >= MAX_CONSECUTIVE_FAILS ? RETRY_FAIL_MS : RETRY_MS);
@@ -617,11 +624,11 @@ void BluetoothClient::attempt_link(void)
     m_dropReason = -1;
 
     bool paired = false;
-    if (!client->connectTimeout(&dev, CONNECT_TIMEOUT_MS)) {
+    if (!m_client->connectTimeout(&dev, CONNECT_TIMEOUT_MS)) {
         ILOG_WARN("BLE connect failed");
     } else {
         phase(eConnecting, "pairing");
-        if (!client->secureConnection()) {
+        if (!m_client->secureConnection()) {
             ILOG_WARN("BLE pairing failed");
         } else {
             paired = true;
@@ -629,9 +636,11 @@ void BluetoothClient::attempt_link(void)
     }
 
     if (paired) {
-        // getService() triggers GATT service discovery on first use in the classic API
-        BLERemoteService *svc = client->getService(BLEUUID((const char *)PHONEAPI_SERVICE_UUID));
-        if (svc) {
+        // getService() alone would reuse the previous connection's cached handles.
+        const auto *services = m_client->getServices();
+        const auto it = services->find(PHONEAPI_SERVICE_UUID);
+        if (it != services->end()) {
+            BLERemoteService *svc = it->second;
             m_toRadio = svc->getCharacteristic(BLEUUID((const char *)TORADIO_UUID));
             m_fromRadio = svc->getCharacteristic(BLEUUID((const char *)FROMRADIO_UUID));
             m_fromNum = svc->getCharacteristic(BLEUUID((const char *)FROMNUM_UUID));
@@ -646,17 +655,15 @@ void BluetoothClient::attempt_link(void)
         if (m_fromNum) {
             m_fromNum->subscribe(true, [this](BLERemoteCharacteristic *, uint8_t *, size_t, bool) { m_doorbell = true; });
         }
-        m_client = client;
         m_linkUp = true;
         m_consecutiveFails = 0;
-        ILOG_INFO("BLE GATT ready: mtu=%d fromNum=%s", client->getMTU(), m_fromNum ? "subscribed" : "unavailable");
+        ILOG_INFO("BLE GATT ready: mtu=%d fromNum=%s", m_client->getMTU(), m_fromNum ? "subscribed" : "unavailable");
         phase(eConnected, "connected");
         return;
     }
 
-    if (client->isConnected())
-        client->disconnect();
-    delete client;
+    if (m_client->isConnected())
+        m_client->disconnect();
     m_toRadio = nullptr;
     m_fromRadio = nullptr;
     m_fromNum = nullptr;
@@ -710,12 +717,8 @@ void BluetoothClient::serve_link(void)
 void BluetoothClient::teardown_link(bool wanted)
 {
     m_doorbell = false;
-    if (m_client) {
-        if (m_client->isConnected())
-            m_client->disconnect();
-        delete m_client;
-        m_client = nullptr;
-    }
+    if (m_client && m_client->isConnected())
+        m_client->disconnect();
     m_toRadio = nullptr;
     m_fromRadio = nullptr;
     m_fromNum = nullptr;
