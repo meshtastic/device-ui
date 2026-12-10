@@ -37,12 +37,12 @@ the user could not reach a radio at all.
 
 ## High-Level Architecture
 
-```
+```md
 TFTView_320x240 ──owns──► ConnectScreen ──uses──► ConnectorFactory ──creates──► IClientBase
-      ▲   (ConnectSink)        │                                                 │
-      │                        ├──► ConnParamsStore (persistentFS)               │ is-a
-      │                        └──► ScanWorker (scan / pre-connect)              ▼
-      └──────── onClientReady(connected client) ──────► ViewController::attachClient()
+▲ (ConnectSink) │ │
+│ ├──► ConnParamsStore (persistentFS) │ is-a
+│ └──► ScanWorker (scan / pre-connect) ▼
+└──────── onClientReady(connected client) ──────► ViewController::attachClient()
 ```
 
 `ConnectScreen` mirrors the `VirtualNodeList` pattern: plain class, static LVGL callbacks with
