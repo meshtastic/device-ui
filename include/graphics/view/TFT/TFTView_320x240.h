@@ -5,6 +5,11 @@
 #include "graphics/common/NodeStore.h"
 #include "graphics/common/VisibleNodeIndex.h"
 #include "graphics/view/TFT/VirtualNodeList.h"
+
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+#include "graphics/view/TFT/ConnectScreen.h"
+#endif
+
 #include "input/policy/InputTypes.h"
 #include "meshtastic/clientonly.pb.h"
 #include <array>
@@ -48,7 +53,12 @@ class GroupGuard
  * Note: due to static callbacks in lvgl this class is modelled as
  *       a singleton with static callback members
  */
-class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
+class TFTView_320x240 : public MeshtasticView,
+                        private NodeListActionSink
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+    ,
+                        private ConnectSink
+#endif
 {
   public:
     void init(IClientBase *client) override;
@@ -293,6 +303,12 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     TFTView_320x240(const DisplayDriverConfig *cfg, DisplayDriver *driver);
     DisplayDriverConfig::scrollbar_mode_t navigationScrollbarMode = DisplayDriverConfig::scrollbar_mode_t::AUTO;
 
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+    // ConnectSink: the connect screen hands over a client that is already connected
+    void onClientReady(IClientBase *client) override;
+    void requestConnectingScreen(const char *target) override;
+#endif
+
     void enterProgrammingMode(void);
     void updateTheme(void);
     void ui_events_init(void);
@@ -406,6 +422,7 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     // lvgl timer callbacks
     static void timer_event_reboot(lv_timer_t *timer);
     static void timer_event_shutdown(lv_timer_t *timer);
+    static void timer_event_connect_screen(lv_timer_t *timer);
     static void timer_event_programming_mode(lv_timer_t *timer);
 
     // lvgl event callbacks
@@ -616,6 +633,9 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     NodeStore nodeStore;
     VisibleNodeIndex visibleNodes;
     std::unique_ptr<VirtualNodeList> virtualNodeList;
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+    std::unique_ptr<ConnectScreen> connectScreen;
+#endif
     uint32_t publishedMapFilterGeneration = 0;
     bool mapFilterPublicationValid = false;
     bool virtualNodeListInputVisibilityKnown = false;

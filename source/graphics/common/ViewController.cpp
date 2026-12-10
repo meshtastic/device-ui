@@ -54,6 +54,33 @@ void ViewController::init(MeshtasticView *gui, IClientBase *_client)
     log.init();
 }
 
+void ViewController::attachClient(MeshtasticView *gui, IClientBase *connectedClient)
+{
+    // without init() the view pointer was never set - runOnce() needs it
+    view = gui;
+    client = connectedClient;
+    if (!client)
+        return;
+
+    // fresh session: the config handshake and message restore start over
+    sendId = 1;
+    myNodeNum = 0;
+    setupDone = false;
+    configCompleted = false;
+    messagesRestored = false;
+    requestConfigRequired = true;
+    time(&lastrun1);
+    time(&lastrun10);
+
+    client->setNotifyCallback([this](IClientBase::ConnectionStatus status, const char *info) {
+        if (status == IClientBase::eConnected) {
+            view->notifyConnected(info);
+        } else {
+            view->notifyDisconnected(info);
+        }
+    });
+}
+
 /**
  * @brief runOnce need to be called periodically to process send/receive queues
  *
@@ -485,6 +512,9 @@ bool ViewController::sendAdminMessage(meshtastic_AdminMessage &&config, uint32_t
 
 void ViewController::sendHeartbeat(void)
 {
+    // called every 20s from the view, also while the connect screen is still up
+    if (!client)
+        return;
     if (client->isConnected()) {
         client->send(meshtastic_ToRadio{.which_payload_variant = meshtastic_ToRadio_heartbeat_tag});
     } else {
@@ -494,6 +524,8 @@ void ViewController::sendHeartbeat(void)
 
 void ViewController::sendPing(void)
 {
+    if (!client)
+        return;
     if (client->isConnected()) {
         client->send(meshtastic_ToRadio{.which_payload_variant = meshtastic_ToRadio_heartbeat_tag,
                                         .heartbeat{.nonce = 1}}); // tell packet server to send ping to all nodes
