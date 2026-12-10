@@ -1,3 +1,4 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
 
 #include "comms/UARTClient.h"
 #include "Arduino.h"
@@ -402,3 +403,5 @@ void UARTClient::scanJob(std::vector<ScanResult> &results, const std::atomic<boo
     (void)cancel;
 #endif
 }
+
+#endif

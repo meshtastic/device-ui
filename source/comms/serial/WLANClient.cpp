@@ -1,3 +1,5 @@
+#if defined(STANDALONE_UI)
+
 #include "comms/WLANClient.h"
 #include "Arduino.h"
 #include "comms/MeshEnvelope.h"
@@ -869,3 +871,5 @@ void WLANClient::endpointScan(std::vector<ScanResult> &results, const std::atomi
     (void)cancel;
 #endif
 }
+
+#endif

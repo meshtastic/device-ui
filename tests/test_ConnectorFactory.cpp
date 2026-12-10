@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "comms/ConnectorFactory.h"
 #include "comms/EthClient.h"
 #include "comms/IClientBase.h"
@@ -156,4 +158,6 @@ TEST_CASE("LinuxSerialClient scan finishes without devices")
     // results are moved out, a second take is empty
     CHECK(client.scanResults().empty());
 }
+#endif
+
 #endif

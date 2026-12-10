@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "comms/ScanWorker.h"
 #include "Arduino.h"
 #include "util/ILog.h"
@@ -111,3 +113,5 @@ void ScanWorker::waitForEnd(void)
     }
 #endif
 }
+
+#endif

@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "comms/ConnectorFactory.h"
 #include "comms/BluetoothClient.h"
 #include "comms/EthClient.h"
@@ -160,3 +162,5 @@ IClientBase *create(const std::string &kind)
     return info->create();
 }
 } // namespace ConnectorFactory
+
+#endif

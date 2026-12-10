@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "graphics/view/TFT/ConnectScreen.h"
 
 #include "comms/ConnectorFactory.h"
@@ -1161,3 +1163,5 @@ void ConnectScreen::keyboardCallback(lv_event_t *e)
     if (target)
         lv_keyboard_set_textarea(target, nullptr);
 }
+
+#endif

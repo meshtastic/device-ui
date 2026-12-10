@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "comms/NetScan.h"
 #include <cstdio>
 #include <cstdlib>
@@ -246,3 +248,5 @@ bool localSubnet(std::string &subnet)
 }
 
 } // namespace NetScan
+
+#endif

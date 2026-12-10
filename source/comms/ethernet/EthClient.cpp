@@ -1,3 +1,5 @@
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
+
 #include "comms/EthClient.h"
 #include "Arduino.h"
 #include "comms/MeshEnvelope.h"
@@ -412,3 +414,5 @@ const char *EthClient::scanJob(std::string target, uint16_t port, std::vector<Sc
 #endif
     return nullptr;
 }
+
+#endif

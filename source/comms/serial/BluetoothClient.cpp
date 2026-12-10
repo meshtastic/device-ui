@@ -1,3 +1,5 @@
+#if defined(STANDALONE_UI)
+
 #include "comms/BluetoothClient.h"
 
 #if defined(ARCH_ESP32)
@@ -784,3 +786,5 @@ void BluetoothClient::scanJob(std::vector<ScanResult> &results, const std::atomi
 #endif // HAVE_BLE_CLIENT
 
 #endif // ARCH_ESP32
+
+#endif

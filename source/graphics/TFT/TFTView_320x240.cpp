@@ -1798,6 +1798,8 @@ void TFTView_320x240::timer_event_connect_screen(lv_timer_t *timer)
 
     if (THIS->state == eBooting)
         THIS->state = MeshtasticView::eBootScreenDone;
+
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
     if (!THIS->hasClient()) {
         create_screen_connect_screen();
         loadScreen(SCREEN_ID_CONNECT_SCREEN);
@@ -1807,7 +1809,10 @@ void TFTView_320x240::timer_event_connect_screen(lv_timer_t *timer)
             THIS->connectScreen = std::make_unique<ConnectScreen>(static_cast<ConnectSink &>(*THIS));
         THIS->connectScreen->attach();
     }
+#endif
 }
+
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
 
 /**
  * @brief the connect screen pre-connected a client: take ownership and continue
@@ -1843,6 +1848,7 @@ void TFTView_320x240::requestConnectingScreen(const char *target)
         lv_screen_load(objects.blank_screen);
     }
 }
+#endif
 
 void TFTView_320x240::timer_event_programming_mode(lv_timer_t *timer)
 {
@@ -9329,13 +9335,14 @@ void TFTView_320x240::task_handler(void)
 {
     MeshtasticView::task_handler();
 
+#if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
     // scan and pre-connect results are applied on the UI thread only
     if (connectScreen && state == MeshtasticView::eConnectScreen) {
         connectScreen->tick();
         if (connectScreen->handedOver())
             connectScreen.reset();
     }
-
+#endif
     if (screensInitialised) {
 
         if (map && activePanel == objects.map_panel)
