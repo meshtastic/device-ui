@@ -53,9 +53,11 @@ class GroupGuard
  * Note: due to static callbacks in lvgl this class is modelled as
  *       a singleton with static callback members
  */
-class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
+class TFTView_320x240 : public MeshtasticView,
+                        private NodeListActionSink
 #if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
-, private ConnectSink
+    ,
+                        private ConnectSink
 #endif
 {
   public:

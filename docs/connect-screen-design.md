@@ -91,21 +91,21 @@ answered at that point.
 
 ## Parameter Vocabulary
 
-| kind   | key          | type    | required | default     | meaning                                                         |
-| ------ | ------------ | ------- | -------- | ----------- | --------------------------------------------------------------- |
-| `wifi` | `wifi.ssid`  | text    | yes      |             | stage 1: access point name, filled by scan                      |
-| `wifi` | `wifi.psk`   | secret  | no       |             | stage 1: WPA key, password field                                |
-| `wifi` | `wifi.host`  | text    | yes      |             | stage 2: PhoneAPI host, filled by the endpoint scan             |
-| `wifi` | `wifi.port`  | integer | no       | `4403`      | stage 2: PhoneAPI TCP port                                      |
-| `bt`   | `bt.name`    | list    | no       |             | BLE name, empty means first `Meshtastic_*`                      |
-| `bt`   | `bt.passkey` | integer | no       | `123456`    | numeric pairing code                                            |
-| `uart` | `uart.port`  | list    | yes      | `0`         | ESP32 peripheral index                                          |
-| `uart` | `uart.baud`  | list    | no       | `115200`    | baud rate                                                       |
-| `uart` | `uart.rx`    | list    | no       | `SERIAL_RX` | GPIO of the connector's RX line, from `SERIAL_GPIO_LIST`        |
-| `uart` | `uart.tx`    | list    | no       | `SERIAL_TX` | GPIO of the connector's TX line, from `SERIAL_GPIO_LIST`        |
-| `usb`  | `usb.tty`    | list    | yes      |             | device node found by the scan                                   |
-| `net`  | `net.host`   | text    | yes      | `localhost` | TCP API host                                                    |
-| `net`  | `net.port`   | integer | no       | `4403`      | TCP API port                                                    |
+| kind   | key          | type    | required | default     | meaning                                                                          |
+| ------ | ------------ | ------- | -------- | ----------- | -------------------------------------------------------------------------------- |
+| `wifi` | `wifi.ssid`  | text    | yes      |             | stage 1: access point name, filled by scan                                       |
+| `wifi` | `wifi.psk`   | secret  | no       |             | stage 1: WPA key, password field                                                 |
+| `wifi` | `wifi.host`  | text    | yes      |             | stage 2: PhoneAPI host, filled by the endpoint scan                              |
+| `wifi` | `wifi.port`  | integer | no       | `4403`      | stage 2: PhoneAPI TCP port                                                       |
+| `bt`   | `bt.name`    | list    | no       |             | BLE name, empty means first `Meshtastic_*`                                       |
+| `bt`   | `bt.passkey` | integer | no       | `123456`    | numeric pairing code                                                             |
+| `uart` | `uart.port`  | list    | yes      | `0`         | ESP32 peripheral index                                                           |
+| `uart` | `uart.baud`  | list    | no       | `115200`    | baud rate                                                                        |
+| `uart` | `uart.rx`    | list    | no       | `SERIAL_RX` | GPIO of the connector's RX line, from `SERIAL_GPIO_LIST`                         |
+| `uart` | `uart.tx`    | list    | no       | `SERIAL_TX` | GPIO of the connector's TX line, from `SERIAL_GPIO_LIST`                         |
+| `usb`  | `usb.tty`    | list    | yes      |             | device node found by the scan                                                    |
+| `net`  | `net.host`   | text    | yes      | `localhost` | TCP API host                                                                     |
+| `net`  | `net.port`   | integer | no       | `4403`      | TCP API port                                                                     |
 | `net`  | `net.subnet` | text    | no       | automatic   | local IPv4 subnet when blank; CIDR, dotted mask or bare IPv4 (`/24`) to override |
 
 The panel is built from `paramSpec()`, so a connector can add a parameter without touching the
