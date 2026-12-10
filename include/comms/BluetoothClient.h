@@ -115,7 +115,7 @@ class BluetoothClient : public SerialClient
 
     std::string m_name;
     uint32_t m_passkey = 123456;
-
+    std::atomic<bool> m_allowLightSleep{false};
     std::atomic<bool> m_shutdown{false};
     std::atomic<bool> m_taskDone{false};
     std::atomic<bool> m_want{false};   // user intent, set by connect()/disconnect()

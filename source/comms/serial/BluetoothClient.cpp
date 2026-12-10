@@ -200,6 +200,9 @@ void BluetoothClient::worker_loop(void)
 
 bool BluetoothClient::sleep(int16_t pin)
 {
+    if (!m_allowLightSleep.load())
+        return false;
+
     ILOG_INFO("BLE sleep request: parking worker");
     m_sleeping = true;
     m_scan.cancel();
@@ -241,6 +244,7 @@ const std::vector<ParamSpec> &BluetoothClient::paramSpec(void) const
     static const std::vector<ParamSpec> specs = {
         {"bt.name", "Device", ParamType::list, false, ""},
         {"bt.passkey", "Passkey", ParamType::integer, false, "123456"},
+        {"bt.sleep", "Sleep", ParamType::list, false, "False", 0, "False\nTrue"},
     };
     return specs;
 }
@@ -248,12 +252,19 @@ const std::vector<ParamSpec> &BluetoothClient::paramSpec(void) const
 bool BluetoothClient::setParams(const NVL &params)
 {
     for (const auto &p : params) {
+        if (p.first == "bt.sleep" && p.second != "True" && p.second != "False")
+            return false;
+    }
+
+    for (const auto &p : params) {
         if (p.first == "bt.name") {
             setDeviceName(p.second);
         } else if (p.first == "bt.passkey") {
             unsigned long passkey = strtoul(p.second.c_str(), nullptr, 10);
             if (passkey <= 999999)
                 setPasskey((uint32_t)passkey);
+        } else if (p.first == "bt.sleep") {
+            m_allowLightSleep = p.second == "True";
         }
     }
     return true;
@@ -262,7 +273,9 @@ bool BluetoothClient::setParams(const NVL &params)
 NVL BluetoothClient::getParams(void) const
 {
     std::lock_guard<std::mutex> lock(m_mutex);
-    return {{"bt.name", m_name}, {"bt.passkey", std::to_string(m_passkey)}};
+    return {{"bt.name", m_name},
+            {"bt.passkey", std::to_string(m_passkey)},
+            {"bt.sleep", m_allowLightSleep.load() ? "True" : "False"}};
 }
 
 bool BluetoothClient::scanSupported(void)

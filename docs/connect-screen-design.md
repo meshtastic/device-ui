@@ -99,6 +99,7 @@ answered at that point.
 | `wifi` | `wifi.port`  | integer | no       | `4403`      | stage 2: PhoneAPI TCP port                                                       |
 | `bt`   | `bt.name`    | list    | no       |             | BLE name, empty means first `Meshtastic_*`                                       |
 | `bt`   | `bt.passkey` | integer | no       | `123456`    | numeric pairing code                                                             |
+| `bt`   | `bt.sleep`   | list    | no       | `False`     | allow ESP32 light sleep while using BLE                                          |
 | `uart` | `uart.port`  | list    | yes      | `0`         | ESP32 peripheral index                                                           |
 | `uart` | `uart.baud`  | list    | no       | `115200`    | baud rate                                                                        |
 | `uart` | `uart.rx`    | list    | no       | `SERIAL_RX` | GPIO of the connector's RX line, from `SERIAL_GPIO_LIST`                         |
