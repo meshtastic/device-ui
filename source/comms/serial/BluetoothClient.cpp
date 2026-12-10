@@ -10,7 +10,7 @@
 #include <cstring>
 
 // GATT table of the firmware server, see src/BluetoothCommon.h
-static const char *PHONEAPI_SERVICE_UUID = "6ba1b218-15a8-461f-9fa8-5dcae273eafd";
+static const char *MESH_SERVICE_UUID = "6ba1b218-15a8-461f-9fa8-5dcae273eafd";
 static const char *TORADIO_UUID = "f75c76d2-129e-4dad-a1dd-7866124401e7";
 static const char *FROMRADIO_UUID = "2c55e69e-4993-11ed-b878-0242ac120002";
 static const char *FROMNUM_UUID = "ed9da18c-a800-4f66-a670-aa7547e34453";
@@ -384,7 +384,7 @@ void BluetoothClient::attempt_link(void)
     }
 
     if (paired && client.discoverServices()) {
-        BLERemoteService svc = client.getService(BLEUUID(PHONEAPI_SERVICE_UUID));
+        BLERemoteService svc = client.getService(BLEUUID(MESH_SERVICE_UUID));
         if (svc) {
             m_toRadio = svc.getCharacteristic(BLEUUID(TORADIO_UUID));
             m_fromRadio = svc.getCharacteristic(BLEUUID(FROMRADIO_UUID));
@@ -640,7 +640,7 @@ void BluetoothClient::attempt_link(void)
     if (paired) {
         // getService() alone would reuse the previous connection's cached handles.
         const auto *services = m_client->getServices();
-        const auto it = services->find(PHONEAPI_SERVICE_UUID);
+        const auto it = services->find(MESH_SERVICE_UUID);
         if (it != services->end()) {
             BLERemoteService *svc = it->second;
             m_toRadio = svc->getCharacteristic(BLEUUID((const char *)TORADIO_UUID));
