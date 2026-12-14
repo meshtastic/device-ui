@@ -48,6 +48,8 @@ template <class LGFX> class LGFXDriver : public TFTDriver<LGFX>
     uint16_t getScreenTimeout() override { return screenTimeout / 1000; }
     void setScreenTimeout(uint16_t timeout) override { screenTimeout = timeout * 1000; };
 
+    bool setOrientation(uint8_t orientation) override;
+
   protected:
     // lvgl callbacks have to be static cause it's a C library, not C++
     static void display_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map);
@@ -105,6 +107,25 @@ template <class LGFX> bool LGFXDriver<LGFX>::hasTouch(void)
 #else
     return lgfx->touch();
 #endif
+}
+
+template <class LGFX> bool LGFXDriver<LGFX>::setOrientation(uint8_t orientation)
+{
+    if (lgfx == nullptr)
+        return false;
+    const uint8_t rotation = orientation ? 1 : 0; // 0 = 0 degrees portrait, 1 = 90 degrees landscape
+    if (lgfx->getRotation() == rotation)
+        return true;
+    lgfx->setRotation(rotation);
+    this->screenWidth = (uint16_t)lgfx->width();
+    this->screenHeight = (uint16_t)lgfx->height();
+    ILOG_DEBUG("Screen orientation %u: %ux%u", rotation, this->screenWidth, this->screenHeight);
+    if (this->display) {
+        lv_display_set_resolution(this->display, this->screenWidth, this->screenHeight);
+        if (lv_screen_active())
+            lv_obj_invalidate(lv_screen_active());
+    }
+    return true;
 }
 
 template <class LGFX> void LGFXDriver<LGFX>::task_handler(void)

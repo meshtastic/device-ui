@@ -44,6 +44,13 @@ class DisplayDriver
     virtual uint16_t getScreenTimeout() { return 0; }
     virtual void setScreenTimeout(uint16_t timeout) {}
 
+    // Rotate the panel at runtime: 0 = portrait, 1 = landscape (90 degrees); updates the
+    // LVGL resolution, touch is remapped by the graphics library. False if unsupported.
+    virtual bool setOrientation(uint8_t orientation) {
+        (void)orientation;
+        return false;
+    }
+
     uint16_t getScreenWidth(void) { return screenWidth; }
     uint16_t getScreenHeight(void) { return screenHeight; }
 

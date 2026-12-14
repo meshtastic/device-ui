@@ -139,6 +139,7 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
         eScreenTimeout,
         eScreenLock,
         eScreenBrightness,
+        eScreenOrientation,
         eTheme,
         eInputControl,
         eAlertBuzzer,
@@ -468,6 +469,9 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     static void ui_event_channel_button(lv_event_t *e);
     static void ui_event_brightness_button(lv_event_t *e);
     static void ui_event_theme_button(lv_event_t *e);
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    static void ui_event_orientation_button(lv_event_t *e);
+#endif
     static void ui_event_calibration_button(lv_event_t *e);
     static void ui_event_timeout_button(lv_event_t *e);
     static void ui_event_screen_lock_button(lv_event_t *e);
@@ -620,4 +624,15 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     bool mapFilterPublicationValid = false;
     bool virtualNodeListInputVisibilityKnown = false;
     bool virtualNodeListInputHadVisibleNodes = false;
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    // Screen orientation setting for rotatable displays: row and dropdown dialog
+    // in the basic settings panel (see createOrientationSetting)
+    lv_obj_t *orientation_button = nullptr;
+    lv_obj_t *orientation_label = nullptr;
+    lv_obj_t *orientation_panel = nullptr;
+    lv_obj_t *orientation_dropdown = nullptr;
+    lv_obj_t *orientation_ok_button = nullptr;
+    lv_obj_t *orientation_cancel_button = nullptr;
+    void createOrientationSetting(void);
+#endif
 };
