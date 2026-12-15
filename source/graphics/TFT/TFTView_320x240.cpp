@@ -3236,6 +3236,9 @@ void TFTView_320x240::createOrientationSetting(void)
     lv_obj_set_style_bg_color(orientation_cancel_button, lv_color_hex(0x216ad8), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_radius(orientation_cancel_button, 7, LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_label_set_text(lv_label_create(orientation_cancel_button), _("Cancel"));
+
+    // apply_hotfix() walked main_screen before this dropdown existed; register key navigation now
+    DropdownKeyNavigation::attach(orientation_panel);
 }
 #endif
 
@@ -5914,12 +5917,16 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
             meshtastic_DeviceUIConfig_ScreenOrientation orientation =
                 (meshtastic_DeviceUIConfig_ScreenOrientation)lv_dropdown_get_selected(THIS->orientation_dropdown);
             if (orientation != THIS->db.uiConfig.screen_orientation) {
+                meshtastic_DeviceUIConfig_ScreenOrientation previous = THIS->db.uiConfig.screen_orientation;
                 THIS->db.uiConfig.screen_orientation = orientation;
-                THIS->controller->storeUIConfig(THIS->db.uiConfig);
-                THIS->notifyReboot(true);
-                // The firmware performs the reboot (like eDisplayMode); the local
-                // notifyReboot timer never fires because PacketClient is not standalone.
-                THIS->controller->requestReboot(5, THIS->ownNode);
+                if (THIS->controller->storeUIConfig(THIS->db.uiConfig)) {
+                    // Firmware-side reboot like eDisplayMode: notifyReboot's local timer
+                    // never fires because PacketClient is not standalone.
+                    if (THIS->controller->requestReboot(5, THIS->ownNode))
+                        THIS->notifyReboot(true);
+                } else {
+                    THIS->db.uiConfig.screen_orientation = previous; // keep the choice retryable
+                }
             }
             lv_obj_set_hidden(THIS->orientation_panel, true);
             lv_group_focus_obj(THIS->orientation_button);
