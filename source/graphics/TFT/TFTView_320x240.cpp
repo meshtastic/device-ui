@@ -8561,7 +8561,7 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
         input_policy::InputContextState::instance().setFocusSemantic(input_policy::FocusSemantic::ButtonMatrix);
     } else if (panel == objects.controller_panel) {
         if (objects.tab_page_basic_settings && !lv_obj_is_hidden(objects.tab_page_basic_settings)) {
-            focusGroupObject(defaultPanelGroup, objects.basic_settings_user_button)
+            focusGroupObject(defaultPanelGroup, objects.basic_settings_user_button);
         } else if (objects.controller_tab_view && lv_tabview_get_tab_active(objects.controller_tab_view) != 0) {
             if (lv_obj_t *first = firstFocusable(objects.tab_page_tools, defaultPanelGroup))
                 focusGroupObject(defaultPanelGroup, first);
