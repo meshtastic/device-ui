@@ -63,8 +63,7 @@ class PacketStatistics
             it->sum += 1;
         }
 
-        std::stable_sort(entries_.begin(), entries_.end(),
-                         [](const Entry &lhs, const Entry &rhs) { return lhs.sum > rhs.sum; });
+        std::stable_sort(entries_.begin(), entries_.end(), [](const Entry &lhs, const Entry &rhs) { return lhs.sum > rhs.sum; });
         return true;
     }
 
@@ -86,8 +85,7 @@ class PacketStatistics
 
     const Entry *find(uint32_t nodeId) const
     {
-        auto it = std::find_if(entries_.begin(), entries_.end(),
-                               [nodeId](const Entry &entry) { return entry.id == nodeId; });
+        auto it = std::find_if(entries_.begin(), entries_.end(), [nodeId](const Entry &entry) { return entry.id == nodeId; });
         return it == entries_.end() ? nullptr : &(*it);
     }
 
@@ -107,8 +105,7 @@ class PacketStatistics
 
     std::vector<Entry>::iterator findEntry(uint32_t nodeId)
     {
-        return std::find_if(entries_.begin(), entries_.end(),
-                            [nodeId](const Entry &entry) { return entry.id == nodeId; });
+        return std::find_if(entries_.begin(), entries_.end(), [nodeId](const Entry &entry) { return entry.id == nodeId; });
     }
 
     static void incrementCategory(Entry &entry, Category category)
