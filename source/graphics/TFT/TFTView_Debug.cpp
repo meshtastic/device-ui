@@ -74,6 +74,7 @@ uint32_t TFTView_Debug::getObjFlagsMask320x240(const lv_obj_t *obj)
         return 0;
     }
 
+    LV_DEPRECATIONS_IGNORE_BEGIN
     uint32_t flags = 0;
     if (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN))
         flags |= LV_OBJ_FLAG_HIDDEN;
@@ -137,6 +138,7 @@ uint32_t TFTView_Debug::getObjFlagsMask320x240(const lv_obj_t *obj)
         flags |= LV_OBJ_FLAG_USER_3;
     if (lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_4))
         flags |= LV_OBJ_FLAG_USER_4;
+    LV_DEPRECATIONS_IGNORE_END
 
     return flags;
 }
@@ -209,8 +211,8 @@ void TFTView_Debug::logObjectDetails320x240(const char *tag, lv_obj_t *obj)
     uint32_t flags = getObjFlagsMask320x240(obj);
     std::string flagCompact = flagsMaskToCompactString320x240(flags);
     bool visible = lv_obj_is_visible(obj);
-    bool hidden = lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    bool focusable = lv_obj_has_flag(obj, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    bool hidden = lv_obj_is_hidden(obj);
+    bool focusable = lv_obj_is_click_focusable(obj);
     bool inMessagesPanel = isDescendantOf(obj, objects.messages_panel);
     bool inChatsPanel = isDescendantOf(obj, objects.chats_panel);
     bool inMessagesContainer = isDescendantOf(obj, objects.messages_container);
@@ -237,8 +239,8 @@ void TFTView_Debug::logObjectChain320x240(lv_obj_t *obj)
         uint32_t flags = getObjFlagsMask320x240(node);
         std::string flagCompact = flagsMaskToCompactString320x240(flags);
         ILOG_INFO("chain[%d]: %p name=%s class=%s hidden=%d state=0x%08lx flags=0x%08lx [%s]", depth, (void *)node,
-                  name ? name : "<unknown>", className, lv_obj_has_flag(node, LV_OBJ_FLAG_HIDDEN), (unsigned long)state,
-                  (unsigned long)flags, flagCompact.c_str());
+                  name ? name : "<unknown>", className, lv_obj_is_hidden(node), (unsigned long)state, (unsigned long)flags,
+                  flagCompact.c_str());
         node = lv_obj_get_parent(node);
         depth++;
     }
