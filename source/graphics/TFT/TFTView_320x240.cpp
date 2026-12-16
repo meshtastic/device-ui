@@ -472,8 +472,11 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
 #ifdef RUNTIME_SCREEN_ORIENTATION
     // Apply the stored screen orientation before the screens are built. The setting is
     // applied via reboot, so the first paint after a change is already in the new orientation.
-    displaydriver->setOrientation(
-        db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE ? 1 : 0);
+    // UNSPECIFIED leaves the board's factory rotation untouched.
+    if (db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT)
+        displaydriver->setOrientation(ScreenOrientation::Portrait);
+    else if (db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE)
+        displaydriver->setOrientation(ScreenOrientation::Landscape);
 #endif
 
     lv_i18n_init(lv_i18n_language_pack);
@@ -734,6 +737,12 @@ void TFTView_320x240::init_screens(void)
 #endif
         lv_obj_set_hidden(objects.basic_settings_calibration_button, true);
 
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    // The orientation row is generated hidden; reveal it only on rotatable panels.
+    if (displaydriver->supportsScreenRotation())
+        lv_obj_set_hidden(objects.basic_settings_orientation_button, false);
+#endif
+
 #if LV_USE_LIBINPUT
     lv_obj_set_hidden(objects.basic_settings_input_button, false);
     setInputGroup();
@@ -868,7 +877,7 @@ lv_obj_t *TFTView_320x240::activeSettingsPanel(void) const
         return objects.settings_brightness_panel;
 #ifdef RUNTIME_SCREEN_ORIENTATION
     case eScreenOrientation:
-        return orientation_panel;
+        return objects.settings_orientation_panel;
 #endif
     case eTheme:
         return objects.settings_theme_panel;
@@ -1574,12 +1583,11 @@ void TFTView_320x240::ui_events_init(void)
     lv_obj_add_event_cb(objects.basic_settings_about_button, ui_event_about_button, LV_EVENT_CLICKED, NULL);
 
 #ifdef RUNTIME_SCREEN_ORIENTATION
-    // Screen orientation setting (rotatable displays): row + dropdown dialog,
-    // created in code so the SquareLine-generated UI stays untouched
-    createOrientationSetting();
-    lv_obj_add_event_cb(orientation_button, ui_event_orientation_button, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(orientation_ok_button, ui_event_ok, LV_EVENT_CLICKED, 0);
-    lv_obj_add_event_cb(orientation_cancel_button, ui_event_cancel, LV_EVENT_CLICKED, 0);
+    // Screen orientation dialog (generated UI): wire the row and its OK/Cancel widget.
+    // The row is generated hidden and revealed in init_screens() on rotatable panels.
+    lv_obj_add_event_cb(objects.basic_settings_orientation_button, ui_event_orientation_button, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(objects.obj29__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);
+    lv_obj_add_event_cb(objects.obj29__cancel_button_w, ui_event_cancel, LV_EVENT_CLICKED, 0);
 #endif
 
     lv_obj_add_event_cb(objects.reboot_button, ui_event_device_reboot_button, LV_EVENT_CLICKED, NULL);
@@ -3158,87 +3166,34 @@ void TFTView_320x240::ui_event_theme_button(lv_event_t *e)
 }
 
 #ifdef RUNTIME_SCREEN_ORIENTATION
+// MUI builds have no BaseUI screen: the logical (rotated) geometry comes from LVGL,
+// which setOrientation() keeps current. Driver screen dimensions are the view's nominal
+// size and do not describe the panel.
+static bool displayIsLandscape(void)
+{
+    lv_display_t *disp = lv_display_get_default();
+    return lv_display_get_horizontal_resolution(disp) > lv_display_get_vertical_resolution(disp);
+}
+
 void TFTView_320x240::ui_event_orientation_button(lv_event_t *e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
-        lv_dropdown_set_selected(THIS->orientation_dropdown, THIS->db.uiConfig.screen_orientation);
-        lv_obj_set_hidden(THIS->orientation_panel, false);
-        lv_group_focus_obj(THIS->orientation_dropdown);
+        // Preselect the stored orientation; UNSPECIFIED shows the current effective one.
+        uint32_t selected;
+        if (THIS->db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT)
+            selected = 0;
+        else if (THIS->db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE)
+            selected = 1;
+        else
+            selected = displayIsLandscape() ? 1 : 0;
+        lv_dropdown_set_selected(objects.settings_orientation_dropdown, selected);
+        lv_obj_set_hidden(objects.settings_orientation_panel, false);
+        lv_group_focus_obj(objects.settings_orientation_dropdown);
         THIS->disablePanel(objects.controller_panel);
         THIS->disablePanel(objects.tab_page_basic_settings);
         THIS->activeSettings = eScreenOrientation;
     }
-}
-
-// Build the "Screen orientation" row (basic settings flex list, above "Configuration
-// Reset") and its dropdown dialog, styled after SettingsResetPanel.
-void TFTView_320x240::createOrientationSetting(void)
-{
-    orientation_button = lv_button_create(objects.tab_page_basic_settings);
-    lv_obj_set_size(orientation_button, LV_PCT(95), 30);
-    lv_obj_add_flag(orientation_button, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_remove_flag(orientation_button, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
-    add_style_settings_button_style(orientation_button);
-    lv_obj_set_style_align(orientation_button, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_shadow_width(orientation_button, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(orientation_button, lv_color_hex(0x4db270), LV_PART_MAIN | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(orientation_button, lv_color_hex(0x015114), LV_PART_MAIN | LV_STATE_PRESSED);
-    orientation_label = lv_label_create(orientation_button);
-    lv_obj_set_size(orientation_label, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_label_set_long_mode(orientation_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_align(orientation_label, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_label_set_text(orientation_label, _("Screen orientation"));
-    // flex column orders by child index: place the row directly above "Configuration Reset"
-    lv_obj_move_to_index(orientation_button, (int32_t)lv_obj_get_index(objects.basic_settings_reset_button));
-
-    orientation_panel = lv_obj_create(lv_obj_get_parent(objects.settings_reset_panel));
-    lv_obj_set_pos(orientation_panel, LV_PCT(3), LV_PCT(25));
-    lv_obj_set_size(orientation_panel, 220, 120);
-    lv_obj_add_flag(orientation_panel, LV_OBJ_FLAG_EVENT_BUBBLE);
-    lv_obj_add_flag(orientation_panel, LV_OBJ_FLAG_HIDDEN);
-    add_style_settings_panel_style(orientation_panel);
-    lv_obj_set_style_border_width(orientation_panel, 2, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_radius(orientation_panel, 12, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_color(orientation_panel, lv_color_hex(0x216ad8), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_align(orientation_panel, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_opa(orientation_panel, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_layout(orientation_panel, LV_LAYOUT_NONE, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    orientation_dropdown = lv_dropdown_create(orientation_panel);
-    lv_obj_set_size(orientation_dropdown, 150, 30);
-    lv_dropdown_set_options(orientation_dropdown, _("Portrait\nLandscape"));
-    lv_dropdown_set_selected(orientation_dropdown, 0);
-    lv_obj_add_flag(orientation_dropdown, LV_OBJ_FLAG_EVENT_BUBBLE);
-    add_style_drop_down_style(orientation_dropdown);
-    lv_obj_set_style_align(orientation_dropdown, LV_ALIGN_TOP_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_color(orientation_dropdown, lv_color_hex(0xe0e0e0), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_top(orientation_dropdown, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    // OK / Cancel button row, same look as the generated ok/cancel widgets
-    lv_obj_t *buttons = lv_obj_create(orientation_panel);
-    lv_obj_set_size(buttons, 160, 50);
-    lv_obj_set_style_bg_opa(buttons, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_border_width(buttons, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_layout(buttons, LV_LAYOUT_FLEX, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_pad_top(buttons, 8, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_flex_main_place(buttons, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_align(buttons, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-    orientation_ok_button = lv_button_create(buttons);
-    lv_obj_set_size(orientation_ok_button, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(orientation_ok_button, lv_color_hex(0x216ad8), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_radius(orientation_ok_button, 7, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_label_set_text(lv_label_create(orientation_ok_button), _("OK"));
-
-    orientation_cancel_button = lv_button_create(buttons);
-    lv_obj_set_size(orientation_cancel_button, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(orientation_cancel_button, lv_color_hex(0x216ad8), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_radius(orientation_cancel_button, 7, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_label_set_text(lv_label_create(orientation_cancel_button), _("Cancel"));
-
-    // apply_hotfix() walked main_screen before this dropdown existed; register key navigation now
-    DropdownKeyNavigation::attach(orientation_panel);
 }
 #endif
 
@@ -5914,11 +5869,17 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
         }
 #ifdef RUNTIME_SCREEN_ORIENTATION
         case eScreenOrientation: {
-            meshtastic_DeviceUIConfig_ScreenOrientation orientation =
-                (meshtastic_DeviceUIConfig_ScreenOrientation)lv_dropdown_get_selected(THIS->orientation_dropdown);
-            if (orientation != THIS->db.uiConfig.screen_orientation) {
-                meshtastic_DeviceUIConfig_ScreenOrientation previous = THIS->db.uiConfig.screen_orientation;
-                THIS->db.uiConfig.screen_orientation = orientation;
+            // Dropdown index 0/1 maps to PORTRAIT/LANDSCAPE (UNSPECIFIED is never selectable).
+            const bool wantLandscape = (lv_dropdown_get_selected(objects.settings_orientation_dropdown) == 1);
+            // Compare against the effective orientation (LVGL resolution = ground truth;
+            // driver dimensions are the view's nominal size) so confirming the current one
+            // (possibly stored as UNSPECIFIED) does not trigger a pointless store + reboot.
+            const bool isLandscape = displayIsLandscape();
+            if (wantLandscape != isLandscape) {
+                const auto previous = THIS->db.uiConfig.screen_orientation;
+                THIS->db.uiConfig.screen_orientation = wantLandscape
+                    ? meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE
+                    : meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT;
                 if (THIS->controller->storeUIConfig(THIS->db.uiConfig)) {
                     // Firmware-side reboot like eDisplayMode: notifyReboot's local timer
                     // never fires because PacketClient is not standalone.
@@ -5928,8 +5889,8 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
                     THIS->db.uiConfig.screen_orientation = previous; // keep the choice retryable
                 }
             }
-            lv_obj_set_hidden(THIS->orientation_panel, true);
-            lv_group_focus_obj(THIS->orientation_button);
+            lv_obj_set_hidden(objects.settings_orientation_panel, true);
+            lv_group_focus_obj(objects.basic_settings_orientation_button);
             break;
         }
 #endif
@@ -6104,8 +6065,8 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
         }
 #ifdef RUNTIME_SCREEN_ORIENTATION
         case TFTView_320x240::eScreenOrientation: {
-            lv_obj_set_hidden(THIS->orientation_panel, true);
-            lv_group_focus_obj(THIS->orientation_button);
+            lv_obj_set_hidden(objects.settings_orientation_panel, true);
+            lv_group_focus_obj(objects.basic_settings_orientation_button);
             break;
         }
 #endif

@@ -17,6 +17,10 @@
 typedef lv_display_t LVGLDisplay;
 typedef lv_indev_t LVGLTouch;
 
+// Semantic screen orientation for rotatable displays. Display drivers map this to a
+// concrete panel rotation relative to the board's factory mounting orientation.
+enum class ScreenOrientation : uint8_t { Portrait = 0, Landscape = 1 };
+
 class DisplayDriver
 {
   public:
@@ -44,12 +48,11 @@ class DisplayDriver
     virtual uint16_t getScreenTimeout() { return 0; }
     virtual void setScreenTimeout(uint16_t timeout) {}
 
-    // Rotate the panel at runtime: 0 = portrait, 1 = landscape (90 degrees); updates the
-    // LVGL resolution, touch is remapped by the graphics library. False if unsupported.
-    virtual bool setOrientation(uint8_t orientation) {
-        (void)orientation;
-        return false;
-    }
+    // True when the panel can rotate between portrait and landscape at runtime.
+    virtual bool supportsScreenRotation(void) { return false; }
+    // Rotate the panel at runtime; updates the LVGL resolution, touch is remapped by the
+    // graphics library. False if unsupported.
+    virtual bool setOrientation(ScreenOrientation orientation) { (void)orientation; return false; }
 
     uint16_t getScreenWidth(void) { return screenWidth; }
     uint16_t getScreenHeight(void) { return screenHeight; }

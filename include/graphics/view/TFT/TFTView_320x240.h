@@ -624,15 +624,4 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     bool mapFilterPublicationValid = false;
     bool virtualNodeListInputVisibilityKnown = false;
     bool virtualNodeListInputHadVisibleNodes = false;
-#ifdef RUNTIME_SCREEN_ORIENTATION
-    // Screen orientation setting for rotatable displays: row and dropdown dialog
-    // in the basic settings panel (see createOrientationSetting)
-    lv_obj_t *orientation_button = nullptr;
-    lv_obj_t *orientation_label = nullptr;
-    lv_obj_t *orientation_panel = nullptr;
-    lv_obj_t *orientation_dropdown = nullptr;
-    lv_obj_t *orientation_ok_button = nullptr;
-    lv_obj_t *orientation_cancel_button = nullptr;
-    void createOrientationSetting(void);
-#endif
 };
