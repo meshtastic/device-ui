@@ -1,4 +1,5 @@
 #include "graphics/map/MapPanel.h"
+#include "graphics/map/MapTileSettings.h"
 #include <doctest/doctest.h>
 
 class TestMapPanel : public MapPanel
@@ -124,4 +125,60 @@ TEST_CASE("MapPanel::resize")
     }
 
     lv_obj_delete(screen);
+}
+
+TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and tracks objectsOnMap")
+{
+    TestMapPanel mapPanel(nullptr, nullptr);
+    mapPanel.redrawAll();
+
+    // Calling update on a missing id must be a safe no-op.
+    mapPanel.update(0xdeadbeef, 10.0f, 20.0f);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    struct DrawCall {
+        uint32_t id = 0;
+        uint16_t x = 0;
+        uint16_t y = 0;
+        uint8_t zoom = 0;
+    };
+    DrawCall lastCall{};
+    auto drawCB = [&lastCall](uint32_t id, uint16_t x, uint16_t y, uint8_t zoom) { lastCall = {id, x, y, zoom}; };
+
+    const float visibleLat = MapTileSettings::getDefaultLat();
+    const float visibleLon = MapTileSettings::getDefaultLon();
+    const float offscreenLat = -visibleLat;
+    const float offscreenLon = visibleLon > 0.0f ? visibleLon - 180.0f : visibleLon + 180.0f;
+
+    mapPanel.add(1, visibleLat, visibleLon, drawCB);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Filtering hides the object and decrements objectsOnMap.
+    mapPanel.update(1, true);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Updating coordinates must preserve the filtered state and keep it hidden.
+    mapPanel.update(1, visibleLat + 0.001f, visibleLon + 0.001f);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Unfiltering reveals it again and increments objectsOnMap.
+    mapPanel.update(1, false);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Moving off-screen hides it and decrements objectsOnMap; moving back increments it.
+    mapPanel.update(1, offscreenLat, offscreenLon);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    mapPanel.update(1, visibleLat, visibleLon);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
 }
