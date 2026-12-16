@@ -83,3 +83,49 @@ TEST_CASE("packet statistics ignores invalid node id zero")
     CHECK_FALSE(stats.record(0, PacketStatistics::Category::Telemetry));
     CHECK(stats.size() == 0);
 }
+
+TEST_CASE("packet statistics repositions promoted entries while preserving tie order")
+{
+    PacketStatistics stats(8);
+
+    // Build initial descending order: A(3), B(2), C(2), D(1)
+    CHECK(stats.record(0xA, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xA, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xA, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xB, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xB, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xC, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xC, PacketStatistics::Category::Position));
+    CHECK(stats.record(0xD, PacketStatistics::Category::Position));
+
+    REQUIRE(stats.size() == 4);
+    CHECK(stats.entries()[0].id == 0xA);
+    CHECK(stats.entries()[1].id == 0xB);
+    CHECK(stats.entries()[2].id == 0xC);
+    CHECK(stats.entries()[3].id == 0xD);
+
+    // Promote C to 3: must move ahead of B(2) but stay after existing A(3).
+    CHECK(stats.record(0xC, PacketStatistics::Category::Position));
+    CHECK(stats.entries()[0].id == 0xA);
+    CHECK(stats.entries()[1].id == 0xC);
+    CHECK(stats.entries()[2].id == 0xB);
+    CHECK(stats.entries()[3].id == 0xD);
+
+    // Promote D to 2: must stay after existing B(2).
+    CHECK(stats.record(0xD, PacketStatistics::Category::Position));
+    CHECK(stats.entries()[2].id == 0xB);
+    CHECK(stats.entries()[3].id == 0xD);
+
+    // Promote B past 2 -> 3 (stays after C(3)) and then to 4 (moves to index 0).
+    CHECK(stats.record(0xB, PacketStatistics::Category::Position));
+    CHECK(stats.entries()[0].id == 0xA);
+    CHECK(stats.entries()[1].id == 0xC);
+    CHECK(stats.entries()[2].id == 0xB);
+    CHECK(stats.entries()[3].id == 0xD);
+
+    CHECK(stats.record(0xB, PacketStatistics::Category::Position));
+    CHECK(stats.entries()[0].id == 0xB);
+    CHECK(stats.entries()[1].id == 0xA);
+    CHECK(stats.entries()[2].id == 0xC);
+    CHECK(stats.entries()[3].id == 0xD);
+}

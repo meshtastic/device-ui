@@ -57,13 +57,18 @@ class PacketStatistics
             created.id = nodeId;
             created.sum = 1;
             incrementCategory(created, category);
+            // Existing entries all have sum >= 1, so sum == 1 is already in stable descending order.
             entries_.push_back(created);
         } else {
             incrementCategory(*it, category);
             it->sum += 1;
+            // Reposition only the incremented entry without temporary sort buffer allocations.
+            auto target =
+                std::upper_bound(entries_.begin(), it, it->sum, [](uint32_t sum, const Entry &entry) { return sum > entry.sum; });
+            if (target != it) {
+                std::rotate(target, it, it + 1);
+            }
         }
-
-        std::stable_sort(entries_.begin(), entries_.end(), [](const Entry &lhs, const Entry &rhs) { return lhs.sum > rhs.sum; });
         return true;
     }
 
