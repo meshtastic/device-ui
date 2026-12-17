@@ -293,7 +293,7 @@ void SerialClient::task_loop(void *arg)
                 client->handleSendPacket();
             }
         }
-#if defined(HAS_FREE_RTOS) || defined(ARCH_ESP32)
+#if defined(HAS_FREE_RTOS) || defined(ARCH_ESP32) || defined(ARDUINO_ARCH_ESP32)
         vTaskDelay((TickType_t)sleep_time); // yield, do not remove
 #else
         std::this_thread::sleep_for(std::chrono::milliseconds(sleep_time));
