@@ -107,7 +107,7 @@ class LGFX_ELECROW_P4_70_90_101 : public lgfx::LGFX_Device
             cfg.bus_shared = false;
             cfg.offset_rotation = 0;
 
-            cfg.i2c_port = 1;
+            cfg.i2c_port = 0;
             cfg.pin_sda = GPIO_NUM_45;
             cfg.pin_scl = GPIO_NUM_46;
             cfg.freq = 400000;
