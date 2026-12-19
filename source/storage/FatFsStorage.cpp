@@ -41,6 +41,17 @@ class FatFsFile : public IFile
         return (int32_t)n;
     }
 
+    SyncResult sync(void) override
+    {
+        ISpiLock::Guard bus;
+        std::lock_guard<std::mutex> io(owner.ioLock);
+        if (!fil || syncFailed)
+            return SyncResult::Failed;
+        // A failed backend sync may have already cleared its dirty state.
+        syncFailed = f_sync(fil) != FR_OK;
+        return syncFailed ? SyncResult::Failed : SyncResult::Synced;
+    }
+
     bool seek(uint64_t pos) override
     {
         ISpiLock::Guard bus;
@@ -71,6 +82,7 @@ class FatFsFile : public IFile
   private:
     FatFsStorage &owner;
     FIL *fil;
+    bool syncFailed = false;
 };
 
 FatFsStorage::FatFsStorage(std::unique_ptr<ISdBus> bus) : bus(std::move(bus)) {}
