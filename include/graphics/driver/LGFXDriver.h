@@ -2,6 +2,7 @@
 
 #include "LovyanGFX.h"
 #include "graphics/driver/DisplayDriverConfig.h"
+#include "graphics/driver/ScreenRotation.h"
 #include "graphics/driver/TFTDriver.h"
 #include "input/InputDriver.h"
 #include "lvgl_private.h"
@@ -48,7 +49,15 @@ template <class LGFX> class LGFXDriver : public TFTDriver<LGFX>
     uint16_t getScreenTimeout() override { return screenTimeout / 1000; }
     void setScreenTimeout(uint16_t timeout) override { screenTimeout = timeout * 1000; };
 
+    bool setOrientation(ScreenOrientation orientation) override;
+    bool supportsScreenRotation(void) override;
+
   protected:
+    // Maps a semantic orientation to a LovyanGFX logical rotation. Default: factory-relative
+    // 0/1 mapping derived from the panel config. Override for boards whose correct portrait
+    // needs the opposite 90-degree step (the +/-90 ambiguity is not derivable from config).
+    virtual uint8_t rotationFor(ScreenOrientation orientation);
+
     // lvgl callbacks have to be static cause it's a C library, not C++
     static void display_flush(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map);
 #ifdef USE_FULL_DOUBLE_BUFFER
@@ -105,6 +114,48 @@ template <class LGFX> bool LGFXDriver<LGFX>::hasTouch(void)
 #else
     return lgfx->touch();
 #endif
+}
+
+template <class LGFX> bool LGFXDriver<LGFX>::supportsScreenRotation(void)
+{
+#if defined(USE_FULL_DOUBLE_BUFFER) || defined(CUSTOM_TOUCH_DRIVER)
+    // Framebuffer-presented panels and custom touch coordinate mapping are not
+    // validated for runtime rotation yet.
+    return false;
+#else
+    if (lgfx == nullptr || lgfx->panel() == nullptr)
+        return false;
+    const auto &cfg = lgfx->panel()->config();
+    return cfg.panel_width != 0 && cfg.panel_height != 0 && cfg.panel_width != cfg.panel_height;
+#endif
+}
+
+template <class LGFX> uint8_t LGFXDriver<LGFX>::rotationFor(ScreenOrientation orientation)
+{
+    const auto &cfg = lgfx->panel()->config();
+    return screenRotationFor(orientation == ScreenOrientation::Landscape, cfg.panel_width, cfg.panel_height,
+                             cfg.offset_rotation);
+}
+
+template <class LGFX> bool LGFXDriver<LGFX>::setOrientation(ScreenOrientation orientation)
+{
+    if (!supportsScreenRotation())
+        return false;
+    const uint8_t rotation = rotationFor(orientation);
+    if (rotation == UINT8_MAX)
+        return false;
+    if (lgfx->getRotation() == rotation)
+        return true;
+    lgfx->setRotation(rotation);
+    this->screenWidth = (uint16_t)lgfx->width();
+    this->screenHeight = (uint16_t)lgfx->height();
+    ILOG_DEBUG("Screen orientation %u: %ux%u", rotation, this->screenWidth, this->screenHeight);
+    if (this->display) {
+        lv_display_set_resolution(this->display, this->screenWidth, this->screenHeight);
+        if (lv_screen_active())
+            lv_obj_invalidate(lv_screen_active());
+    }
+    return true;
 }
 
 template <class LGFX> void LGFXDriver<LGFX>::task_handler(void)
