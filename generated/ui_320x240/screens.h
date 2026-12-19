@@ -73,7 +73,8 @@ enum ScreensEnum {
     SCREEN_ID_BLANK_SCREEN = 3,
     SCREEN_ID_LOCK_SCREEN = 4,
     SCREEN_ID_CALIBRATION_SCREEN = 5,
-    _SCREEN_ID_LAST = 5
+    SCREEN_ID_CONNECT_SCREEN = 6,
+    _SCREEN_ID_LAST = 6
 };
 
 typedef struct _objects_t {
@@ -82,6 +83,7 @@ typedef struct _objects_t {
     lv_obj_t *blank_screen;
     lv_obj_t *lock_screen;
     lv_obj_t *calibration_screen;
+    lv_obj_t *connect_screen;
     lv_obj_t *boot_logo_arc;
     lv_obj_t *boot_logo_button;
     lv_obj_t *meshtastic_url;
@@ -584,6 +586,13 @@ typedef struct _objects_t {
     lv_obj_t *blank_screen_button;
     lv_obj_t *screen_lock_button_matrix;
     lv_obj_t *lock_screen_digits_label;
+    lv_obj_t *obj29;
+    lv_obj_t *obj30;
+    lv_obj_t *connect_bluetooth_button;
+    lv_obj_t *connect_wifi_button;
+    lv_obj_t *connect_serial_button;
+    lv_obj_t *connect_usb_button;
+    lv_obj_t *connect_network_button;
 } objects_t;
 
 extern objects_t objects;
@@ -602,6 +611,9 @@ void tick_screen_lock_screen();
 
 void create_screen_calibration_screen();
 void tick_screen_calibration_screen();
+
+void create_screen_connect_screen();
+void tick_screen_connect_screen();
 
 void create_user_widget_ok_cancel_widget(lv_obj_t *parent_obj, int startWidgetIndex);
 void tick_user_widget_ok_cancel_widget(int startWidgetIndex);

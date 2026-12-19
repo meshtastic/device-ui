@@ -13,7 +13,16 @@ target_sources(Portduino PRIVATE
     ${portduino_SOURCE_DIR}/cores/portduino/FS/FS.cpp
     ${portduino_SOURCE_DIR}/cores/portduino/FS/PortduinoFS.cpp
     ${portduino_SOURCE_DIR}/cores/portduino/FS/vfs_api.cpp
+    # EthClient uses Portduino's WiFiClient based socket, so its implementation
+    # has to be part of the native build (the headers were included already)
+    ${portduino_SOURCE_DIR}/libraries/WiFi/src/WiFi.cpp
+    ${portduino_SOURCE_DIR}/libraries/WiFi/src/WiFiClient.cpp
+    ${portduino_SOURCE_DIR}/libraries/WiFi/src/WiFiServer.cpp
+    ${portduino_SOURCE_DIR}/libraries/WiFi/src/WiFiUdp.cpp
 )
+# the WiFi sources include "utility/*.h" relative to their own src dir, which is
+# only on the include path for the parent project
+target_include_directories(Portduino PRIVATE ${portduino_SOURCE_DIR}/libraries/WiFi/src)
 include_directories(${portduino_SOURCE_DIR}/cores/portduino)
 include_directories(${portduino_SOURCE_DIR}/cores/portduino/FS)
 include_directories(${portduino_SOURCE_DIR}/cores/arduino)

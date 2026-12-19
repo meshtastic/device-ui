@@ -1,5 +1,6 @@
 #pragma once
 
+#include "comms/IConfigurableParams.h"
 #include "mesh-pb-constants.h"
 #include "stdint.h"
 #include <functional>
@@ -11,7 +12,7 @@
  * @tparam T
  */
 
-class IClientBase
+class IClientBase : public IConfigurableParams
 {
   public:
     enum ConnectionStatus { eDisconnected = 0, eConnected, eConnecting, eDisconnecting, eError };
@@ -27,9 +28,9 @@ class IClientBase
 
     virtual bool send(meshtastic_ToRadio &&to) = 0;
     virtual meshtastic_FromRadio receive(void) = 0;
-    virtual ~IClientBase(){};
+    virtual ~IClientBase() {};
 
-    virtual void task_handler(void){};
+    virtual void task_handler(void) {};
     virtual void setNotifyCallback(NotifyCallback notifyConnectionStatus) = 0;
 
   protected:
