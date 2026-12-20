@@ -16,6 +16,8 @@ void MeshtasticView::init(IClientBase *client)
 {
     DeviceGUI::init(client);
     // lv_label_set_text(objects.firmware_label, firmware_version);
+    // also without a client yet: the controller needs the view pointer, and the
+    // connect screen may hand one over later (see ViewController::attachClient)
     controller->init(this, client);
     time(&lastrun20);
 }

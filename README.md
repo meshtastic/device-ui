@@ -52,7 +52,7 @@ Graphics using <a href="https://lvgl.io/" target="_blank">LVGL</a> library
 - [ ] LILYGO T-Display Pro S3
 - [x] Seeed SenseCAP Indicator
 - [x] Seeed Wio Tracker L2
-- [ ] Seeed Mesh Tracker X2
+- [x] Seeed Mesh Tracker X2
 - [x] Heltec V4 / V4 R8 TFT
 - [x] Elecrow ThinkNode M9
 - [ ] Elecrow ThinkNode MX
@@ -131,13 +131,14 @@ The main navigation panel scrolls when its buttons exceed the available space, u
     - [x] Screen calibration data
     - [x] Device settings (General)
     - [x] Message storage
-    - [ ] Serial connection config
+    - [x] Serial connection config
 - [x] Dynamic behavior
   - [x] Startup config
   - [x] Restart behavior
   - [x] Display sleep
   - [x] Heartbeat timer based on device input actions
 - [x] Localisation support
+  - [x] Aserbaijian translation
   - [x] Bulgarian translation
   - [x] Czech translation
   - [x] Danish translation
@@ -248,7 +249,7 @@ The main navigation panel scrolls when its buttons exceed the available space, u
 - [ ] Add pwm brightness control
 - [ ] IP address display (eth/wlan)
 - [x] Target environment cleanup
-- [ ] SDL support
+- [x] SDL support
 
 ### :iphone: Stand-alone Device
 
@@ -264,14 +265,14 @@ The main navigation panel scrolls when its buttons exceed the available space, u
   - [x] 480x320 view -> scaled 320x240
 - [x] image size reduction
 - [ ] Fix/Workaround serial light sleep UART reading issue (-> firmware)
-- [ ] Heartbeat timer improvements
+- [x] Heartbeat timer improvements
 - [x] Serial data send/receive
   - [x] UART connection support
   - [x] TCP/IP connection support
-  - [ ] WLAN connection support
-  - [ ] Bluetooth connection support
-- [ ] Serial Interface configuration UI screen
-- [ ] Allow serial connection initialisation at runtime
+  - [x] WLAN connection support
+  - [x] Bluetooth connection support
+- [x] Serial Interface configuration UI screen
+- [x] Allow serial connection initialisation at runtime
 
 ## Architecture Overview device-ui library (Class Diagram)
 

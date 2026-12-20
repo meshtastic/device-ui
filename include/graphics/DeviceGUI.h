@@ -33,8 +33,12 @@ class DeviceGUI
 
     DisplayDriver *getDisplayDriver(void) const { return displaydriver; }
     InputDriver *getInputDriver(void) const { return inputdriver; }
+    // NOTE: must not be named "client" - collides with MeshtasticView::eRole::client
+    bool hasClient(void) const { return attachedClient != nullptr; }
+    void setAttachedClient(IClientBase *client) { attachedClient = client; }
 
   protected:
     DisplayDriver *displaydriver;
     InputDriver *inputdriver;
+    IClientBase *attachedClient = nullptr;
 };

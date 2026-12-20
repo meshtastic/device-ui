@@ -60,6 +60,7 @@ DeviceGUI::DeviceGUI(const DisplayDriverConfig *cfg, DisplayDriver *driver) : di
 
 void DeviceGUI::init(IClientBase *client)
 {
+    attachedClient = client;
     ILOG_DEBUG("Display driver init...");
     displaydriver->init(this);
 
