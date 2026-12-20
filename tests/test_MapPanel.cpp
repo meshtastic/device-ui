@@ -223,6 +223,7 @@ TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and "
     mapPanel.update(2, true);
     CHECK(mapPanel.getObjectsOnMap() == 0);
     mapPanel.remove(2);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
     mapPanel.remove(2);
     CHECK(mapPanel.getObjectsOnMap() == 0);
 }
