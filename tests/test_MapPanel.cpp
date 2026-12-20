@@ -127,13 +127,17 @@ TEST_CASE("MapPanel::resize")
     lv_obj_delete(screen);
 }
 
-TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and tracks objectsOnMap")
+TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and "
+          "tracks objectsOnMap")
 {
     TestMapPanel mapPanel(nullptr, nullptr);
     mapPanel.redrawAll();
 
     // Calling update on a missing id must be a safe no-op.
     mapPanel.update(0xdeadbeef, 10.0f, 20.0f);
+    mapPanel.update(0xdeadbeef, true);
+    mapPanel.update(0xdeadbeef, false);
+    mapPanel.remove(0xdeadbeef);
     CHECK(mapPanel.getObjectsOnMap() == 0);
 
     struct DrawCall {
@@ -154,11 +158,29 @@ TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and trac
     CHECK(lastCall.zoom > 0);
     CHECK(mapPanel.getObjectsOnMap() == 1);
 
+    // Adding an existing object updates coordinates without replacing its filter
+    // state.
+    mapPanel.update(1, true);
+    mapPanel.add(1, visibleLat + 0.001f, visibleLon + 0.001f, drawCB);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    mapPanel.add(1, visibleLat, visibleLon, drawCB);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
     // Filtering hides the object and decrements objectsOnMap.
     mapPanel.update(1, true);
     CHECK(lastCall.x == 0);
     CHECK(lastCall.y == 0);
     CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Repeating the same filter state must not change the visible-object count.
+    mapPanel.update(1, true);
+    mapPanel.update(1, true);
     CHECK(mapPanel.getObjectsOnMap() == 0);
 
     // Updating coordinates must preserve the filtered state and keep it hidden.
@@ -173,12 +195,34 @@ TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and trac
     CHECK(lastCall.zoom > 0);
     CHECK(mapPanel.getObjectsOnMap() == 1);
 
-    // Moving off-screen hides it and decrements objectsOnMap; moving back increments it.
+    // Moving off-screen hides it and decrements objectsOnMap; moving back
+    // increments it.
     mapPanel.update(1, offscreenLat, offscreenLon);
     CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Repeated off-screen updates must not decrement the count below zero.
+    mapPanel.update(1, offscreenLat + 0.001f, offscreenLon + 0.001f);
+    mapPanel.update(1, offscreenLat - 0.001f, offscreenLon - 0.001f);
     CHECK(mapPanel.getObjectsOnMap() == 0);
 
     mapPanel.update(1, visibleLat, visibleLon);
     CHECK(lastCall.zoom > 0);
     CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Removing a visible object decrements once; repeated remove calls are safe.
+    mapPanel.remove(1);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    mapPanel.remove(1);
+    mapPanel.remove(1);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Removing a hidden object must not underflow or decrement the wrong count.
+    mapPanel.add(2, visibleLat, visibleLon, drawCB);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+    mapPanel.update(2, true);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    mapPanel.remove(2);
+    mapPanel.remove(2);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
 }
