@@ -389,14 +389,16 @@ const char *EthClient::scanJob(std::string target, uint16_t port, std::vector<Sc
     results = NetScan::parseNmapOutput(output, port);
     ILOG_INFO("EthClient::scan: %d endpoints found", (int)results.size());
 #elif defined(ARCH_ESP32)
-    // the sweep is bounded to the first 253 addresses of the network
     ILOG_INFO("EthClient::scan: sweeping %s for port %d", NetScan::formatSubnet(base, prefix).c_str(), port);
-    for (uint32_t host = 1; host < 254; host++) {
+    uint32_t netmask = prefix == 0 ? 0u : (uint32_t)(0xffffffffu << (32 - prefix));
+    uint32_t firstHost;
+    uint32_t lastHost;
+    if (!NetScan::hostRange(base, netmask, firstHost, lastHost))
+        return "No usable hosts in scan subnet";
+    uint32_t scanned = 0;
+    for (uint32_t address = firstHost; address <= lastHost && scanned < 253; address++, scanned++) {
         if (cancel)
             return nullptr;
-        uint32_t address = base + host;
-        if (address == base) // skip network address
-            continue;
         if (!probeTcp(address, port, 200))
             continue;
 

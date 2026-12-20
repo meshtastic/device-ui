@@ -35,6 +35,8 @@ TEST_CASE("UARTClient keeps the port and baud parameters")
     REQUIRE(value(values, "uart.baud"));
     CHECK(*value(values, "uart.port") == "1");
     CHECK(*value(values, "uart.baud") == "115200");
+
+    CHECK_FALSE(client.setParams({{"uart.port", "bogus"}}));
 }
 
 TEST_CASE("UARTClient pin parameters round-trip and reject junk")

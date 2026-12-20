@@ -600,8 +600,6 @@ void ConnectScreen::collectParams(NVL &values) const
             value = field.listValue;
         else if (field.area)
             value = lv_textarea_get_text(field.area);
-        if (value.empty())
-            continue;
         values.emplace_back(field.spec.key, value);
     }
 }
@@ -657,8 +655,6 @@ NVL ConnectScreen::mergedValues(void) const
     for (const Field &field : fields) {
         const std::string current =
             field.dropdown ? field.listValue : (field.area ? lv_textarea_get_text(field.area) : std::string());
-        if (current.empty())
-            continue;
         const std::string *stored = findParam(merged, field.spec.key);
         if (stored) {
             // findParam returns a pointer into the list, so the write has to be explicit
@@ -708,15 +704,21 @@ void ConnectScreen::setEndpointOptions(const std::vector<ScanResult> &found)
     size_t selected = 0;
     bool applySelected = !hadSaved; // fresh form: preselect the first answer
     if (hadSaved) {
+        bool foundSaved = false;
         for (size_t i = 0; i < results.size(); i++) {
             const std::string *value = findParam(results[i].params, endpointKey.c_str());
             if (value && *value == saved) {
                 selected = i;
                 applySelected = true;
+                foundSaved = true;
                 break;
             }
         }
-        // remembered endpoint answered no ARP/scan this time: leave it out of the list
+        if (!foundSaved && !saved.empty()) {
+            results.insert(results.begin(), ScanResult{saved, {{endpointKey, saved}}});
+            selected = 0;
+            applySelected = true;
+        }
     }
 
     std::string options;
@@ -872,6 +874,8 @@ void ConnectScreen::finishConnect(void)
 {
     connecting = false;
     std::vector<ScanResult> out = connectJob.takeResults();
+    if (cancelRequested)
+        out.clear();
 
     if (connectPanel && lv_obj_is_valid(connectPanel)) {
         lv_obj_delete(connectPanel);
@@ -1015,7 +1019,8 @@ void ConnectScreen::okCallback(lv_event_t *e)
     for (const ParamSpec &spec : self->pending->paramSpec()) {
         if (!spec.required || spec.stage != self->stage)
             continue;
-        if (!findParam(entered, spec.key)) {
+        const std::string *value = findParam(entered, spec.key);
+        if (!value || value->empty()) {
             missing = true;
             break;
         }
@@ -1107,6 +1112,11 @@ void ConnectScreen::okCallback(lv_event_t *e)
             },
             CONNECT_STACK)) {
         self->connecting = false;
+        if (self->connectPanel && lv_obj_is_valid(self->connectPanel)) {
+            lv_obj_delete(self->connectPanel);
+            self->connectPanel = nullptr;
+            self->connectLabel = nullptr;
+        }
         self->setFormEnabled(true);
         self->setStatus("No worker available", true);
     }

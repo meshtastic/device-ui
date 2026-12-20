@@ -201,13 +201,27 @@ TEST_CASE("ConnParamsStore keeps secrets only when remembered")
     CHECK(value(ConnParamsStore::load("wifi"), "wifi.psk") == nullptr);
 
     REQUIRE(ConnParamsStore::save("wifi", values, wifiSpecs, true));
-    const std::string *psk = value(ConnParamsStore::load("wifi"), "wifi.psk");
+    NVL loaded = ConnParamsStore::load("wifi");
+    const std::string *psk = value(loaded, "wifi.psk");
     REQUIRE(psk != nullptr);
     CHECK(*psk == "s3cr3t=1"); // values may contain '=' themselves
 
     // turning Remember off again drops the stored secret
     REQUIRE(ConnParamsStore::save("wifi", values, wifiSpecs, false));
     CHECK(value(ConnParamsStore::load("wifi"), "wifi.psk") == nullptr);
+}
+
+TEST_CASE("ConnParamsStore preserves spaces in values")
+{
+    TempMount mount;
+
+    NVL values = {{"wifi.ssid", "  Cabin Net  "}};
+    REQUIRE(ConnParamsStore::save("wifi", values, wifiSpecs, true));
+
+    NVL loaded = ConnParamsStore::load("wifi");
+    const std::string *ssid = value(loaded, "wifi.ssid");
+    REQUIRE(ssid != nullptr);
+    CHECK(*ssid == "  Cabin Net  ");
 }
 
 TEST_CASE("ConnParamsStore keeps other connectors intact")

@@ -428,7 +428,9 @@ void TFTView_320x240::init(IClientBase *client)
     time(&lastrun1);
 
     defaultPanelGroup = lv_group_get_default();
+#if !defined(STANDALONE_UI)
     lv_obj_add_event_cb(objects.boot_logo_button, ui_event_LogoButton, LV_EVENT_ALL, NULL);
+#endif
     lv_obj_add_event_cb(objects.blank_screen_button, ui_event_BlankScreenButton, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(objects.boot_screen, ui_event_screen_focus_policy, LV_EVENT_SCREEN_LOAD_START, NULL);
     lv_obj_add_event_cb(objects.blank_screen, ui_event_screen_focus_policy, LV_EVENT_SCREEN_LOAD_START, NULL);
@@ -9110,6 +9112,10 @@ bool TFTView_320x240::updateSDCard(void)
         ILOG_WARN("SD skipped: internal largest-free-block %u < 16384",
                   (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         cardDetected = false;
+        lv_label_set_text(objects.home_sd_card_label, _("Insufficient memory"));
+        Themes::recolorButton(objects.home_sd_card_button, false);
+        Themes::recolorText(objects.home_sd_card_label, false);
+        lv_obj_add_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
         return false;
     }
 #endif

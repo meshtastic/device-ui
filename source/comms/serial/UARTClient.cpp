@@ -325,11 +325,24 @@ bool UARTClient::setParams(const NVL &params)
     bool valid = true;
     for (const auto &p : params) {
         if (p.first == "uart.port") {
-            long port = strtol(p.second.c_str(), nullptr, 10);
             if (p.second.empty())
                 uartPort = -1;
-            else if (port >= 0)
-                uartPort = (int)port;
+            else {
+                char *end = nullptr;
+                long port = strtol(p.second.c_str(), &end, 10);
+#if defined(ARCH_ESP32)
+                const long maxPort = SOC_UART_NUM - 1;
+                if (*end != '\0' || port < 0 || port > maxPort)
+                    valid = false;
+                else
+                    uartPort = (int)port;
+#else
+                if (*end != '\0' || port < 0)
+                    valid = false;
+                else
+                    uartPort = (int)port;
+#endif
+            }
         } else if (p.first == "uart.baud") {
             uartBaud = (uint32_t)strtoul(p.second.c_str(), nullptr, 10);
         } else if (p.first == "uart.rx") {

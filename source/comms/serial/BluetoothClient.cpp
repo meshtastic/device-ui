@@ -15,6 +15,16 @@ static const char *TORADIO_UUID = "f75c76d2-129e-4dad-a1dd-7866124401e7";
 static const char *FROMRADIO_UUID = "2c55e69e-4993-11ed-b878-0242ac120002";
 static const char *FROMNUM_UUID = "ed9da18c-a800-4f66-a670-aa7547e34453";
 
+static std::string bleDisplayName(const char *name)
+{
+    std::string label = name ? name : "";
+    for (char &c : label) {
+        if (c == '\n' || c == '\r')
+            c = ' ';
+    }
+    return label;
+}
+
 static const uint32_t SCAN_CHUNK_MS = 500;
 static const int DISCOVERY_CHUNKS = 6;
 static const uint32_t CONNECT_TIMEOUT_MS = 8000;
@@ -73,7 +83,7 @@ bool BluetoothClient::connect(void)
 bool BluetoothClient::disconnect(void)
 {
     m_want = false;
-    return true;
+    return SerialClient::disconnect();
 }
 
 bool BluetoothClient::isConnected(void)
@@ -137,6 +147,10 @@ size_t BluetoothClient::receive(uint8_t *buf, size_t space_left)
 void BluetoothClient::push_rx(std::vector<uint8_t> &&frame)
 {
     std::lock_guard<std::mutex> lock(m_mutex);
+    if (frame.size() > PB_BUFSIZE + MT_HEADER_SIZE) {
+        ILOG_WARN("BLE rx frame too large (%d), dropped", (int)frame.size());
+        return;
+    }
     size_t total = 0;
     for (const auto &f : m_rx)
         total += f.size();
@@ -252,6 +266,17 @@ const std::vector<ParamSpec> &BluetoothClient::paramSpec(void) const
 bool BluetoothClient::setParams(const NVL &params)
 {
     for (const auto &p : params) {
+        if (p.first != "bt.passkey" || p.second.empty())
+            continue;
+        if (p.second.find_first_not_of("0123456789") != std::string::npos)
+            return false;
+        char *end = nullptr;
+        long passkey = strtol(p.second.c_str(), &end, 10);
+        if (*end != '\0' || passkey < 0 || passkey > 999999)
+            return false;
+    }
+
+    for (const auto &p : params) {
         if (p.first == "bt.sleep" && p.second != "True" && p.second != "False")
             return false;
     }
@@ -260,6 +285,8 @@ bool BluetoothClient::setParams(const NVL &params)
         if (p.first == "bt.name") {
             setDeviceName(p.second);
         } else if (p.first == "bt.passkey") {
+            if (p.second.empty())
+                continue;
             unsigned long passkey = strtoul(p.second.c_str(), nullptr, 10);
             if (passkey <= 999999)
                 setPasskey((uint32_t)passkey);
@@ -534,7 +561,7 @@ void BluetoothClient::scanJob(std::vector<ScanResult> &results, const std::atomi
             known.push_back(address);
 
             ScanResult result;
-            result.label = name.c_str();
+            result.label = bleDisplayName(name.c_str());
             result.params.push_back({"bt.name", name.c_str()});
             results.push_back(std::move(result));
         }
@@ -784,7 +811,7 @@ void BluetoothClient::scanJob(std::vector<ScanResult> &results, const std::atomi
                 known.push_back(address);
 
                 ScanResult result;
-                result.label = name.c_str();
+                result.label = bleDisplayName(name.c_str());
                 result.params.push_back({"bt.name", name.c_str()});
                 results.push_back(std::move(result));
             }

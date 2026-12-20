@@ -500,6 +500,15 @@ bool WLANClient::setParams(const NVL &params)
 {
     std::lock_guard<std::mutex> lock(m_paramMutex);
     for (const auto &p : params) {
+        if (p.first != "wifi.port" || p.second.empty())
+            continue;
+        char *end = nullptr;
+        long port = strtol(p.second.c_str(), &end, 10);
+        if (*end != '\0' || port < 1 || port > 65535)
+            return false;
+    }
+
+    for (const auto &p : params) {
         if (p.first == "wifi.ssid") {
             ssid = p.second;
         } else if (p.first == "wifi.psk") {

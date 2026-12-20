@@ -115,7 +115,9 @@ TEST_CASE("NetScan::parseSubnet accepts what is typed and what is auto derived")
     std::string detected;
     if (NetScan::localSubnet(detected)) {
         CHECK(NetScan::parseSubnet(detected, network, prefix));
-        CHECK((network & 0xffu) == 0);
+        const size_t slash = detected.find('/');
+        REQUIRE(slash != std::string::npos);
+        CHECK(detected.substr(slash + 1) == std::to_string(prefix));
     }
 
     CHECK_FALSE(NetScan::parseSubnet("192.168.178.0/255.0.255.0", network, prefix));

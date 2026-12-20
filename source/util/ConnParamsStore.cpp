@@ -78,14 +78,16 @@ std::vector<ConnParamsStore::Section> ConnParamsStore::parse(const std::string &
         size_t eol = content.find('\n', pos);
         std::string line = (eol == std::string::npos) ? content.substr(pos) : content.substr(pos, eol - pos);
         pos = (eol == std::string::npos) ? content.size() + 1 : eol + 1;
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
 
-        line = trim(line);
-        if (line.empty() || line[0] == '#' || line[0] == ';')
+        const std::string trimmed = trim(line);
+        if (trimmed.empty() || trimmed[0] == '#' || trimmed[0] == ';')
             continue;
 
-        if (line.front() == '[' && line.back() == ']') {
+        if (trimmed.front() == '[' && trimmed.back() == ']') {
             Section section;
-            section.name = line.substr(1, line.size() - 2);
+            section.name = trim(trimmed.substr(1, trimmed.size() - 2));
             sections.push_back(section);
             continue;
         }
@@ -94,7 +96,7 @@ std::vector<ConnParamsStore::Section> ConnParamsStore::parse(const std::string &
         if (eq == std::string::npos || sections.empty())
             continue;
 
-        sections.back().entries.emplace_back(trim(line.substr(0, eq)), trim(line.substr(eq + 1)));
+        sections.back().entries.emplace_back(trim(line.substr(0, eq)), line.substr(eq + 1));
     }
     return sections;
 }

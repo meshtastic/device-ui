@@ -223,8 +223,13 @@ void SerialClient::task_handler(void)
     ConnectionStatus effective = clientStatus;
     const char *info = connectionInfo;
     if (effective == eConnected && !isConnected()) {
-        effective = eDisconnected;
-        info = "Connection lost";
+        if (clientStatus != eConnected) {
+            effective = clientStatus;
+            info = connectionInfo ? connectionInfo : "Disconnected";
+        } else {
+            effective = eDisconnected;
+            info = "Connection lost";
+        }
     }
     if (effective != connectionStatus) {
         connectionStatus = effective;
@@ -349,7 +354,8 @@ void SerialClient::task_loop(void *arg)
         if (client->clientStatus != eConnected && client->pb_size != 0) {
             client->pb_size = 0;
         }
-        size_t space_left = (client->pb_size < PB_BUFSIZE) ? (PB_BUFSIZE - client->pb_size) : 0;
+        const size_t receiveCapacity = PB_BUFSIZE + MT_HEADER_SIZE;
+        size_t space_left = (client->pb_size < receiveCapacity) ? (receiveCapacity - client->pb_size) : 0;
         if (client->clientStatus == eConnected && space_left > 0) {
             size_t bytes_read = client->receive(&client->buffer[client->pb_size], space_left);
             if (bytes_read > 0) {
@@ -365,7 +371,7 @@ void SerialClient::task_loop(void *arg)
                         MeshEnvelope::invalidate(client->buffer, client->pb_size, payload_len);
                     }
                 } while (valid && client->pb_size > 0);
-                if (!anyValid && client->pb_size >= PB_BUFSIZE) {
+                if (!anyValid && client->pb_size >= receiveCapacity) {
                     // Buffer full without a decodable frame: the stream is garbage or a
                     // frame bigger than the API can emit. Drop it so room frees up again,
                     // otherwise the pump would never read from the transport again.
