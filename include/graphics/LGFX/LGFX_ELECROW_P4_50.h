@@ -16,7 +16,7 @@
 
 #define STC8_I2C_SLAVE_DEV_ADDR 0x2F
 #define STC8_REG_ADDR_SET_PWM 0x20
-#define STC8_I2C_PORT 1
+#define STC8_I2C_PORT 0
 #define STC8_I2C_SDA_PIN 45
 #define STC8_I2C_SCL_PIN 46
 #define STC8_I2C_FREQ_HZ 400000
@@ -201,7 +201,7 @@ class LGFX_ELECROW_P4_50 : public lgfx::LGFX_Device
             cfg.bus_shared = false;
             cfg.offset_rotation = 0;
 
-            cfg.i2c_port = 1;
+            cfg.i2c_port = 0;
             cfg.i2c_addr = 0x5D;
             cfg.pin_sda = GPIO_NUM_45;
             cfg.pin_scl = GPIO_NUM_46;
