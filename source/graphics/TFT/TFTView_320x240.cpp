@@ -860,6 +860,8 @@ lv_obj_t *TFTView_320x240::activeSettingsPanel(void) const
         return objects.settings_brightness_panel;
     case eTheme:
         return objects.settings_theme_panel;
+    case eClockFormat:
+        return objects.settings_clock_panel;
     case eInputControl:
         return objects.settings_input_control_panel;
     case eAlertBuzzer:
@@ -3142,7 +3144,7 @@ void TFTView_320x240::ui_event_theme_button(lv_event_t *e)
 void TFTView_320x240::ui_event_clock_button(lv_event_t *e)
 {
     lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
+    if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone && THIS->db.config.has_display) {
         lv_dropdown_set_selected(objects.settings_clock_dropdown, THIS->db.config.display.use_12h_clock ? 1 : 0);
         lv_obj_clear_flag(objects.settings_clock_panel, LV_OBJ_FLAG_HIDDEN);
         lv_group_focus_obj(objects.settings_clock_dropdown);
