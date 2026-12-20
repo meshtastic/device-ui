@@ -9,6 +9,18 @@
 
 extern OSMTiles<lv_obj_t> *osm;
 
+namespace
+{
+void reassignCoordinates(GeoPoint &point, float lat, float lon, uint8_t zoom)
+{
+    const bool filtered = point.isFiltered;
+    const bool visible = point.isVisible;
+    point = GeoPoint(lat, lon, zoom);
+    point.isFiltered = filtered;
+    point.isVisible = visible;
+}
+} // namespace
+
 MapPanel::MapPanel(lv_obj_t *p, ITileService *s)
     : widthPixel(320), heightPixel(240),
       home(GeoPoint(MapTileSettings::getDefaultLat(), MapTileSettings::getDefaultLon(), MapTileSettings::getZoomLevel())),
@@ -192,6 +204,8 @@ void MapPanel::drawObjects(void)
  */
 void MapPanel::drawObject(MapObject &obj, bool count)
 {
+    const bool wasVisible = obj.point.isVisible;
+    bool nowVisible = false;
     if (obj.draw) {
         if (!obj.point.isFiltered) {
             if (obj.point.zoomLevel != MapTileSettings::getZoomLevel()) {
@@ -203,17 +217,27 @@ void MapPanel::drawObject(MapObject &obj, bool count)
                 MapTile &tile = *tileIt->second;
                 if (tile.getX() + obj.point.xPos >= 0 && tile.getX() + obj.point.xPos < widthPixel &&
                     tile.getY() + obj.point.yPos >= 0 && tile.getY() + obj.point.yPos < heightPixel) {
-                    if (count)
-                        objectsOnMap++;
                     obj.draw(obj.id, tile.getX() + obj.point.xPos, tile.getY() + obj.point.yPos, MapTileSettings::getZoomLevel());
-                    obj.point.isVisible = true;
-                    return;
+                    nowVisible = true;
                 }
             }
         }
-        obj.draw(obj.id, 0, 0, 0); // hide object
+        if (!nowVisible) {
+            obj.draw(obj.id, 0, 0, 0); // hide object
+        }
     }
-    obj.point.isVisible = false;
+    obj.point.isVisible = nowVisible;
+    if (count) {
+        if (nowVisible) {
+            objectsOnMap++;
+        }
+    } else if (wasVisible != nowVisible) {
+        if (nowVisible) {
+            objectsOnMap++;
+        } else if (objectsOnMap > 0) {
+            objectsOnMap--;
+        }
+    }
 }
 
 /**
@@ -503,7 +527,7 @@ void MapPanel::add(uint32_t id, float lat, float lon, DrawCallback drawCB)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        it->second->point = GeoPoint(lat, lon, MapTileSettings::getZoomLevel());
+        reassignCoordinates(it->second->point, lat, lon, MapTileSettings::getZoomLevel());
         drawObject(*it->second);
     } else {
         auto object = std::unique_ptr<MapObject>(
@@ -517,9 +541,9 @@ void MapPanel::update(uint32_t id, float lat, float lon)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        it->second->point = GeoPoint(lat, lon, MapTileSettings::getZoomLevel());
+        reassignCoordinates(it->second->point, lat, lon, MapTileSettings::getZoomLevel());
+        drawObject(*it->second);
     }
-    drawObject(*it->second);
 }
 
 void MapPanel::update(uint32_t id, bool filtered)
@@ -536,11 +560,11 @@ void MapPanel::remove(uint32_t id)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        if (it->second->point.isVisible) {
+        if (it->second->point.isVisible && objectsOnMap > 0) {
             objectsOnMap--;
         }
+        mapObjects.erase(it);
     }
-    mapObjects.erase(id);
 }
 
 void MapPanel::setHomeLocationImage(lv_obj_t *img)

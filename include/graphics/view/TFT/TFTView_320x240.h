@@ -3,6 +3,7 @@
 
 #include "graphics/common/MeshtasticView.h"
 #include "graphics/common/NodeStore.h"
+#include "graphics/common/PacketStatistics.h"
 #include "graphics/common/VisibleNodeIndex.h"
 #include "graphics/view/TFT/VirtualNodeList.h"
 
@@ -365,6 +366,7 @@ class TFTView_320x240 : public MeshtasticView,
     void packetDetected(const meshtastic_MeshPacket &p);
     void writePacketLog(const meshtastic_MeshPacket &p);
     void updateStatistics(const meshtastic_MeshPacket &p);
+    void syncStatisticsTable(uint32_t updatedNodeId, bool forceFull);
     void updateSignalStrength(int32_t rssi, float snr);
     int32_t signalStrength2Percent(int32_t rx_rssi, float rx_snr);
     void selectNode(NodeId id);
@@ -632,6 +634,7 @@ class TFTView_320x240 : public MeshtasticView,
     meshtastic_DeviceProfile_full db{}; // full copy of the node's configuration db (except nodeinfos) plus ui data
     NodeStore nodeStore;
     VisibleNodeIndex visibleNodes;
+    PacketStatistics packetStats{MAX_NUM_NODES_VIEW};
     std::unique_ptr<VirtualNodeList> virtualNodeList;
 #if defined(ARCH_PORTDUINO) || defined(STANDALONE_UI)
     std::unique_ptr<ConnectScreen> connectScreen;
