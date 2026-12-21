@@ -468,6 +468,16 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         controller->storeUIConfig(db.uiConfig);
     }
 
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    // Apply the stored screen orientation before the screens are built. The setting is
+    // applied via reboot, so the first paint after a change is already in the new orientation.
+    // UNSPECIFIED leaves the board's factory rotation untouched.
+    if (db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT)
+        displaydriver->setOrientation(ScreenOrientation::Portrait);
+    else if (db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE)
+        displaydriver->setOrientation(ScreenOrientation::Landscape);
+#endif
+
     lv_i18n_init(lv_i18n_language_pack);
     setLocale(db.uiConfig.language);
 
@@ -726,6 +736,12 @@ void TFTView_320x240::init_screens(void)
 #endif
         lv_obj_set_hidden(objects.basic_settings_calibration_button, true);
 
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    // The orientation row is generated hidden; reveal it only on rotatable panels.
+    if (displaydriver->supportsScreenRotation())
+        lv_obj_set_hidden(objects.basic_settings_orientation_button, false);
+#endif
+
 #if LV_USE_LIBINPUT
     lv_obj_set_hidden(objects.basic_settings_input_button, false);
     setInputGroup();
@@ -858,6 +874,10 @@ lv_obj_t *TFTView_320x240::activeSettingsPanel(void) const
         return objects.settings_screen_lock_panel;
     case eScreenBrightness:
         return objects.settings_brightness_panel;
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    case eScreenOrientation:
+        return objects.settings_orientation_panel;
+#endif
     case eTheme:
         return objects.settings_theme_panel;
     case eInputControl:
@@ -1560,6 +1580,14 @@ void TFTView_320x240::ui_events_init(void)
     lv_obj_add_event_cb(objects.basic_settings_reset_button, ui_event_reset_button, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(objects.basic_settings_reboot_button, ui_event_reboot_button, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(objects.basic_settings_about_button, ui_event_about_button, LV_EVENT_CLICKED, NULL);
+
+#ifdef RUNTIME_SCREEN_ORIENTATION
+    // Screen orientation dialog (generated UI): wire the row and its OK/Cancel widget.
+    // The row is generated hidden and revealed in init_screens() on rotatable panels.
+    lv_obj_add_event_cb(objects.basic_settings_orientation_button, ui_event_orientation_button, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(objects.obj29__ok_button_w, ui_event_ok, LV_EVENT_CLICKED, 0);
+    lv_obj_add_event_cb(objects.obj29__cancel_button_w, ui_event_cancel, LV_EVENT_CLICKED, 0);
+#endif
 
     lv_obj_add_event_cb(objects.reboot_button, ui_event_device_reboot_button, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(objects.progmode_button, ui_event_device_progmode_button, LV_EVENT_ALL, NULL);
@@ -3135,6 +3163,38 @@ void TFTView_320x240::ui_event_theme_button(lv_event_t *e)
         THIS->activeSettings = eTheme;
     }
 }
+
+#ifdef RUNTIME_SCREEN_ORIENTATION
+// MUI builds have no BaseUI screen: the logical (rotated) geometry comes from LVGL,
+// which setOrientation() keeps current. Driver screen dimensions are the view's nominal
+// size and do not describe the panel.
+static bool displayIsLandscape(void)
+{
+    lv_display_t *disp = lv_display_get_default();
+    return lv_display_get_horizontal_resolution(disp) > lv_display_get_vertical_resolution(disp);
+}
+
+void TFTView_320x240::ui_event_orientation_button(lv_event_t *e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+    if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
+        // Preselect the stored orientation; UNSPECIFIED shows the current effective one.
+        uint32_t selected;
+        if (THIS->db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT)
+            selected = 0;
+        else if (THIS->db.uiConfig.screen_orientation == meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE)
+            selected = 1;
+        else
+            selected = displayIsLandscape() ? 1 : 0;
+        lv_dropdown_set_selected(objects.settings_orientation_dropdown, selected);
+        lv_obj_set_hidden(objects.settings_orientation_panel, false);
+        lv_group_focus_obj(objects.settings_orientation_dropdown);
+        THIS->disablePanel(objects.controller_panel);
+        THIS->disablePanel(objects.tab_page_basic_settings);
+        THIS->activeSettings = eScreenOrientation;
+    }
+}
+#endif
 
 void TFTView_320x240::ui_event_calibration_button(lv_event_t *e)
 {
@@ -5770,6 +5830,33 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
             lv_group_focus_obj(objects.basic_settings_reset_button);
             break;
         }
+#ifdef RUNTIME_SCREEN_ORIENTATION
+        case eScreenOrientation: {
+            // Dropdown index 0/1 maps to PORTRAIT/LANDSCAPE (UNSPECIFIED is never selectable).
+            const bool wantLandscape = (lv_dropdown_get_selected(objects.settings_orientation_dropdown) == 1);
+            // Compare against the effective orientation (LVGL resolution = ground truth;
+            // driver dimensions are the view's nominal size) so confirming the current one
+            // (possibly stored as UNSPECIFIED) does not trigger a pointless store + reboot.
+            const bool isLandscape = displayIsLandscape();
+            if (wantLandscape != isLandscape) {
+                const auto previous = THIS->db.uiConfig.screen_orientation;
+                THIS->db.uiConfig.screen_orientation = wantLandscape
+                    ? meshtastic_DeviceUIConfig_ScreenOrientation_LANDSCAPE
+                    : meshtastic_DeviceUIConfig_ScreenOrientation_PORTRAIT;
+                if (THIS->controller->storeUIConfig(THIS->db.uiConfig)) {
+                    // Firmware-side reboot like eDisplayMode: notifyReboot's local timer
+                    // never fires because PacketClient is not standalone.
+                    if (THIS->controller->requestReboot(5, THIS->ownNode))
+                        THIS->notifyReboot(true);
+                } else {
+                    THIS->db.uiConfig.screen_orientation = previous; // keep the choice retryable
+                }
+            }
+            lv_obj_set_hidden(objects.settings_orientation_panel, true);
+            lv_group_focus_obj(objects.basic_settings_orientation_button);
+            break;
+        }
+#endif
         case eDisplayMode: {
             meshtastic_Config_DisplayConfig &display = THIS->db.config.display;
             meshtastic_Config_BluetoothConfig &bluetooth = THIS->db.config.bluetooth;
@@ -5939,6 +6026,13 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
             lv_group_focus_obj(objects.basic_settings_reset_button);
             break;
         }
+#ifdef RUNTIME_SCREEN_ORIENTATION
+        case TFTView_320x240::eScreenOrientation: {
+            lv_obj_set_hidden(objects.settings_orientation_panel, true);
+            lv_group_focus_obj(objects.basic_settings_orientation_button);
+            break;
+        }
+#endif
         case TFTView_320x240::eDisplayMode: {
             lv_obj_set_hidden(objects.settings_reboot_panel, true);
             lv_group_focus_obj(objects.basic_settings_reset_button);

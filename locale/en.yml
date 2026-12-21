@@ -26,6 +26,8 @@ en:
   'Input Control: none/none': ~
   'Message Alert Buzzer: on': ~
   'Language: English': ~
+  Screen orientation: ~
+  "Portrait\nLandscape": ~
   Configuration Reset: ~
   Backup & Restore: ~
   Reboot / Shutdown: ~
