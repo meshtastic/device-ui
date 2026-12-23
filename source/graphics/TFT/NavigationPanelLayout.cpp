@@ -8,7 +8,7 @@ void NavigationPanelLayout::configure(lv_obj_t *panel, std::initializer_list<lv_
     int32_t requiredExtent = 0;
     int32_t visibleButtons = 0;
     for (lv_obj_t *button : buttons) {
-        if (!lv_obj_has_flag(button, LV_OBJ_FLAG_HIDDEN)) {
+        if (!lv_obj_is_hidden(button)) {
             requiredExtent += vertical ? lv_obj_get_height(button) : lv_obj_get_width(button);
             ++visibleButtons;
         }
@@ -19,12 +19,12 @@ void NavigationPanelLayout::configure(lv_obj_t *panel, std::initializer_list<lv_
 
     const int32_t availableExtent = vertical ? lv_obj_get_content_height(panel) : lv_obj_get_content_width(panel);
     const bool overflow = requiredExtent > availableExtent;
-    lv_obj_set_flag(panel, LV_OBJ_FLAG_SCROLLABLE, overflow);
+    lv_obj_set_scrollable(panel, overflow);
     lv_obj_set_scroll_dir(panel, vertical ? LV_DIR_VER : LV_DIR_HOR);
     lv_obj_set_flex_align(panel, overflow ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     for (lv_obj_t *button : buttons)
-        lv_obj_set_flag(button, LV_OBJ_FLAG_SCROLL_ON_FOCUS, overflow);
+        lv_obj_set_scroll_on_focus(button, overflow);
 
     lv_scrollbar_mode_t mode = LV_SCROLLBAR_MODE_AUTO;
     if (scrollbarMode == DisplayDriverConfig::scrollbar_mode_t::ON)

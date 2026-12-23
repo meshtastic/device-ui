@@ -1,4 +1,5 @@
 #include "graphics/map/MapPanel.h"
+#include "graphics/map/MapTileSettings.h"
 #include <doctest/doctest.h>
 
 class TestMapPanel : public MapPanel
@@ -124,4 +125,159 @@ TEST_CASE("MapPanel::resize")
     }
 
     lv_obj_delete(screen);
+}
+
+TEST_CASE("MapPanel::update guards unknown ids, preserves filter state, and "
+          "tracks objectsOnMap")
+{
+    TestMapPanel mapPanel(nullptr, nullptr);
+    mapPanel.redrawAll();
+
+    // Calling update on a missing id must be a safe no-op.
+    mapPanel.update(0xdeadbeef, 10.0f, 20.0f);
+    mapPanel.update(0xdeadbeef, true);
+    mapPanel.update(0xdeadbeef, false);
+    mapPanel.remove(0xdeadbeef);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    struct DrawCall {
+        uint32_t id = 0;
+        uint16_t x = 0;
+        uint16_t y = 0;
+        uint8_t zoom = 0;
+    };
+    DrawCall lastCall{};
+    uint32_t callbackCalls = 0;
+    auto drawCB = [&lastCall, &callbackCalls](uint32_t id, uint16_t x, uint16_t y, uint8_t zoom) {
+        callbackCalls++;
+        lastCall = {id, x, y, zoom};
+    };
+
+    const float visibleLat = MapTileSettings::getDefaultLat();
+    const float visibleLon = MapTileSettings::getDefaultLon();
+    const float offscreenLat = -visibleLat;
+    const float offscreenLon = visibleLon > 0.0f ? visibleLon - 180.0f : visibleLon + 180.0f;
+
+    mapPanel.add(1, visibleLat, visibleLon, drawCB);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Adding an existing object updates coordinates without replacing its filter
+    // state.
+    mapPanel.update(1, true);
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.add(1, visibleLat + 0.001f, visibleLon + 0.001f, drawCB);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.add(1, visibleLat, visibleLon, drawCB);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Filtering hides the object and decrements objectsOnMap.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, false);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, true);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Repeating the same filter state must not change the visible-object count.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, true);
+    mapPanel.update(1, true);
+    CHECK(callbackCalls == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Updating coordinates must preserve the filtered state and keep it hidden.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, visibleLat + 0.001f, visibleLon + 0.001f);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Unfiltering reveals it again and increments objectsOnMap.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, false);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Moving off-screen hides it and decrements objectsOnMap; moving back
+    // increments it.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, offscreenLat, offscreenLon);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    // Repeated off-screen updates must not decrement the count below zero.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, offscreenLat + 0.001f, offscreenLon + 0.001f);
+    CHECK(callbackCalls == 1);
+    mapPanel.update(1, offscreenLat - 0.001f, offscreenLon - 0.001f);
+    CHECK(callbackCalls == 2);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(1, visibleLat, visibleLon);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.zoom > 0);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+
+    // Removing a visible object decrements once; repeated remove calls are safe.
+    callbackCalls = 0;
+    mapPanel.remove(1);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    CHECK(callbackCalls == 0);
+    mapPanel.remove(1);
+    mapPanel.remove(1);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    CHECK(callbackCalls == 0);
+
+    // Removing a hidden object must not underflow or decrement the wrong count.
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.add(2, visibleLat, visibleLon, drawCB);
+    CHECK(callbackCalls == 1);
+    CHECK(mapPanel.getObjectsOnMap() == 1);
+    lastCall = {};
+    callbackCalls = 0;
+    mapPanel.update(2, true);
+    CHECK(callbackCalls == 1);
+    CHECK(lastCall.x == 0);
+    CHECK(lastCall.y == 0);
+    CHECK(lastCall.zoom == 0);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    callbackCalls = 0;
+    mapPanel.remove(2);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    CHECK(callbackCalls == 0);
+    mapPanel.remove(2);
+    CHECK(mapPanel.getObjectsOnMap() == 0);
+    CHECK(callbackCalls == 0);
 }

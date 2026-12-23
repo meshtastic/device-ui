@@ -49,14 +49,14 @@ void handleKey(lv_event_t *e, lv_obj_t *dropdown)
         lv_event_stop_processing(e);
         // stop_processing also ends bubbling, so pass a closed dropdown's key on as if it bubbled
         lv_obj_t *parent = lv_obj_get_parent(dropdown);
-        if (!open && parent && lv_obj_has_flag(dropdown, LV_OBJ_FLAG_EVENT_BUBBLE))
+        if (!open && parent && lv_obj_is_event_bubble(dropdown))
             lv_obj_send_event(parent, LV_EVENT_KEY, lv_event_get_param(e));
     } else if (key == LV_KEY_ESC) {
         lv_obj_t *parent = lv_obj_get_parent(dropdown);
         if (open) {
             // close the list only, not the dialog around it
             lv_event_stop_bubbling(e);
-        } else if (parent && !lv_obj_has_flag(dropdown, LV_OBJ_FLAG_EVENT_BUBBLE)) {
+        } else if (parent && !lv_obj_is_event_bubble(dropdown)) {
             // generated dropdowns don't bubble, but ESC must still leave the panel or dialog
             lv_obj_send_event(parent, LV_EVENT_KEY, lv_event_get_param(e));
         }
