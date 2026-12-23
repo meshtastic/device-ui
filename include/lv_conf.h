@@ -185,7 +185,16 @@
 #define LV_DRAW_BUF_STRIDE_ALIGN 1
 
 /** Align the start address of draw_buf addresses to this many bytes. */
+#if defined(LV_USE_PPA) && LV_USE_PPA
+#include <sdkconfig.h>
+/* LVGL's PPA driver checks the Kconfig name even when built as an Arduino library. */
+#ifndef CONFIG_LV_DRAW_BUF_ALIGN
+#define CONFIG_LV_DRAW_BUF_ALIGN CONFIG_CACHE_L2_CACHE_LINE_SIZE
+#endif
+#define LV_DRAW_BUF_ALIGN CONFIG_LV_DRAW_BUF_ALIGN
+#else
 #define LV_DRAW_BUF_ALIGN 4
+#endif
 
 /** 3x3 matrix API (lv_matrix_t) for transformations. Requires floating point support.
  *
@@ -552,15 +561,38 @@
  *
  *  Enable: LV_USE_DRAW_SW
  */
+#ifndef LV_USE_PPA
 #define LV_USE_PPA 0
+#endif
 
 #if LV_USE_PPA
 /** Let the PPA also draw images. Only simple cases qualify: unscaled,
  *  unrotated, fully opaque and without masks.
  */
+#ifndef LV_USE_PPA_IMG
 #define LV_USE_PPA_IMG 0
+#endif
 
+#ifndef LV_PPA_BURST_LENGTH
 #define LV_PPA_BURST_LENGTH 128
+#endif
+
+#if !defined(__ASSEMBLY__) && !defined(__ASSEMBLER__)
+#include <esp_idf_version.h>
+#if ESP_IDF_VERSION_MAJOR < 6
+#include <hal/cache_hal.h>
+#include <stddef.h>
+
+/* LVGL 9.6 expects IDF 6's address lookup. Use the same HAL as esp_cache_msync on IDF 5. */
+static inline size_t esp_cache_get_line_size_by_addr(const void *addr)
+{
+    uint32_t level, id;
+    if (!cache_hal_vaddr_to_cache_level_id((uintptr_t)addr, 1, &level, &id))
+        return 0;
+    return cache_hal_get_cache_line_size(level, CACHE_TYPE_DATA);
+}
+#endif
+#endif
 
 #endif /*LV_USE_PPA*/
 

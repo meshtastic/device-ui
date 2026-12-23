@@ -7,6 +7,7 @@
 #include <esp_lcd_mipi_dsi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include <mutex>
 
 #include "../Panel_FrameBufferBase.hpp"
 #include "Bus_DSI.hpp"
@@ -43,6 +44,7 @@ struct Panel_DSI : public Panel_FrameBufferBase {
     void setInvert(bool invert) override;
     void setSleep(bool sleep) override;
     void setPowerSave(bool power_save) override;
+    void setLightSleep(bool sleeping);
 
     void *getFrameBuffer(uint8_t index) const override;
     bool presentFrameBuffer(const void *frame_buffer, uint16_t x, uint16_t y, uint16_t width, uint16_t height) override;
@@ -78,10 +80,14 @@ struct Panel_DSI : public Panel_FrameBufferBase {
 
   private:
     static bool IRAM_ATTR frameBufferComplete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t *, void *user_ctx);
+    bool waitForFrame();
 
     void *_frame_buffers[3] = {};
     SemaphoreHandle_t _frame_complete = nullptr;
-    volatile bool _frame_pending = false;
+    std::mutex _scanout_mutex;
+    bool _suspended = false;
+    bool _frame_pending = false;
+    bool _stalled = false;
 };
 
 } // namespace experimental

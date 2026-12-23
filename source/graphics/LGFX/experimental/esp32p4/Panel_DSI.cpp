@@ -2,9 +2,13 @@
 
 #if SOC_MIPI_DSI_SUPPORTED
 
+#include "esp_log.h"
 #include <esp_idf_version.h>
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_ops.h>
+#include <hal/mipi_dsi_brg_ll.h>
+#include <hal/mipi_dsi_host_ll.h>
+#include <hal/mipi_dsi_phy_ll.h>
 
 namespace lgfx
 {
@@ -163,29 +167,80 @@ bool Panel_DSI::presentFrameBuffer(const void *frame_buffer, uint16_t x, uint16_
         return false;
     }
 
-    xSemaphoreTake(_frame_complete, 0);
+    std::lock_guard lock(_scanout_mutex);
     if (ESP_OK != esp_lcd_panel_draw_bitmap(_disp_panel_handle, x, y, x + width, y + height, frame_buffer)) {
         return false;
     }
-    _frame_pending = true;
+    xSemaphoreTake(_frame_complete, 0);
+    _frame_pending = !_suspended;
     return true;
 }
 
 void Panel_DSI::waitFrameBuffer()
 {
-    if (_frame_pending) {
-        xSemaphoreTake(_frame_complete, portMAX_DELAY);
-        _frame_pending = false;
+    std::lock_guard lock(_scanout_mutex);
+    if (_frame_pending)
+        waitForFrame();
+}
+
+bool Panel_DSI::waitForFrame()
+{
+    const bool complete = xSemaphoreTake(_frame_complete, pdMS_TO_TICKS(100)) == pdTRUE;
+    _frame_pending = false;
+    if (!complete && !_stalled)
+        ESP_LOGE("Panel_DSI", "DSI frame timeout");
+    else if (complete && _stalled)
+        ESP_LOGI("Panel_DSI", "DSI frame completion recovered");
+    _stalled = !complete;
+    return complete;
+}
+
+void Panel_DSI::setLightSleep(bool sleeping)
+{
+    // The firmware sleep observer can overlap the tail of an LVGL flush.
+    std::lock_guard lock(_scanout_mutex);
+    if (!_frame_complete || sleeping == _suspended)
+        return;
+
+    const auto id = getBusDSI()->config().bus_id;
+    auto bridge = MIPI_DSI_LL_GET_BRG(id);
+    auto host = MIPI_DSI_LL_GET_HOST(id);
+    if (sleeping) {
+        xSemaphoreTake(_frame_complete, 0);
+        if (!waitForFrame())
+            ESP_LOGW("Panel_DSI", "DSI suspending without frame sync");
+
+        // Pause DPI without releasing the DMA links or either framebuffer.
+        mipi_dsi_brg_ll_enable_dpi_output(bridge, false);
+        mipi_dsi_brg_ll_update_dpi_config(bridge);
+        vTaskDelay(pdMS_TO_TICKS(20)); // Allow the last video frame to finish before switching to command mode.
+        mipi_dsi_host_ll_enable_video_mode(host, false);
+        _suspended = true;
+        return;
     }
+
+    for (unsigned i = 0; i < pdMS_TO_TICKS(20) && !mipi_dsi_phy_ll_is_pll_locked(host); ++i)
+        vTaskDelay(1);
+    if (!mipi_dsi_phy_ll_is_pll_locked(host))
+        ESP_LOGW("Panel_DSI", "DSI PHY PLL not locked on wake");
+
+    // Match IDF startup order without restarting an already armed DW-GDMA channel.
+    mipi_dsi_host_ll_enable_video_mode(host, true);
+    mipi_dsi_brg_ll_enable_dpi_output(bridge, true);
+    mipi_dsi_brg_ll_update_dpi_config(bridge);
+    _suspended = false;
+    xSemaphoreTake(_frame_complete, 0);
+    if (waitForFrame())
+        ESP_LOGI("Panel_DSI", "DSI scanout resumed, frame complete");
+    else
+        ESP_LOGE("Panel_DSI", "DSI no frame after wake");
 }
 
 bool IRAM_ATTR Panel_DSI::frameBufferComplete(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t *, void *user_ctx)
 {
     auto panel = static_cast<Panel_DSI *>(user_ctx);
     BaseType_t task_woken = pdFALSE;
-    if (panel->_frame_pending) {
-        xSemaphoreGiveFromISR(panel->_frame_complete, &task_woken);
-    }
+    xSemaphoreGiveFromISR(panel->_frame_complete, &task_woken);
     return task_woken == pdTRUE;
 }
 
