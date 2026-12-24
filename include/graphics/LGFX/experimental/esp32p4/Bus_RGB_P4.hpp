@@ -208,15 +208,12 @@ class Bus_RGB_P4 : public IBus
     void readPixels(void *, pixelcopy_t *, uint32_t) override {}
 
   private:
-    static bool IRAM_ATTR frameBufferComplete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *, void *user_ctx)
-    {
-        auto bus = static_cast<Bus_RGB_P4 *>(user_ctx);
-        BaseType_t task_woken = pdFALSE;
-        if (bus->_frame_pending) {
-            xSemaphoreGiveFromISR(bus->_frame_complete, &task_woken);
-        }
-        return task_woken == pdTRUE;
-    }
+    // Declared here, defined below the class: the RGB driver rejects a frame-buffer-complete
+    // callback that is not in IRAM, and with LTO enabled (-flto=auto in the esp32 firmware
+    // builds) GCC drops the section attribute of IRAM_ATTR functions whose body sits inside
+    // the class - the out-of-line copy is re-emitted into .text and lands in flash. Keeping
+    // the definition out of the class body keeps it in .iram1.
+    static bool IRAM_ATTR frameBufferComplete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *, void *user_ctx);
 
     config_t _cfg;
     esp_lcd_panel_handle_t _panel_handle = nullptr;
@@ -227,5 +224,16 @@ class Bus_RGB_P4 : public IBus
 
 } // namespace v1
 } // namespace lgfx
+
+bool IRAM_ATTR lgfx::v1::Bus_RGB_P4::frameBufferComplete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *,
+                                                         void *user_ctx)
+{
+    auto bus = static_cast<Bus_RGB_P4 *>(user_ctx);
+    BaseType_t task_woken = pdFALSE;
+    if (bus->_frame_pending) {
+        xSemaphoreGiveFromISR(bus->_frame_complete, &task_woken);
+    }
+    return task_woken == pdTRUE;
+}
 
 #endif

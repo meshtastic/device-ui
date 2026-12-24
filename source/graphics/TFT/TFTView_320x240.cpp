@@ -46,7 +46,6 @@
 #include <cstring>
 #include <functional>
 #include <iomanip>
-#include <list>
 #include <locale>
 #include <random>
 #include <sstream>
@@ -4765,51 +4764,14 @@ void TFTView_320x240::writePacketLog(const meshtastic_MeshPacket &p)
 
 void TFTView_320x240::updateStatistics(const meshtastic_MeshPacket &p)
 {
-    struct Stats {
-        uint32_t id;
-        uint16_t row;
-        uint16_t tel;
-        uint16_t pos;
-        uint16_t inf;
-        uint16_t trc;
-        uint16_t txt;
-        uint16_t nbr;
-        uint32_t sum;
-
-        bool operator==(const Stats &rhs) const { return id == rhs.id; }
-
-        Stats &operator+=(const Stats &rhs)
-        {
-            this->tel += rhs.tel;
-            this->pos += rhs.pos;
-            this->inf += rhs.inf;
-            this->trc += rhs.trc;
-            this->txt += rhs.txt;
-            this->nbr += rhs.nbr;
-            this->sum += 1;
-            return *this;
-        }
-
-        bool operator<(const Stats &rhs) const
-        {
-            return sum > rhs.sum; // sort reverse but skip equal values
-        }
-    };
-    static std::list<Stats> stats;
-
     if (p.from == 0) {
         // clear table
-        stats.clear();
-        for (int i = 1; i < statisticTableRows; i++) {
-            for (int j = 0; j < 7; j++) {
-                lv_table_set_cell_value(objects.statistics_table, i, j, "");
-            }
-        }
+        packetStats.clear();
+        syncStatisticsTable(0, true);
         return;
     }
 
-    // update statistic for node
-    Stats stat = {p.from};
+    PacketStatistics::Category category = PacketStatistics::Category::AdminOnly;
     switch (p.decoded.portnum) {
     case meshtastic_PortNum_TELEMETRY_APP: {
         meshtastic_Telemetry telemetry;
@@ -4819,89 +4781,89 @@ void TFTView_320x240::updateStatistics(const meshtastic_MeshPacket &p)
                     return; // suppress (internal) battery level packets
             }
         }
-        stat.tel++;
+        category = PacketStatistics::Category::Telemetry;
         break;
     }
-    case meshtastic_PortNum_POSITION_APP: {
-        stat.pos++;
+    case meshtastic_PortNum_POSITION_APP:
+        category = PacketStatistics::Category::Position;
         break;
-    }
-    case meshtastic_PortNum_NODEINFO_APP: {
-        stat.inf++;
+    case meshtastic_PortNum_NODEINFO_APP:
+        category = PacketStatistics::Category::NodeInfo;
         break;
-    }
     case meshtastic_PortNum_ROUTING_APP:
-    case meshtastic_PortNum_TRACEROUTE_APP: {
-        stat.trc++;
+    case meshtastic_PortNum_TRACEROUTE_APP:
+        category = PacketStatistics::Category::TraceRoute;
         break;
-    }
     case meshtastic_PortNum_TEXT_MESSAGE_APP:
-    case meshtastic_PortNum_RANGE_TEST_APP: {
-        stat.txt++;
+    case meshtastic_PortNum_RANGE_TEST_APP:
+        category = PacketStatistics::Category::Text;
         break;
-    }
-    case meshtastic_PortNum_NEIGHBORINFO_APP: {
-        stat.nbr++;
+    case meshtastic_PortNum_NEIGHBORINFO_APP:
+        category = PacketStatistics::Category::NeighborInfo;
         break;
-    }
-    case meshtastic_PortNum_ADMIN_APP: {
-        // ignore
+    case meshtastic_PortNum_ADMIN_APP:
+        category = PacketStatistics::Category::AdminOnly;
         break;
-    }
     default:
         ILOG_WARN("packet portnum in stats unhandled: %d", p.decoded.portnum);
-        stat.sum++;
         return;
     }
 
-    std::list<Stats>::iterator it = std::find(stats.begin(), stats.end(), stat);
-    if (it == stats.end()) {
-        stat.row = stats.size();
-        stat.sum = 1;
-        // TODO: stop if memory limit is reached
-        stats.push_back(stat);
-    } else {
-        *it += stat;
+    if (packetStats.record(p.from, category)) {
+        syncStatisticsTable(p.from, false);
+    }
+}
+
+void TFTView_320x240::syncStatisticsTable(uint32_t updatedNodeId, bool forceFull)
+{
+    if (!objects.statistics_table) {
+        return;
     }
 
-    stats.sort();
-
-    // fill packet statistics table
-    char buf[10];
+    auto &entries = packetStats.entries();
+    char buf[16];
     int row = 1;
-    bool move = false;
+    bool move = forceFull;
 
-    for (auto it2 : stats) {
-        if (it2.id == p.from || move) {
+    for (size_t i = 0; i < entries.size(); ++i) {
+        if (row >= statisticTableRows) {
+            // Clear stale row indices for entries pushed below the visible table.
+            for (size_t k = i; k < entries.size() && entries[k].row != 0; ++k) {
+                entries[k].row = 0;
+            }
+            break;
+        }
+
+        auto &entry = entries[i];
+        if (forceFull || entry.id == updatedNodeId || move) {
             buf[0] = '\0';
-            const char *shortName = nodeShortName(it2.id);
+            const char *shortName = nodeShortName(entry.id);
             if (shortName)
-                NodeListRowPresentation::formatShortDisplayName(buf, sizeof(buf), shortName, it2.id);
+                NodeListRowPresentation::formatShortDisplayName(buf, sizeof(buf), shortName, entry.id);
 
             lv_table_set_cell_value(objects.statistics_table, row, 0, buf);
-            sprintf(buf, "%d", it2.tel);
-            lv_table_set_cell_value(objects.statistics_table, row, 1, buf);
-            sprintf(buf, "%d", it2.pos);
-            lv_table_set_cell_value(objects.statistics_table, row, 2, buf);
-            sprintf(buf, "%d", it2.inf);
-            lv_table_set_cell_value(objects.statistics_table, row, 3, buf);
-            sprintf(buf, "%d", it2.trc);
-            lv_table_set_cell_value(objects.statistics_table, row, 4, buf);
-            sprintf(buf, "%d", it2.nbr);
-            lv_table_set_cell_value(objects.statistics_table, row, 5, buf);
-            sprintf(buf, "%d", it2.sum);
-            lv_table_set_cell_value(objects.statistics_table, row, 6, buf);
+            const uint32_t counts[] = {entry.tel, entry.pos, entry.inf, entry.trc, entry.nbr, entry.sum};
+            for (int col = 0; col < 6; ++col) {
+                std::snprintf(buf, sizeof(buf), "%u", counts[col]);
+                lv_table_set_cell_value(objects.statistics_table, row, col + 1, buf);
+            }
 
-            if (row != it2.row) {
-                it2.row = row;
+            if (row != entry.row) {
+                entry.row = static_cast<uint16_t>(row);
                 move = true;
-            } else {
+            } else if (!forceFull) {
                 break;
             }
         }
         row++;
-        if (row >= statisticTableRows) // fill rows till bottom of 320x240 display
-            break;
+    }
+
+    if (forceFull) {
+        for (; row < statisticTableRows; ++row) {
+            for (int col = 0; col < 7; ++col) {
+                lv_table_set_cell_value(objects.statistics_table, row, col, "");
+            }
+        }
     }
 }
 
@@ -5531,6 +5493,7 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
 
                 device.role = role;
                 THIS->controller->sendConfig(meshtastic_Config_DeviceConfig{device}, THIS->ownNode);
+                THIS->controller->requestReboot(3, THIS->ownNode);
                 THIS->notifyReboot(true);
             }
             lv_obj_set_hidden(objects.settings_device_role_panel, true);
@@ -6518,6 +6481,7 @@ void TFTView_320x240::applyOwnUserNames(const char *userShort, const char *userL
         ILOG_ERROR("Failed to send user config");
         return;
     }
+    controller->requestReboot(3, ownNode);
 
     char buf[64];
     lv_snprintf(buf, sizeof(buf), _("User name: %s"), userShort);
@@ -7103,6 +7067,9 @@ void TFTView_320x240::purgeNode(uint32_t nodeNum)
         updateActiveChats();
     }
     removeFromMap(nodeNum);
+    if (packetStats.prune(nodeNum)) {
+        syncStatisticsTable(0, true);
+    }
     nodeStore.remove(nodeNum);
     if (currentNode == nodeNum)
         selectNode(0);
@@ -7298,9 +7265,7 @@ void TFTView_320x240::screenSaving(bool enabled)
         screenLocked = true;
         screenUnlockRequest = false;
     } else {
-#ifdef DISPLAY_POWER_BUTTON_ONLY
         screenUnlockRequest = true;
-#endif
         if (db.uiConfig.screen_lock) {
             ILOG_DEBUG("showing lock screen");
             lv_screen_load_anim(objects.lock_screen, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
@@ -8908,6 +8873,9 @@ void TFTView_320x240::nodePositionClicked(NodeId id)
 
 void TFTView_320x240::removeNode(uint32_t nodeNum)
 {
+    if (packetStats.prune(nodeNum)) {
+        syncStatisticsTable(0, true);
+    }
     requestNodeListPresentation(nodeStore.remove(nodeNum));
 }
 
