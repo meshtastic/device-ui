@@ -99,19 +99,23 @@ int DeviceScreen::prepareSleep(void *)
         auto res = xSemaphoreTake(xSemaphore, pdMS_TO_TICKS(1000));
         if (res == pdTRUE) {
             gui->prepareSleep();
+            gui->getDisplayDriver()->setLightSleep(true);
             return 0;
         }
     }
     return 1;
 }
 
-int DeviceScreen::wakeUp(esp_sleep_wakeup_cause_t cause)
+int DeviceScreen::wakeUp(esp_sleep_wakeup_cause_t)
 {
+    if (!xSemaphore || xSemaphoreGetMutexHolder(xSemaphore) != xTaskGetCurrentTaskHandle()) {
+        ILOG_WARN("DeviceScreen: wake without sleep preparation");
+        return 0;
+    }
+    // Pair with preparation even when the hardware rejected sleep.
+    gui->getDisplayDriver()->setLightSleep(false);
     gui->wakeUp();
-    if (xSemaphore)
-        return xSemaphoreGive(xSemaphore) == pdTRUE ? 0 : 1;
-    else
-        return 1;
+    return xSemaphoreGive(xSemaphore) == pdTRUE ? 0 : 1;
 }
 #endif
 

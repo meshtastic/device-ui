@@ -38,6 +38,11 @@ template <class LGFX> class LGFXDriver : public TFTDriver<LGFX>
     bool hasButton(void) override { return lgfx->hasButton(); }
     bool hasLight(void) override { return lgfx->light(); }
     void forceWakeup(void) override { forcedWakeup = true; }
+    void setLightSleep(bool sleeping) override
+    {
+        if constexpr (requires { lgfx->setLightSleep(sleeping); })
+            lgfx->setLightSleep(sleeping);
+    }
     bool isPowersaving(void) override { return powerSaving; }
     void printConfig(void) override;
     void task_handler(void) override;
@@ -473,7 +478,7 @@ template <class LGFX> void LGFXDriver<LGFX>::touchpad_read(lv_indev_t *indev_dri
         data->point.x = touchX;
         data->point.y = touchY;
 
-        ILOG_DEBUG("Touch(%hd/%hd)", touchX, touchY);
+        // ILOG_DEBUG("Touch(%hd/%hd)", touchX, touchY);
     }
 }
 #endif
@@ -505,8 +510,8 @@ template <class LGFX> void LGFXDriver<LGFX>::init(DeviceGUI *gui)
         abort();
     }
     lv_display_set_buffers(this->display, buf1, buf2, bufsize, LV_DISPLAY_RENDER_MODE_PARTIAL);
-#elif defined(USE_FULL_DOUBLE_BUFFER) // speedup drawing by using PSRAM based double-buffered P4 PPA mode
-    bufsize = lgfx->screenWidth * lgfx->screenHeight * sizeof(lv_color_t);
+#elif defined(USE_FULL_DOUBLE_BUFFER)
+    bufsize = lv_draw_buf_width_to_stride(lgfx->screenWidth, lv_display_get_color_format(this->display)) * lgfx->screenHeight;
     buf1 = static_cast<lv_color_t *>(lgfx->getFrameBuffer(1));
     buf2 = static_cast<lv_color_t *>(lgfx->getFrameBuffer(0));
     if (buf1 == nullptr || buf2 == nullptr) {

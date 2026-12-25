@@ -97,6 +97,8 @@ class LGFX_ELECROW_P4_50 : public lgfx::LGFX_Device
     const uint32_t screenWidth = 800;
     const uint32_t screenHeight = 480;
 
+    void setLightSleep(bool sleeping) { _bus_instance.setLightSleep(sleeping); }
+
 #if defined(USE_FULL_DOUBLE_BUFFER)
     void *getFrameBuffer(uint8_t index) const { return _bus_instance.getFrameBuffer(index); }
     bool presentFrameBuffer(const void *frame_buffer, uint16_t, uint16_t, uint16_t, uint16_t)

@@ -33,6 +33,7 @@ class DisplayDriver
         lv_timer_periodic_handler();
     }
     virtual void forceWakeup(void) {}
+    virtual void setLightSleep(bool sleeping) {}
     virtual bool isPowersaving() { return false; }
     virtual void toggleDisplay(void);
     virtual void printConfig(void) {}

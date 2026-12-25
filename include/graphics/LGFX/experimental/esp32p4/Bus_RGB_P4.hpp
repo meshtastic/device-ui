@@ -2,8 +2,11 @@
 
 #if defined(ESP_PLATFORM) && __has_include(<esp_lcd_panel_rgb.h>) && (defined(CONFIG_IDF_TARGET_ESP32P4) || defined(__INTELLISENSE__))
 
+#include <atomic>
 #include <cstring>
 
+#include <esp32p4/rom/cache.h>
+#include <esp_heap_caps.h>
 #include <esp_lcd_panel_ops.h>
 #include <esp_lcd_panel_rgb.h>
 #include <freertos/FreeRTOS.h>
@@ -76,13 +79,75 @@ class Bus_RGB_P4 : public IBus
 
     bool init(void) override
     {
-        if (_panel_handle != nullptr) {
-            return true;
+        if (_frame_complete != nullptr) {
+            return _panel_handle != nullptr;
         }
         if (_cfg.panel == nullptr || _cfg.panel_width == 0 || _cfg.panel_height == 0) {
             return false;
         }
 
+        // LVGL and LovyanGFX retain these addresses across deletion of the IDF panel.
+        _frame_bytes = size_t(_cfg.panel_width) * _cfg.panel_height * sizeof(uint16_t);
+        for (auto &buffer : _frame_buffers) {
+            buffer = static_cast<uint8_t *>(heap_caps_aligned_calloc(128, 1, _frame_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+            if (!buffer) {
+                ESP_LOGE("Bus_RBG", "RGB frame buffer allocation failed");
+                release();
+                return false;
+            }
+        }
+        _scanout_buffer = _frame_buffers[0];
+        _frame_complete = xSemaphoreCreateBinary();
+        if (!_frame_complete) {
+            ESP_LOGE("Bus_RBG", "RGB frame semaphore allocation failed");
+            release();
+            return false;
+        }
+        if (!startScanout()) {
+            release();
+            return false;
+        }
+        return true;
+    }
+
+    void release(void) override
+    {
+        if (!stopScanout())
+            return;
+        _next_buffer = nullptr;
+        _scanout_buffer = nullptr;
+        _frame_pending = false;
+        for (auto &buffer : _frame_buffers) {
+            heap_caps_free(buffer);
+            buffer = nullptr;
+        }
+        if (_frame_complete != nullptr) {
+            vSemaphoreDelete(_frame_complete);
+            _frame_complete = nullptr;
+        }
+    }
+
+    void setLightSleep(bool sleeping)
+    {
+        // Only the firmware task owns the panel handle. LVGL queues flips without touching it.
+        if (sleeping) {
+            stopScanout();
+        } else if (!_panel_handle && _frame_complete) {
+            // Nothing else recreates the panel before the next wake, so ride out a transient failure here.
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                if (attempt > 0)
+                    vTaskDelay(pdMS_TO_TICKS(20));
+                if (startScanout()) {
+                    _resumed = true;
+                    break;
+                }
+            }
+        }
+    }
+
+  private:
+    bool startScanout()
+    {
         esp_lcd_rgb_panel_config_t panel_config = {};
         panel_config.clk_src = LCD_CLK_SRC_DEFAULT;
         panel_config.timings.pclk_hz = _cfg.freq_write;
@@ -106,7 +171,7 @@ class Bus_RGB_P4 : public IBus
         panel_config.in_color_format = LCD_COLOR_FMT_RGB565,      // format stored in the frame buffer
             panel_config.out_color_format = LCD_COLOR_FMT_RGB565, // format expected by the physical LCD screen
 #endif
-        panel_config.num_fbs = 2;
+        panel_config.flags.no_fb = true;
         panel_config.dma_burst_size = 64;
         panel_config.bounce_buffer_size_px = _cfg.panel_width * 10;
         panel_config.hsync_gpio_num = _cfg.pin_hsync;
@@ -114,55 +179,46 @@ class Bus_RGB_P4 : public IBus
         panel_config.de_gpio_num = _cfg.pin_henable;
         panel_config.pclk_gpio_num = _cfg.pin_pclk;
         panel_config.disp_gpio_num = -1;
-        panel_config.flags.fb_in_psram = true;
         for (int i = 0; i < 16; ++i) {
             panel_config.data_gpio_nums[i] = _cfg.pin_data[i];
         }
 
-        if (ESP_OK != esp_lcd_new_rgb_panel(&panel_config, &_panel_handle)) {
+        esp_err_t err = esp_lcd_new_rgb_panel(&panel_config, &_panel_handle);
+        if (err != ESP_OK) {
+            ESP_LOGE("Bus_RBG", "RGB panel creation failed: %s", esp_err_to_name(err));
             _panel_handle = nullptr;
-            return false;
-        }
-        _frame_complete = xSemaphoreCreateBinary();
-        if (_frame_complete == nullptr) {
-            release();
             return false;
         }
         esp_lcd_rgb_panel_event_callbacks_t callbacks = {};
+        callbacks.on_bounce_empty = fillBounceBuffer;
         callbacks.on_frame_buf_complete = frameBufferComplete;
-        if (ESP_OK != esp_lcd_rgb_panel_register_event_callbacks(_panel_handle, &callbacks, this)) {
-            release();
+        err = esp_lcd_rgb_panel_register_event_callbacks(_panel_handle, &callbacks, this);
+        if (err == ESP_OK)
+            err = esp_lcd_panel_reset(_panel_handle);
+        if (err == ESP_OK)
+            err = esp_lcd_panel_init(_panel_handle);
+        if (err != ESP_OK) {
+            ESP_LOGE("Bus_RBG", "RGB scanout init failed: %s", esp_err_to_name(err));
+            stopScanout();
             return false;
         }
-        if (ESP_OK != esp_lcd_panel_reset(_panel_handle)) {
-            release();
-            return false;
-        }
-        if (ESP_OK != esp_lcd_panel_init(_panel_handle)) {
-            release();
-            return false;
-        }
-        if (ESP_OK != esp_lcd_rgb_panel_get_frame_buffer(_panel_handle, 2, &_frame_buffers[0], &_frame_buffers[1])) {
-            release();
-            return false;
-        }
-        return _frame_buffers[0] != nullptr && _frame_buffers[1] != nullptr;
+        return true;
     }
 
-    void release(void) override
+    bool stopScanout()
     {
-        _frame_buffers[0] = nullptr;
-        _frame_buffers[1] = nullptr;
-        if (_panel_handle != nullptr) {
-            esp_lcd_panel_del(_panel_handle);
-            _panel_handle = nullptr;
+        if (!_panel_handle)
+            return true;
+        esp_err_t err = esp_lcd_panel_del(_panel_handle);
+        if (err != ESP_OK) {
+            ESP_LOGE("Bus_RBG", "RGB panel deletion failed: %s", esp_err_to_name(err));
+            return false;
         }
-        if (_frame_complete != nullptr) {
-            vSemaphoreDelete(_frame_complete);
-            _frame_complete = nullptr;
-        }
+        _panel_handle = nullptr;
+        return true;
     }
 
+  public:
     void beginTransaction(void) override {}
     void endTransaction(void) override {}
     void wait(void) override {}
@@ -184,21 +240,37 @@ class Bus_RGB_P4 : public IBus
 
     bool presentFrameBuffer(const void *frame_buffer)
     {
-        xSemaphoreTake(_frame_complete, 0);
-        _frame_pending = true;
-        if (ESP_OK != esp_lcd_panel_draw_bitmap(_panel_handle, 0, 0, _cfg.panel_width, _cfg.panel_height, frame_buffer)) {
-            _frame_pending = false;
+        if (!frame_buffer || (frame_buffer != _frame_buffers[0] && frame_buffer != _frame_buffers[1]))
             return false;
-        }
+        xSemaphoreTake(_frame_complete, 0);
+        // A completion queued before sleep is not evidence that the new panel is running.
+        if (_resumed.exchange(false))
+            _frame_status = FrameStatus::Verifying;
+        _next_buffer.store(static_cast<const uint8_t *>(frame_buffer), std::memory_order_release);
+        _frame_pending = true;
         return true;
     }
 
     void waitFrameBuffer()
     {
-        if (_frame_pending) {
-            xSemaphoreTake(_frame_complete, portMAX_DELAY);
-            _frame_pending = false;
+        if (!_frame_pending)
+            return;
+
+        // Keep touch polling alive even if the RGB hardware fails to resume.
+        constexpr TickType_t frameTimeout = pdMS_TO_TICKS(100); // ~4 frames at 16 MHz
+        bool complete = false;
+        // A timed-out flip can still signal late, so only an emptied queue proves this one was taken.
+        while (!complete && xSemaphoreTake(_frame_complete, frameTimeout) == pdTRUE)
+            complete = _next_buffer.load() == nullptr;
+        if (!complete) {
+            if (_frame_status != FrameStatus::Stalled)
+                ESP_LOGE("Bus_RBG", "RGB frame timeout");
+            _frame_status = FrameStatus::Stalled;
+        } else if (_frame_status != FrameStatus::Normal) {
+            ESP_LOGD("Bus_RBG", "RGB scanout resumed, frame complete");
+            _frame_status = FrameStatus::Normal;
         }
+        _frame_pending = false;
     }
 
     void beginRead(void) override {}
@@ -208,29 +280,46 @@ class Bus_RGB_P4 : public IBus
     void readPixels(void *, pixelcopy_t *, uint32_t) override {}
 
   private:
-    // Declared here, defined below the class: the RGB driver rejects a frame-buffer-complete
-    // callback that is not in IRAM, and with LTO enabled (-flto=auto in the esp32 firmware
-    // builds) GCC drops the section attribute of IRAM_ATTR functions whose body sits inside
-    // the class - the out-of-line copy is re-emitted into .text and lands in flash. Keeping
-    // the definition out of the class body keeps it in .iram1.
+    // Out-of-line definitions keep both callbacks in IRAM under LTO.
+    static bool IRAM_ATTR fillBounceBuffer(esp_lcd_panel_handle_t, void *buffer, int pos_px, int len_bytes, void *user_ctx);
     static bool IRAM_ATTR frameBufferComplete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *, void *user_ctx);
 
     config_t _cfg;
     esp_lcd_panel_handle_t _panel_handle = nullptr;
-    void *_frame_buffers[2] = {};
+    uint8_t *_frame_buffers[2] = {};
+    size_t _frame_bytes = 0;
+    const uint8_t *_scanout_buffer = nullptr;
+    std::atomic<const uint8_t *> _next_buffer{nullptr};
     SemaphoreHandle_t _frame_complete = nullptr;
-    volatile bool _frame_pending = false;
+    bool _frame_pending = false;
+    std::atomic<bool> _resumed{false};
+    enum class FrameStatus { Normal, Verifying, Stalled };
+    FrameStatus _frame_status = FrameStatus::Normal;
 };
 
 } // namespace v1
 } // namespace lgfx
+
+bool IRAM_ATTR lgfx::v1::Bus_RGB_P4::fillBounceBuffer(esp_lcd_panel_handle_t, void *buffer, int pos_px, int len_bytes,
+                                                      void *user_ctx)
+{
+    auto bus = static_cast<Bus_RGB_P4 *>(user_ctx);
+    size_t offset = pos_px * sizeof(uint16_t);
+    memcpy(buffer, bus->_scanout_buffer + offset, len_bytes);
+    offset += len_bytes;
+    if (offset < bus->_frame_bytes)
+        Cache_Start_L2_Cache_Preload(reinterpret_cast<uintptr_t>(bus->_scanout_buffer + offset), len_bytes, 0);
+    return false;
+}
 
 bool IRAM_ATTR lgfx::v1::Bus_RGB_P4::frameBufferComplete(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t *,
                                                          void *user_ctx)
 {
     auto bus = static_cast<Bus_RGB_P4 *>(user_ctx);
     BaseType_t task_woken = pdFALSE;
-    if (bus->_frame_pending) {
+    // The last rows have been copied into SRAM; LVGL can now reuse the previous PSRAM buffer.
+    if (auto next = bus->_next_buffer.exchange(nullptr, std::memory_order_acquire)) {
+        bus->_scanout_buffer = next;
         xSemaphoreGiveFromISR(bus->_frame_complete, &task_woken);
     }
     return task_woken == pdTRUE;
