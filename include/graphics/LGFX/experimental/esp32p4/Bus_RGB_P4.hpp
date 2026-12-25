@@ -132,8 +132,16 @@ class Bus_RGB_P4 : public IBus
         // Only the firmware task owns the panel handle. LVGL queues flips without touching it.
         if (sleeping) {
             stopScanout();
-        } else if (!_panel_handle && _frame_complete && startScanout()) {
-            _resumed = true;
+        } else if (!_panel_handle && _frame_complete) {
+            // Nothing else recreates the panel before the next wake, so ride out a transient failure here.
+            for (int attempt = 0; attempt < 3; ++attempt) {
+                if (attempt > 0)
+                    vTaskDelay(pdMS_TO_TICKS(20));
+                if (startScanout()) {
+                    _resumed = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -250,7 +258,11 @@ class Bus_RGB_P4 : public IBus
 
         // Keep touch polling alive even if the RGB hardware fails to resume.
         constexpr TickType_t frameTimeout = pdMS_TO_TICKS(100); // ~4 frames at 16 MHz
-        if (xSemaphoreTake(_frame_complete, frameTimeout) != pdTRUE) {
+        bool complete = false;
+        // A timed-out flip can still signal late, so only an emptied queue proves this one was taken.
+        while (!complete && xSemaphoreTake(_frame_complete, frameTimeout) == pdTRUE)
+            complete = _next_buffer.load() == nullptr;
+        if (!complete) {
             if (_frame_status != FrameStatus::Stalled)
                 ESP_LOGE("Bus_RBG", "RGB frame timeout");
             _frame_status = FrameStatus::Stalled;
