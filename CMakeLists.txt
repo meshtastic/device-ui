@@ -48,6 +48,7 @@ find_package(CURL REQUIRED)
 
 file(GLOB_RECURSE sources      source/* generated/* portduino/* locale/* generated/${GENERATED_VIEW}/*)
 file(GLOB_RECURSE sources_test tests/*.cpp)
+list(FILTER sources_test EXCLUDE REGEX "/tests/storage_sync/")
 
 add_library(DeviceUI ${sources} resources/mouse_cursor_icon.c src/mesh-pb-constants.cpp)
 target_link_libraries(DeviceUI PRIVATE lvgl::lvgl libdeflate LovyanGFX Portduino Protobufs CURL::libcurl)
@@ -96,4 +97,5 @@ if(ENABLE_DOCTESTS)
     add_dependencies(tests Protobufs)
     set_target_properties(tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME tests COMMAND tests)
+    add_subdirectory(tests/storage_sync)
 endif()
