@@ -5,7 +5,21 @@
 #include "util/ILog.h"
 #include <assert.h>
 
-#define HASH(X, Y) (((X) << 16) | ((Y)&0xFFFF))
+#define HASH(X, Y) (((X) << 16) | ((Y) & 0xFFFF))
+
+extern OSMTiles<lv_obj_t> *osm;
+
+namespace
+{
+void reassignCoordinates(GeoPoint &point, float lat, float lon, uint8_t zoom)
+{
+    const bool filtered = point.isFiltered;
+    const bool visible = point.isVisible;
+    point = GeoPoint(lat, lon, zoom);
+    point.isFiltered = filtered;
+    point.isVisible = visible;
+}
+} // namespace
 
 MapPanel::MapPanel(lv_obj_t *p, ITileService *s)
     : widthPixel(320), heightPixel(240),
@@ -13,10 +27,30 @@ MapPanel::MapPanel(lv_obj_t *p, ITileService *s)
       current(home), scrolled(home), panel(p), homeLocationImage(nullptr), gpsPositionImage(nullptr), noTileImage(nullptr),
       service(new TileService(s)), objectsOnMap(0)
 {
-    extern OSMTiles<lv_obj_t> *osm;
-    osm = OSMTiles<lv_obj_t>::create([this](const char *name, void *img) -> bool { return service->load(name, img); });
-
+    // loadcb only uses non-async (fast) services; async tiles go through AsyncTileService
+    osm = OSMTiles<lv_obj_t>::create([this](const char *name, void *img) -> bool { return service->loadSyncOnly(name, img); });
+    if (panel) {
+        lv_obj_add_event_cb(panel, lv_event_PanelResize, LV_EVENT_SIZE_CHANGED, this);
+    }
     center();
+}
+
+/**
+ * Re-center the map when the panel got a new size, e.g. the SDL window was resized.
+ * The tile grid (offset, number of tiles and first tile) is derived from the panel
+ * size, so it has to be recalculated. center() also requests the redraw.
+ */
+void MapPanel::lv_event_PanelResize(lv_event_t *e)
+{
+    MapPanel *mapPanel = static_cast<MapPanel *>(lv_event_get_user_data(e));
+    if (!mapPanel || !mapPanel->panel)
+        return;
+
+    // the panel has LV_OBJ_FLAG_EVENT_BUBBLE, ignore the size changes of its tiles
+    if (static_cast<lv_obj_t *>(lv_event_get_target(e)) != mapPanel->panel)
+        return;
+
+    mapPanel->center();
 }
 
 /**
@@ -27,16 +61,55 @@ void MapPanel::redraw(void)
     static int16_t x = INT16_MAX;
     static int16_t y = INT16_MAX;
 
+    constexpr uint32_t RETRY_MS = 10000;
+
+    auto tickDue = [](uint32_t now, uint32_t due) -> bool {
+        return (int32_t)(now - due) >= 0; // wrap-safe
+    };
+
+    // retry one failed tile per redraw() call
+    auto retryFailedTile = [&]() {
+        if (failedTilesRetryAt_.empty())
+            return;
+
+        const uint32_t now = lv_tick_get();
+
+        for (auto it = failedTilesRetryAt_.begin(); it != failedTilesRetryAt_.end(); ++it) {
+            if (!tickDue(now, it->second))
+                continue;
+
+            auto tileIt = tiles.find(it->first);
+            if (tileIt == tiles.end()) {
+                failedTilesRetryAt_.erase(it);
+                return;
+            }
+
+            MapTile &tile = *tileIt->second;
+            if (tile.isPending) {
+                it->second = now + RETRY_MS; // still waiting; push back retry window
+                return;
+            }
+
+            loadTile(it->first, tile.getX(), tile.getY());
+            return;
+        }
+    };
+
     if (needsRedraw) {
         needsRedraw = false;
         redrawCompleted = false;
         x = 0;
         y = 0;
+        generation_++;
+        service->resetAsync();
         tiles.clear();
+        failedTilesRetryAt_.clear();
     }
 
-    if (redrawCompleted)
+    if (redrawCompleted) {
+        retryFailedTile();
         return;
+    }
 
     int16_t size = MapTileSettings::getTileSize();
 #if defined(MAP_FULL_REDRAW)
@@ -49,7 +122,7 @@ void MapPanel::redraw(void)
                 return;
             }
             tiles[hash] = std::move(std::unique_ptr<MapTile>(new MapTile(xStart + x, yStart + y)));
-            tiles[hash]->load(panel, x * size + xOffset, y * size + yOffset, noTileImage);
+            loadTile(hash, x * size + xOffset, y * size + yOffset);
         }
     }
     redrawCompleted = true;
@@ -60,7 +133,7 @@ void MapPanel::redraw(void)
         if (x < tilesX && y < tilesY) {
             uint32_t hash = HASH(xStart + x, yStart + y);
             tiles[hash] = std::move(std::unique_ptr<MapTile>(new MapTile(xStart + x, yStart + y)));
-            tiles[hash]->load(panel, x * size + xOffset, y * size + yOffset, noTileImage);
+            loadTile(hash, x * size + xOffset, y * size + yOffset);
             x++;
         } else {
             if (y < tilesY) {
@@ -87,10 +160,10 @@ void MapPanel::drawLocation(void)
         if (it != tiles.end()) {
             MapTile &tile = *it->second;
             lv_obj_set_pos(gpsPositionImage, current.xPos + tile.getX() - 4, current.yPos + tile.getY() - 10);
-            lv_obj_clear_flag(gpsPositionImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(gpsPositionImage, false);
             lv_obj_move_foreground(gpsPositionImage);
         } else {
-            lv_obj_add_flag(gpsPositionImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(gpsPositionImage, true);
         }
     }
     if (homeLocationImage) {
@@ -98,14 +171,14 @@ void MapPanel::drawLocation(void)
         if (it != tiles.end()) {
             MapTile &tile = *it->second;
             lv_obj_set_pos(homeLocationImage, home.xPos + tile.getX() - 4, home.yPos + tile.getY() - 10);
-            lv_obj_clear_flag(homeLocationImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(homeLocationImage, false);
             lv_obj_move_foreground(homeLocationImage);
         } else {
-            lv_obj_add_flag(homeLocationImage, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_hidden(homeLocationImage, true);
         }
     }
     if (objects.map_location_label) {
-        char buf[30];
+        char buf[40];
         sprintf(buf, "%0.4f %0.4f", scrolled.latitude, scrolled.longitude);
         lv_label_set_text(objects.map_location_label, buf);
         lv_obj_move_foreground(objects.map_location_label);
@@ -131,6 +204,8 @@ void MapPanel::drawObjects(void)
  */
 void MapPanel::drawObject(MapObject &obj, bool count)
 {
+    const bool wasVisible = obj.point.isVisible;
+    bool nowVisible = false;
     if (obj.draw) {
         if (!obj.point.isFiltered) {
             if (obj.point.zoomLevel != MapTileSettings::getZoomLevel()) {
@@ -142,17 +217,27 @@ void MapPanel::drawObject(MapObject &obj, bool count)
                 MapTile &tile = *tileIt->second;
                 if (tile.getX() + obj.point.xPos >= 0 && tile.getX() + obj.point.xPos < widthPixel &&
                     tile.getY() + obj.point.yPos >= 0 && tile.getY() + obj.point.yPos < heightPixel) {
-                    if (count)
-                        objectsOnMap++;
                     obj.draw(obj.id, tile.getX() + obj.point.xPos, tile.getY() + obj.point.yPos, MapTileSettings::getZoomLevel());
-                    obj.point.isVisible = true;
-                    return;
+                    nowVisible = true;
                 }
             }
         }
-        obj.draw(obj.id, 0, 0, 0); // hide object
+        if (!nowVisible) {
+            obj.draw(obj.id, 0, 0, 0); // hide object
+        }
     }
-    obj.point.isVisible = false;
+    obj.point.isVisible = nowVisible;
+    if (count) {
+        if (nowVisible) {
+            objectsOnMap++;
+        }
+    } else if (wasVisible != nowVisible) {
+        if (nowVisible) {
+            objectsOnMap++;
+        } else if (objectsOnMap > 0) {
+            objectsOnMap--;
+        }
+    }
 }
 
 /**
@@ -171,6 +256,22 @@ void MapPanel::center(void)
     xStart = scrolled.xTile - (xpos / size + 1);
     yStart = scrolled.yTile - (ypos / size + 1);
     needsRedraw = true;
+}
+
+void MapPanel::loadTile(uint32_t hash, int tx, int ty)
+{
+    constexpr uint32_t RETRY_MS = 10000;
+    bool ok = tiles[hash]->load(panel, tx, ty, noTileImage);
+    if (ok) {
+        failedTilesRetryAt_.erase(hash);
+    } else if (service->hasAsync()) {
+        osm->resolveFilename(*tiles[hash]);
+        tiles[hash]->isPending = true;
+        service->loadAsync(hash, generation_, tiles[hash]->filename);
+        failedTilesRetryAt_.erase(hash); // in-flight; task_handler re-schedules on failure
+    } else {
+        failedTilesRetryAt_[hash] = lv_tick_get() + RETRY_MS; // upsert: add or push deadline
+    }
 }
 
 void MapPanel::setTileService(ITileService *s)
@@ -365,7 +466,7 @@ bool MapPanel::scroll(int16_t deltaX, int16_t deltaY, uint16_t fraction)
                     yOffset -= size;
                 }
                 tiles[hash] = std::move(std::unique_ptr<MapTile>(new MapTile(xStart + x, yStart + y)));
-                tiles[hash]->load(panel, xpos, ypos, noTileImage);
+                loadTile(hash, xpos, ypos);
             } else {
                 // check if tile is still visible after scrolling
                 MapTile &tile = *tiles[hash];
@@ -426,7 +527,7 @@ void MapPanel::add(uint32_t id, float lat, float lon, DrawCallback drawCB)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        it->second->point = GeoPoint(lat, lon, MapTileSettings::getZoomLevel());
+        reassignCoordinates(it->second->point, lat, lon, MapTileSettings::getZoomLevel());
         drawObject(*it->second);
     } else {
         auto object = std::unique_ptr<MapObject>(
@@ -440,9 +541,9 @@ void MapPanel::update(uint32_t id, float lat, float lon)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        it->second->point = GeoPoint(lat, lon, MapTileSettings::getZoomLevel());
+        reassignCoordinates(it->second->point, lat, lon, MapTileSettings::getZoomLevel());
+        drawObject(*it->second);
     }
-    drawObject(*it->second);
 }
 
 void MapPanel::update(uint32_t id, bool filtered)
@@ -459,11 +560,11 @@ void MapPanel::remove(uint32_t id)
 {
     auto it = mapObjects.find(id);
     if (it != mapObjects.end()) {
-        if (it->second->point.isVisible) {
+        if (it->second->point.isVisible && objectsOnMap > 0) {
             objectsOnMap--;
         }
+        mapObjects.erase(it);
     }
-    mapObjects.erase(id);
 }
 
 void MapPanel::setHomeLocationImage(lv_obj_t *img)
@@ -493,11 +594,48 @@ void MapPanel::forceRedraw(bool onlyObjects)
 
 void MapPanel::task_handler(void)
 {
+    constexpr uint32_t RETRY_MS = 10000;
+
+    // drain async results before redraw so applyImage() runs on the UI task
+    service->tick([this](uint32_t hash, uint32_t generation, lv_image_dsc_t *img_dsc) {
+        if (generation != generation_) {
+            if (img_dsc) {
+                if (img_dsc->data)
+                    lv_free((void *)img_dsc->data);
+                lv_free(img_dsc);
+            }
+            return;
+        }
+        auto it = tiles.find(hash);
+        if (it == tiles.end()) {
+            if (img_dsc) {
+                if (img_dsc->data)
+                    lv_free((void *)img_dsc->data);
+                lv_free(img_dsc);
+            }
+            return;
+        }
+        MapTile &tile = *it->second;
+        if (img_dsc) {
+            tile.applyImage(img_dsc);
+            failedTilesRetryAt_.erase(hash);
+            drawLocation();
+            drawObjects();
+        } else {
+            tile.isPending = false;
+            if (failedTilesRetryAt_.find(hash) == failedTilesRetryAt_.end())
+                failedTilesRetryAt_[hash] = lv_tick_get() + RETRY_MS;
+        }
+    });
+
     redraw();
 }
 
 MapPanel::~MapPanel(void)
 {
+    if (panel) {
+        lv_obj_remove_event_cb(panel, lv_event_PanelResize);
+    }
     delete service;
 }
 

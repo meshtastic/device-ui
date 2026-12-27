@@ -4,6 +4,7 @@
 #include "util/ILog.h"
 #include "util/LogMessage.h"
 #include <algorithm>
+#include <utility>
 
 #if defined(ARCH_PORTDUINO)
 #include "PortduinoFS.h"
@@ -21,8 +22,14 @@ constexpr const char *logDir = "/messages";
  *
  */
 ViewController::ViewController()
-    : view(nullptr), log(persistentFS, logDir, sizeof(LogMessage)), client(nullptr), sendId(1), myNodeNum(0), setupDone(false),
-      configCompleted(false), messagesRestored(false), requestConfigRequired(true)
+    : ViewController([this](const LogMessageEnv &entry) { return log.write(entry); }, [this] { return log.clear(); })
+{
+}
+
+ViewController::ViewController(AsyncMessageLog::Writer writer, AsyncMessageLog::Clear clear)
+    : view(nullptr), log(persistentFS, logDir, sizeof(LogMessage)), messageLog(std::move(writer), std::move(clear)),
+      client(nullptr), sendId(1), myNodeNum(0), setupDone(false), configCompleted(false), messagesRestored(false),
+      requestConfigRequired(true)
 {
 }
 
@@ -85,14 +92,30 @@ void ViewController::runOnce(void)
             client->task_handler();
         }
     }
+    if (messagesRestored)
+        messageLog.start();
 }
 
 bool ViewController::sleep(int16_t pin)
 {
-    if (client)
-        return client->sleep(pin);
-    else
+    if (!client)
         return false;
+    if (!client->isStandalone())
+        return client->sleep(pin);
+    prepareSleep();
+    const bool wakeByPin = client->sleep(pin);
+    wakeUp();
+    return wakeByPin;
+}
+
+void ViewController::prepareSleep(void)
+{
+    messageLog.suspend();
+}
+
+void ViewController::wakeUp(void)
+{
+    messageLog.resume();
 }
 
 bool ViewController::isStandalone(void)
@@ -105,9 +128,21 @@ bool ViewController::isStandalone(void)
 
 void ViewController::stop(void)
 {
+    if (!prepareShutdown(1000))
+        ILOG_WARN("Message persistence incomplete before stop");
     if (client) {
         client->disconnect();
     }
+}
+
+bool ViewController::prepareShutdown(uint32_t timeoutMs)
+{
+    return messageLog.prepareShutdown(timeoutMs);
+}
+
+void ViewController::setTextMessageStatus(uint32_t requestId, LogMessage::MsgStatus status, bool final)
+{
+    messageLog.setStatus(requestId, status, final);
 }
 
 void ViewController::processEvent(void) {}
@@ -476,9 +511,17 @@ void ViewController::sendTextMessage(uint32_t to, uint8_t ch, uint8_t hopLimit, 
     size_t msgLen = strlen(textmsg);
     assert(msgLen <= (size_t)DATA_PAYLOAD_LEN);
 
-    if (send(to, ch, hopLimit, requestId, meshtastic_PortNum_TEXT_MESSAGE_APP, false, usePkc, (const uint8_t *)textmsg, msgLen)) {
-        // ILOG_DEBUG("storing msg to:0x%08x, ch:%d, time:%d, size:%d, '%s'", to, ch, msgTime, msgLen, textmsg);
-        log.write(LogMessageEnv(myNodeNum, to, ch, msgTime, LogMessage::eDefault, false, msgLen, (const uint8_t *)textmsg));
+    if (!messageLog.append(std::make_unique<LogMessageEnv>(myNodeNum, to, ch, msgTime, LogMessage::eDefault, false, msgLen,
+                                                           (const uint8_t *)textmsg),
+                           requestId, c_request_timeout)) {
+        ILOG_ERROR("Message log is shutting down; outgoing message rejected");
+        view->textMessageStatus(requestId, LogMessage::eFailed);
+        return;
+    }
+    if (!send(to, ch, hopLimit, requestId, meshtastic_PortNum_TEXT_MESSAGE_APP, false, usePkc, (const uint8_t *)textmsg,
+              msgLen)) {
+        messageLog.setStatus(requestId, LogMessage::eFailed, true);
+        view->textMessageStatus(requestId, LogMessage::eFailed);
     }
 }
 
@@ -587,13 +630,14 @@ bool ViewController::receive(void)
 {
     bool gotPacket = false;
     if (client->isConnected()) {
+        uint16_t received = 0;
         do {
             meshtastic_FromRadio from = client->receive();
             if (from.which_payload_variant) {
                 handleFromRadio(from);
             }
             gotPacket = from.which_payload_variant != 0;
-        } while (gotPacket);
+        } while (gotPacket && received++ < 7); // handle max 7 packets in one go
         return true;
     }
     return false;
@@ -641,6 +685,10 @@ void ViewController::restoreTextMessages(void)
     LogMessageEnv msg;
 
     if (log.readNext(msg)) {
+        if (msg.ch >= c_max_channels) {
+            ILOG_WARN("skipping stored message with invalid channel %d", (int)msg.ch);
+            return;
+        }
         msgCounter++;
         msgTotalSize += msg.size();
         view->restoreMessage(msg);
@@ -650,6 +698,7 @@ void ViewController::restoreTextMessages(void)
         msgCounter = 0;
         msgTotalSize = 0;
         messagesRestored = true;
+        messageLog.start();
         view->notifyMessagesRestored();
     }
 }
@@ -660,11 +709,8 @@ void ViewController::restoreTextMessages(void)
  */
 void ViewController::removeTextMessages(uint32_t from, uint32_t to, uint8_t ch)
 {
-    if (!from && !to && !ch) {
-        log.clear();
-    } else {
-        log.write(LogMessageEnv(from, to, ch, 0L, LogMessage::eDefault, true, 0, nullptr));
-    }
+    if (!messageLog.remove(from, to, ch))
+        ILOG_ERROR("Message log is shutting down; deletion not persisted");
 }
 
 /**
@@ -684,11 +730,12 @@ bool ViewController::handleFromRadio(const meshtastic_FromRadio &from)
         return false;
 
     ILOG_DEBUG("handleFromRadio variant %u, id=%d", from.which_payload_variant, from.id);
+    delay(5);
     if (from.which_payload_variant == meshtastic_FromRadio_deviceuiConfig_tag) {
         setupDone = view->setupUIConfig(from.deviceuiConfig);
     } else if (from.which_payload_variant == meshtastic_FromRadio_my_info_tag) {
         const meshtastic_MyNodeInfo &info = from.my_info;
-        view->setMyInfo(info.my_node_num);
+        view->setMyInfo(info.my_node_num, info.device_id);
         myNodeNum = info.my_node_num;
     } else {
         if (setupDone || (from.which_payload_variant == meshtastic_FromRadio_config_tag &&
@@ -716,13 +763,14 @@ bool ViewController::handleFromRadio(const meshtastic_FromRadio &from)
                                          node.position.precision_bits);
                 }
                 if (node.has_device_metrics) {
-                    view->updateMetrics(node.num, node.device_metrics.battery_level, node.device_metrics.voltage,
-                                        node.device_metrics.channel_utilization, node.device_metrics.air_util_tx);
+                    view->updateMetrics(node.num, node.device_metrics);
                 }
                 break;
             }
             case meshtastic_FromRadio_config_tag: {
                 const meshtastic_Config &config = from.config;
+                ILOG_DEBUG("handleFromRadio config subtype=%u", config.which_payload_variant);
+                delay(5);
                 switch (config.which_payload_variant) {
                 case meshtastic_Config_device_tag: {
                     const meshtastic_Config_DeviceConfig &cfg = config.payload_variant.device;
@@ -781,6 +829,8 @@ bool ViewController::handleFromRadio(const meshtastic_FromRadio &from)
             }
             case meshtastic_FromRadio_moduleConfig_tag: {
                 const meshtastic_ModuleConfig &module = from.moduleConfig;
+                ILOG_DEBUG("handleFromRadio module subtype=%u", module.which_payload_variant);
+                delay(5);
                 switch (module.which_payload_variant) {
                 case meshtastic_ModuleConfig_mqtt_tag: {
                     const meshtastic_ModuleConfig_MQTTConfig &cfg = module.payload_variant.mqtt;
@@ -860,6 +910,15 @@ bool ViewController::handleFromRadio(const meshtastic_FromRadio &from)
             }
             case meshtastic_FromRadio_channel_tag: {
                 const meshtastic_Channel &ch = from.channel;
+                const size_t channelNameLen = strnlen(ch.settings.name, sizeof(ch.settings.name));
+                ILOG_DEBUG("handleFromRadio channel idx=%u role=%u has_settings=%u name_len=%u psk_size=%u", ch.index, ch.role,
+                           ch.has_settings, (unsigned)channelNameLen, (unsigned)ch.settings.psk.size);
+                delay(5);
+                if (ch.index >= c_max_channels) {
+                    ILOG_ERROR("dropping channel update with invalid index=%u (max=%u)", ch.index, c_max_channels - 1);
+                    delay(5);
+                    break;
+                }
                 if (ch.has_settings) {
                     view->updateChannelConfig(ch);
                 }
@@ -905,7 +964,12 @@ bool ViewController::handleFromRadio(const meshtastic_FromRadio &from)
 
 bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
 {
-    ILOG_DEBUG("received packet from 0x%08x, id=0x%08x, portnum=%u", p.from, p.id, p.decoded.portnum);
+    ILOG_DEBUG("received packet from 0x%08x to=0x%08x id=0x%08x ch=%u port=%u payload=%u hop=%u/%u", p.from, p.to, p.id,
+               p.channel, p.decoded.portnum, (unsigned)p.decoded.payload.size, p.hop_limit, p.hop_start);
+    if (p.channel >= c_max_channels) {
+        ILOG_ERROR("packet has invalid channel=%u (max=%u), dropping", p.channel, c_max_channels - 1);
+        return false;
+    }
     view->packetReceived(p);
 
     // only for direct neighbors print rssi/snr
@@ -919,7 +983,8 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
     switch (p.decoded.portnum) {
     case meshtastic_PortNum_ALERT_APP:
     case meshtastic_PortNum_DETECTION_SENSOR_APP:
-    case meshtastic_PortNum_TEXT_MESSAGE_APP: {
+    case meshtastic_PortNum_TEXT_MESSAGE_APP:
+    case meshtastic_PortNum_RANGE_TEST_APP: {
         ILOG_INFO("received text message '%s'", (const char *)p.decoded.payload.bytes);
         if (!messagesRestored && log.count() > 0) {
             // houston we have a problem! Haven't finished restoring messages incrementally while new ones come in
@@ -932,9 +997,14 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
             }
         }
         uint32_t time = p.rx_time;
+        if (p.channel >= c_max_channels) {
+            ILOG_WARN("ignoring message with invalid channel %d", (int)p.channel);
+            break;
+        }
         view->newMessage(p.from, p.to, p.channel, (const char *)p.decoded.payload.bytes, time);
-        log.write(LogMessageEnv(p.from, p.to, p.channel, time, LogMessage::eDefault, false, p.decoded.payload.size,
-                                (const uint8_t *)p.decoded.payload.bytes));
+        if (!messageLog.append(std::make_unique<LogMessageEnv>(p.from, p.to, p.channel, time, LogMessage::eDefault, false,
+                                                               p.decoded.payload.size, p.decoded.payload.bytes)))
+            ILOG_ERROR("Message log is shutting down; incoming message not persisted");
         break;
     }
     case meshtastic_PortNum_POSITION_APP: {
@@ -969,9 +1039,7 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
         if (pb_decode_from_bytes(p.decoded.payload.bytes, p.decoded.payload.size, &meshtastic_Telemetry_msg, &telemetry)) {
             switch (telemetry.which_variant) {
             case meshtastic_Telemetry_device_metrics_tag: {
-                meshtastic_DeviceMetrics &metrics = telemetry.variant.device_metrics;
-                view->updateMetrics(p.from, metrics.battery_level, metrics.voltage, metrics.channel_utilization,
-                                    metrics.air_util_tx);
+                view->updateMetrics(p.from, telemetry.variant.device_metrics);
                 break;
             }
             case meshtastic_Telemetry_environment_metrics_tag: {
@@ -1018,6 +1086,13 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
             p.from, p.to, p.channel, p.decoded.dest, p.decoded.source, p.decoded.request_id, p.decoded.reply_id);
         if (pb_decode_from_bytes(p.decoded.payload.bytes, p.decoded.payload.size, &meshtastic_Routing_msg, &routing)) {
             if (routing.which_variant == meshtastic_Routing_error_reason_tag) {
+                const bool failed = routing.error_reason != meshtastic_Routing_Error_NONE;
+                const bool acknowledged = p.from != myNodeNum;
+                const auto status = routing.error_reason == meshtastic_Routing_Error_NO_RESPONSE ? LogMessage::eNoResponse
+                                    : failed                                                     ? LogMessage::eFailed
+                                    : acknowledged                                               ? LogMessage::eAcked
+                                                                                                 : LogMessage::eHeard;
+                messageLog.setStatus(p.decoded.request_id, status, failed || acknowledged);
                 switch (routing.error_reason) {
                 case meshtastic_Routing_Error_NONE:
                 case meshtastic_Routing_Error_MAX_RETRANSMIT:
@@ -1033,6 +1108,8 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
                 case meshtastic_Routing_Error_NO_CHANNEL:
                     // invalid channel or interface
                 case meshtastic_Routing_Error_PKI_UNKNOWN_PUBKEY:
+                case meshtastic_Routing_Error_ADMIN_PUBLIC_KEY_UNAUTHORIZED:
+                case meshtastic_Routing_Error_PKI_SEND_FAIL_PUBLIC_KEY:
                     // this response is sent by the other node when encryption keys differ (outdated)
                 case meshtastic_Routing_Error_PKI_FAILED:
                     view->handleResponse(p.from, p.decoded.request_id, routing, p);
@@ -1041,6 +1118,7 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
                     ILOG_WARN("got unhandled Routing_Error: %d", routing.error_reason);
                     break;
                 }
+                view->textMessageStatus(p.decoded.request_id, status);
             } else {
                 view->handleResponse(p.from, p.decoded.request_id, routing, p);
             }

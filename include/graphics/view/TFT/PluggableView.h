@@ -18,6 +18,8 @@ class LogMessage;
     lv_indev_set_group(THIS->indev, GROUP);
 
 class MapPanel;
+class IStorage;
+struct StorageInfo;
 
 /**
  * @brief GUI base view for pluggable components. Can be customized by derived classes/views.
@@ -80,6 +82,9 @@ class PluggableView : public MeshtasticView, public IMessagesWidgetFactory
     virtual void updateNodesStatus(void);
     // update SD card slot info
     virtual bool updateSDCard(void);
+    void armSDCardStatsPoll(void);
+    void refreshSDCardStats(void);
+    void formatSDCardLabel(const StorageInfo &info, char *buf, size_t len);
     // update time display on home screen
     virtual void updateFreeMem(void);
     // show map and load tiles
@@ -172,6 +177,10 @@ class PluggableView : public MeshtasticView, public IMessagesWidgetFactory
     meshtastic_DeviceProfile_full db{}; // full copy of the node's configuration db (except nodeinfos) plus ui data
 
     bool formatSD;                                        // offer to format SD card
+    bool cardDetected = false;                            // SD has been detected
+    IStorage *storage = nullptr;                          // SD card (or host folder)
+    bool mapStylesScanned = false;                        // map styles read from the current mount
+    uint16_t sdStatsPolls = 0;                            // SD stats poll budget
     MapPanel *map = nullptr;                              // map
     std::unordered_map<uint32_t, lv_obj_t *> nodeObjects; // nodeObjects displayed on map
 };

@@ -1,10 +1,47 @@
 #pragma once
+#include "graphics/common/ChatHistory.h"
 
 #include "graphics/common/MeshtasticView.h"
+#include "graphics/common/NodeStore.h"
+#include "graphics/common/PacketStatistics.h"
+#include "graphics/common/VisibleNodeIndex.h"
+#include "graphics/view/TFT/VirtualNodeList.h"
+#include "input/policy/InputTypes.h"
 #include "meshtastic/clientonly.pb.h"
+#include <array>
+#include <memory>
 #include <set>
+#include <string>
 
 class MapPanel;
+class TFTView_Debug;
+class IStorage;
+struct StorageInfo;
+
+/**
+ * @brief RAII helper to temporarily change the default LVGL input group
+ * Saves current group in ctor and restores it in dtor automatically.
+ * Ensures correct group assignment for dynamically created widgets.
+ */
+class GroupGuard
+{
+  private:
+    lv_group_t *saved_group;
+
+  public:
+    GroupGuard(lv_group_t *target_group) : saved_group(lv_group_get_default())
+    {
+        if (target_group) {
+            lv_group_set_default(target_group);
+        }
+    }
+
+    ~GroupGuard() { lv_group_set_default(saved_group); }
+
+    // Prevent copying
+    GroupGuard(const GroupGuard &) = delete;
+    GroupGuard &operator=(const GroupGuard &) = delete;
+};
 
 /**
  * @brief GUI view for e.g. T-Deck
@@ -12,7 +49,7 @@ class MapPanel;
  * Note: due to static callbacks in lvgl this class is modelled as
  *       a singleton with static callback members
  */
-class TFTView_320x240 : public MeshtasticView
+class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
 {
   public:
     void init(IClientBase *client) override;
@@ -20,15 +57,16 @@ class TFTView_320x240 : public MeshtasticView
     void task_handler(void) override;
 
     // methods to update view
-    void setMyInfo(uint32_t nodeNum) override;
+    void setMyInfo(uint32_t nodeNum, meshtastic_MyNodeInfo_device_id_t device_id) override;
     void setDeviceMetaData(int hw_model, const char *version, bool has_bluetooth, bool has_wifi, bool has_eth,
                            bool can_shutdown) override;
+    void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, uint32_t lastHeard, eRole role, bool hasKey, bool viaMqtt) override;
     void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &node, const meshtastic_User &cfg) override;
     void addNode(uint32_t nodeNum, uint8_t channel, const char *userShort, const char *userLong, uint32_t lastHeard, eRole role,
                  bool hasKey, bool isFav, bool isIgnored, bool unmessagable) override;
     void updateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_User &cfg) override;
     void updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision) override;
-    void updateMetrics(uint32_t nodeNum, uint32_t bat_level, float voltage, float chUtil, float airUtil) override;
+    void updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics) override;
     void updateEnvironmentMetrics(uint32_t nodeNum, const meshtastic_EnvironmentMetrics &metrics) override;
     void updateAirQualityMetrics(uint32_t nodeNum, const meshtastic_AirQualityMetrics &metrics) override;
     void updatePowerMetrics(uint32_t nodeNum, const meshtastic_PowerMetrics &metrics) override;
@@ -85,6 +123,9 @@ class TFTView_320x240 : public MeshtasticView
     void newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgtime, bool restore = true) override;
     void restoreMessage(const LogMessage &msg) override;
     void removeNode(uint32_t nodeNum) override;
+    bool hasKnownNodeForPacket(uint32_t nodeNum) const override;
+
+    const NodeRecord *nodeRecord(NodeId id) const { return nodeStore.find(id); }
 
     enum BasicSettings {
         eNone,
@@ -106,7 +147,35 @@ class TFTView_320x240 : public MeshtasticView
         eReset,
         eReboot,
         eDisplayMode,
-        eModifyChannel
+        eModifyChannel,
+        eFtpPassword
+    };
+
+    enum class Language {
+        English,
+        Azerbaijani,
+        Bulgarian,
+        Czech,
+        Danish,
+        Deutsch,
+        Greek,
+        Spanish,
+        French,
+        Italian,
+        Hungarian,
+        Dutch,
+        Norwegian,
+        Polish,
+        Portuguese,
+        Russian,
+        Slovenian,
+        Serbian,
+        Finnish,
+        Swedish,
+        Turkish,
+        Ukrainian,
+        SimplyfiedChinese,
+        TraditionalChinese
     };
 
   protected:
@@ -164,16 +233,14 @@ class TFTView_320x240 : public MeshtasticView
     virtual void newMessage(uint32_t nodeNum, lv_obj_t *container, uint8_t channel, const char *msg);
     // create empty message container for node or group channel
     virtual lv_obj_t *newMessageContainer(uint32_t from, uint32_t to, uint8_t ch);
-    // filter or highlight node
-    virtual bool applyNodesFilter(uint32_t nodeNum, bool reset = false);
     // display message alert popup
     virtual void messageAlert(const char *alert, bool show);
     // mark sent message as received
     virtual void handleTextMessageResponse(uint32_t channelOrNode, uint32_t id, bool ack, bool err);
     // set node image based on role
-    virtual void setNodeImage(uint32_t nodeNum, eRole role, bool isFav, bool unmessagable, lv_obj_t *img);
+    virtual void setNodeImage(uint32_t nodeNum, eRole role, bool unmessagable, lv_obj_t *img);
     // apply filter and count number of filtered nodes
-    virtual void updateNodesFiltered(bool reset);
+    virtual void updateNodesFiltered(bool reset, bool forceRebind = false);
     // set last heard to now, update nodes online
     virtual void updateLastHeard(uint32_t nodeNum);
     // update last heard value on all node panels
@@ -182,20 +249,35 @@ class TFTView_320x240 : public MeshtasticView
     virtual void updateUnreadMessages(void);
     // update time display on home screen
     virtual void updateTime(void);
+    // update the webDAV status on home screen
+    virtual void updateTransferStatus(void);
     // update SD card slot info
     virtual bool updateSDCard(void);
+    // re-read only the card statistics (a co-processor may compute them in
+    // the background), polling a bounded number of times until they arrive
+    void refreshSDCardStats(void);
+    void armSDCardStatsPoll(void);
+    // release the card so it can be pulled safely; a tap mounts it again
+    void ejectSDCard(void);
+    void formatSDCardLabel(const StorageInfo &info, char *buf, size_t len);
+    uint16_t sdStatsPolls = 0;
     // format SD card if invalid
     virtual void formatSDCard(void);
     // update time display on home screen
     virtual void updateFreeMem(void);
     // update distance to other node
-    virtual void updateDistance(uint32_t nodeNum, int32_t lat, int32_t lon);
     // show map and load tiles
     virtual void loadMap(void);
     // add objects on map
     virtual void addOrUpdateMap(uint32_t nodeNum, int32_t lat, int32_t lon);
     // remove objects from map
     virtual void removeFromMap(uint32_t nodeNum);
+    // set url provider and dropdown and return url if present
+    virtual std::string setUrlProvider(const char *style);
+    // show or hide URL template input
+    virtual void showUrlInputArea(bool show);
+    // start ftp server for SD card file transfer
+    virtual void toggleFtpServer(void);
 
     std::function<void(uint32_t id, uint16_t x, uint16_t y, uint8_t)> drawObjectCB;
 
@@ -205,24 +287,56 @@ class TFTView_320x240 : public MeshtasticView
   private:
     // view creation only via ViewFactory
     friend class ViewFactory;
+    friend class TFTView_Debug;
     static TFTView_320x240 *instance(void);
     static TFTView_320x240 *instance(const DisplayDriverConfig &cfg);
     TFTView_320x240();
     TFTView_320x240(const DisplayDriverConfig *cfg, DisplayDriver *driver);
+    DisplayDriverConfig::scrollbar_mode_t navigationScrollbarMode = DisplayDriverConfig::scrollbar_mode_t::AUTO;
 
     void enterProgrammingMode(void);
     void updateTheme(void);
     void ui_events_init(void);
     void ui_set_active(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp);
+    void showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp);
+    void focusActivePanel(void);
+    void restoreActivePanelFocus(void);
+    void restoreGroupFocus(lv_group_t *group, lv_obj_t *obj);
+    lv_obj_t *activeSettingsPanel(void) const;
+    void setPanelInputContext(void);
+    void previewMainButton(lv_obj_t *button);
+    void setMapInputState(input_policy::FocusSemantic semantic);
+    void showMapControls(bool show);
     void showKeyboard(lv_obj_t *textArea);
     void hideKeyboard(lv_obj_t *panel);
+    // abort a running slide animation and restore panel/keyboard position at once
+    void resetKeyboardSlide(void);
     lv_obj_t *showQrCode(lv_obj_t *parent, const char *data);
 
     void enablePanel(lv_obj_t *panel);
     void disablePanel(lv_obj_t *panel);
     void setGroupFocus(lv_obj_t *panel);
-    void setInputGroup(void);
+    void setInputGroup(lv_group_t *group = nullptr, bool restoreFocusState = true);
+    void cleanupAllOverlays(void);
     void setInputButtonLabel(void);
+    NodeListFilter currentNodeListFilter(void) const;
+    NodeListRenderContext nodeListRenderContext(void) const;
+    void publishMapFilter();
+    void reconcileVirtualNodeListInputGroup(bool enteringNodeScreen);
+    bool chatTitleFromModel(uint32_t nodeNum, char *buf, size_t bufSize) const;
+    void syncVisibleNodeIndex(void);
+    void syncNodeListPresentation(void);
+    void syncNodeListPresentation(bool forceRebind);
+    void requestNodeListPresentation(const NodeMutation &mutation);
+    void flushNodeListPresentation(void);
+    void ensureVirtualNodeList(void);
+    bool mutationCanRefreshVirtualRow(const NodeMutation &mutation) const;
+    bool refreshVirtualNodePresentation(NodeId id);
+    void nodeClicked(NodeId id) override;
+    void nodeLongPressed(NodeId id) override;
+    void nodeFocusBoundary(bool forward) override;
+    void nodePositionClicked(NodeId id) override;
+    void updateGroupChannel(uint8_t chId);
 
     void backup(uint32_t option);
     void restore(uint32_t option);
@@ -232,16 +346,33 @@ class TFTView_320x240 : public MeshtasticView
     void addNodeToTraceRoute(uint32_t nodeNum, lv_obj_t *panel);
     void purgeNode(uint32_t nodeNum);
     void removeSpinner(void);
+    void *traceRouteNodeCallbackUserData(NodeId id) const;
     void packetDetected(const meshtastic_MeshPacket &p);
     void writePacketLog(const meshtastic_MeshPacket &p);
     void updateStatistics(const meshtastic_MeshPacket &p);
+    void syncStatisticsTable(uint32_t updatedNodeId, bool forceFull);
     void updateSignalStrength(int32_t rssi, float snr);
     int32_t signalStrength2Percent(int32_t rx_rssi, float rx_snr);
+    void selectNode(NodeId id);
+    bool nodeIsMessagable(NodeId id) const;
+    uint8_t nodeChannel(NodeId id) const;
+    bool nodeHasKey(NodeId id) const;
+    bool nodeHasBadKey(NodeId id) const;
+    int8_t nodeHops(NodeId id) const;
+    const char *nodeDisplayName(NodeId id) const;
+    const char *nodeShortName(NodeId id) const;
+    NodePosition nodePosition(NodeId id) const;
+    NodeId nodePurgeCandidate(NodeId incoming) const;
+    uint8_t nodeHopLimit(NodeId id, int8_t unknownHops) const;
 
+    uint32_t preset2val(meshtastic_Config_LoRaConfig_ModemPreset preset);
+    meshtastic_Config_LoRaConfig_ModemPreset val2preset(uint32_t val);
+    uint32_t region2val(meshtastic_Config_LoRaConfig_RegionCode region);
+    meshtastic_Config_LoRaConfig_RegionCode val2region(uint32_t val);
     uint32_t role2val(meshtastic_Config_DeviceConfig_Role role);
     meshtastic_Config_DeviceConfig_Role val2role(uint32_t val);
-    uint32_t language2val(meshtastic_Language lang);
-    meshtastic_Language val2language(uint32_t val);
+    Language language2val(meshtastic_Language lang);
+    meshtastic_Language val2language(Language lang);
     void setLocale(meshtastic_Language lang);
     void setLanguage(meshtastic_Language lang);
     void setTimeout(uint32_t timeout);
@@ -250,11 +381,24 @@ class TFTView_320x240 : public MeshtasticView
     void storeNodeOptions(void);
     void eraseChat(uint32_t channelOrNode);
     void clearChatHistory(void);
+    void appendChatEntry(lv_obj_t *container, ChatHistory::Entry entry);
+    lv_obj_t *createChatBubble(lv_obj_t *container, const ChatHistory::Entry &entry);
+    void renderChat(lv_obj_t *container, bool follow = false, size_t previousFirst = SIZE_MAX);
+    void updateChatStatus(uint32_t channelOrNode, uint32_t requestId, LogMessage::MsgStatus status);
+    void textMessageStatus(uint32_t requestId, LogMessage::MsgStatus status) override;
+    void hideChat(lv_obj_t *container);
+    bool isDefaultPanelGroupActive(void) const;
+    void evacuateChatFocus(lv_obj_t *target, bool suppressFocusEffects);
+    void shiftChat(lv_obj_t *container, bool older);
+    static void ui_event_chat_history(lv_event_t *event);
     void showLoRaFrequency(const meshtastic_Config_LoRaConfig &cfg);
     void setBellText(bool banner, bool sound);
     void setChannelName(const meshtastic_Channel &ch);
+    void syncOwnNodeUser(const meshtastic_User &cfg);
+    void applyOwnUserNames(const char *userShort, const char *userLong);
     uint32_t timestamp(char *buf, uint32_t time, bool update);
     void updateLocationMap(uint32_t objects);
+    void attribution(std::string url);
 
     // response callbacks
     void onTextMessageCallback(const ResponseHandler::Request &, ResponseHandler::EventType, int32_t);
@@ -276,6 +420,13 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_MessagesButton(lv_event_t *e);
     static void ui_event_MapButton(lv_event_t *e);
     static void ui_event_SettingsButton(lv_event_t *e);
+    static void ui_event_MainButtonFocused(lv_event_t *e);
+
+    static void ui_event_ScreenKey(lv_event_t *e);
+    static void ui_event_MapPanel(lv_event_t *e);
+    static void ui_event_ButtonPanel(lv_event_t *e);
+    static void ui_event_scroll_panel(lv_event_t *e);
+    static void ui_event_tab_page(lv_event_t *e);
 
     static void ui_event_NodeButton(lv_event_t *e);
     static void ui_event_ChannelButton(lv_event_t *e);
@@ -293,6 +444,7 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_BellButton(lv_event_t *e);
     static void ui_event_LocationButton(lv_event_t *e);
     static void ui_event_WLANButton(lv_event_t *e);
+    static void ui_event_home_transfer_button(lv_event_t *e);
     static void ui_event_MQTTButton(lv_event_t *e);
     static void ui_event_SDCardButton(lv_event_t *e);
     static void ui_event_MemoryButton(lv_event_t *e);
@@ -306,6 +458,8 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_Keyboard(lv_event_t *e);
 
     static void ui_event_message_ready(lv_event_t *e);
+    static void ui_event_quick_chat_button(lv_event_t *e);
+    static void ui_event_textarea_edit_mode(lv_event_t *e);
 
     static void ui_event_user_button(lv_event_t *e);
     static void ui_event_role_button(lv_event_t *e);
@@ -324,6 +478,7 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_backup_button(lv_event_t *e);
     static void ui_event_reset_button(lv_event_t *e);
     static void ui_event_reboot_button(lv_event_t *e);
+    static void ui_event_about_button(lv_event_t *e);
     static void ui_event_device_reboot_button(lv_event_t *e);
     static void ui_event_device_progmode_button(lv_event_t *e);
     static void ui_event_device_shutdown_button(lv_event_t *e);
@@ -340,6 +495,8 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_modem_preset_dropdown(lv_event_t *e);
     static void ui_event_setup_region_dropdown(lv_event_t *e);
     static void ui_event_map_style_dropdown(lv_event_t *e);
+    static void ui_event_map_url_dropdown(lv_event_t *e);
+    static void ui_event_map_url_textarea(lv_event_t *e);
 
     static void ui_event_calibration_screen_loaded(lv_event_t *e);
 
@@ -358,6 +515,7 @@ class TFTView_320x240 : public MeshtasticView
 
     static void ui_event_pin_screen_button(lv_event_t *e);
     static void ui_event_statistics_table(lv_event_t *e);
+    static void ui_event_screen_focus_policy(lv_event_t *e);
 
     static void ui_event_ok(lv_event_t *e);
     static void ui_event_cancel(lv_event_t *e);
@@ -365,6 +523,8 @@ class TFTView_320x240 : public MeshtasticView
 
     // map navigation
     static void ui_screen_event_cb(lv_event_t *e);
+    static void ui_event_mapPinch(lv_event_t *e);
+    static void ui_event_mapDrag(lv_event_t *e);
     static void ui_event_arrow(lv_event_t *e);
     static void ui_event_navHome(lv_event_t *e);
     static void ui_event_zoomSlider(lv_event_t *e);
@@ -378,44 +538,55 @@ class TFTView_320x240 : public MeshtasticView
     static void ui_event_positionButton(lv_event_t *e);
 
     // animations
-    static void ui_anim_node_panel_cb(void *var, int32_t v);
     static void ui_anim_radar_cb(void *var, int32_t r);
 
     lv_obj_t *activeButton = nullptr;
     lv_obj_t *activePanel = nullptr;
     lv_obj_t *activeTopPanel = nullptr;
+    lv_obj_t *lastMainButton = nullptr;
     lv_obj_t *activeMsgContainer = nullptr;
+    std::unordered_map<lv_obj_t *, ChatHistory> chatHistories;
+    bool updatingChat = false;
+    bool evacuatingChatFocus = false;
+    bool blankedFromLockScreen = false;
+    bool pendingFocusRestoreOnMainLoad = false;
     lv_obj_t *activeWidget = nullptr;
     lv_obj_t *activeTextInput = nullptr;
-    lv_group_t *input_group = nullptr;
+    lv_group_t *defaultPanelGroup = nullptr; // The default LVGL group for panel content widgets
 
     enum BasicSettings activeSettings = eNone; // active settings menu (used to disable other button presses)
 
-    static TFTView_320x240 *gui;                          // singleton pattern
-    bool screensInitialised;                              // true if init_screens is completed
-    uint32_t nodesFiltered;                               // no. hidden nodes in node list
-    bool nodesChanged;                                    // true if nodes changed (added or purged)
-    bool processingFilter;                                // indicates that filtering is ongoing
-    bool packetLogEnabled;                                // display received packets
-    bool detectorRunning;                                 // meshDetector is active
-    bool formatSD;                                        // offer to format SD card
-    uint16_t buttonSize;                                  // size of group/chat buttons in pixels
-    uint16_t statisticTableRows;                          // number of rows in statistics table
-    uint16_t packetCounter;                               // number of packets in packet log
-    time_t lastrun60, lastrun10, lastrun5, lastrun1;      // timers for task loop
-    time_t actTime, uptime, lastHeard;                    // actual time and uptime; time last heard a node
-    bool hasPosition;                                     // if our position is known
-    int32_t myLatitude, myLongitude;                      // our current position as reported by firmware
-    void *topNodeLL;                                      // pointer to topmost button in group ll
-    uint32_t scans;                                       // scanner counter
-    lv_anim_t radar;                                      // radar animation
-    static uint32_t currentNode;                          // current selected node
-    static lv_obj_t *currentPanel;                        // current selected node panel
-    static lv_obj_t *spinnerButton;                       // start button animation
-    static time_t startTime;                              // time when start button was pressed
-    static uint32_t pinKeys;                              // number of keys pressed (lock screen)
-    static bool screenLocked;                             // screen lock active
-    static bool screenUnlockRequest;                      // screen unlock request (via button)
+    static TFTView_320x240 *gui; // singleton pattern
+    bool screensInitialised;     // true if init_screens is completed
+    uint32_t nodesFiltered;      // no. hidden nodes in node list
+    bool nodesChanged;           // true if nodes changed (added or purged)
+    bool nodeListPresentationForceRebind = false;
+    std::set<NodeId> nodeListPresentationRefreshIds;
+    bool processingFilter;                           // indicates that filtering is ongoing
+    bool packetLogEnabled;                           // display received packets
+    bool detectorRunning;                            // meshDetector is active
+    bool cardDetected;                               // SD has been detected
+    bool formatSD;                                   // offer to format SD card
+    IStorage *storage = nullptr;                     // SD card (or host folder)
+    bool mapStylesScanned = false;                   // map styles read from the current mount
+    uint16_t buttonSize;                             // size of group/chat buttons in pixels
+    uint16_t statisticTableRows;                     // number of rows in statistics table
+    uint16_t packetCounter;                          // number of packets in packet log
+    time_t lastrun60, lastrun10, lastrun5, lastrun1; // timers for task loop
+    time_t actTime, uptime, lastHeard;               // actual time and uptime; time last heard a node
+    bool hasPosition;                                // if our position is known
+    int32_t myLatitude, myLongitude;                 // our current position as reported by firmware
+    uint32_t scans;                                  // scanner counter
+    lv_anim_t radar;                                 // radar animation
+    static uint32_t currentNode;                     // current selected node
+    static lv_obj_t *spinnerButton;                  // start button animation
+    static time_t startTime;                         // time when start button was pressed
+    static uint32_t pinKeys;                         // number of keys pressed (lock screen)
+    static bool screenLocked;                        // screen lock active
+    static bool screenUnlockRequest;                 // screen unlock request (via button)
+    enum KbdSlide { eKbdHidden, eKbdSliding, eKbdShown };
+    static KbdSlide kbdSlideState;                        // slide state of the on-screen keyboard
+    static int32_t kbdPanelBaseY;                         // messages panel y at rest (INT32_MIN: not captured yet)
     uint32_t selectedHops;                                // remember selected choice
     bool chooseNodeSignalScanner;                         // chose a target node for signal scanner
     bool chooseNodeTraceRoute;                            // chose a target node for trace route
@@ -423,12 +594,18 @@ class TFTView_320x240 : public MeshtasticView
     std::array<lv_obj_t *, c_max_channels> ch_label;      // indexable label list for settings
     meshtastic_Channel *channel_scratch;                  // temporary scratch copy of channel db
     lv_obj_t *qr;                                         // qr code
+    lv_obj_t *aboutPublicKey = nullptr;                   // public key line in the about panel
     MapPanel *map = nullptr;                              // map
     std::unordered_map<uint32_t, lv_obj_t *> nodeObjects; // nodeObjects displayed on map
     std::unordered_map<uint32_t, lv_obj_t *> messages;    // message containers (within ui_MessagesPanel)
     std::unordered_map<uint32_t, lv_obj_t *> chats;       // active chats (within ui_ChatPanel)
+    struct ShortName4 {
+        char value[5];
+    };
+    std::unordered_map<uint32_t, ShortName4> nodeShortNames; // 4-char short names + NUL
     // extended default device profile struct with additional required data
     struct meshtastic_DeviceProfile_ext : meshtastic_DeviceProfile {
+        char device_str[40];
         meshtastic_User user;
         meshtastic_Channel channel[c_max_channels]; // storage of channel info
         meshtastic_DeviceUIConfig uiConfig;         // storage of persistent UI data
@@ -436,9 +613,16 @@ class TFTView_320x240 : public MeshtasticView
 
     // additional local ui data (non-persistent)
     struct meshtastic_DeviceProfile_full : meshtastic_DeviceProfile_ext {
-        bool silent;                                        // sound silenced
         meshtastic_DeviceConnectionStatus connectionStatus; // wifi/bluetooth/ethernet
     };
 
     meshtastic_DeviceProfile_full db{}; // full copy of the node's configuration db (except nodeinfos) plus ui data
+    NodeStore nodeStore;
+    VisibleNodeIndex visibleNodes;
+    PacketStatistics packetStats{MAX_NUM_NODES_VIEW};
+    std::unique_ptr<VirtualNodeList> virtualNodeList;
+    uint32_t publishedMapFilterGeneration = 0;
+    bool mapFilterPublicationValid = false;
+    bool virtualNodeListInputVisibilityKnown = false;
+    bool virtualNodeListInputHadVisibleNodes = false;
 };

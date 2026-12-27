@@ -1,6 +1,7 @@
 #include "graphics/DeviceScreen.h"
 #include "Arduino.h"
 #include "graphics/common/ViewFactory.h"
+#include "graphics/driver/DisplayDriver.h"
 #include "util/ILog.h"
 
 #if defined(ARDUINO_ARCH_ESP32)
@@ -15,14 +16,23 @@ DeviceScreen &DeviceScreen::create(void)
     return *new DeviceScreen(nullptr);
 }
 
-DeviceScreen &DeviceScreen::create(const DisplayDriverConfig *cfg)
+DeviceScreen &DeviceScreen::create(ISpiLock &spiLock)
+{
+    // Installed before anything is constructed, so even panel init is guarded.
+    ISpiLock::install(&spiLock);
+    return *new DeviceScreen(nullptr);
+}
+
+DeviceScreen &DeviceScreen::create(const DisplayDriverConfig *cfg, ISpiLock *spiLock)
 {
     ILOG_DEBUG("creating DeviceScreen %dx%d ...", cfg ? cfg->width() : 0, cfg ? cfg->height() : 0);
+    ISpiLock::install(spiLock);
     return *new DeviceScreen(cfg);
 }
 
-DeviceScreen &DeviceScreen::create(DisplayDriverConfig &&cfg)
+DeviceScreen &DeviceScreen::create(DisplayDriverConfig &&cfg, ISpiLock *spiLock)
 {
+    ISpiLock::install(spiLock);
     return *new DeviceScreen(std::move(cfg));
 }
 
@@ -67,21 +77,45 @@ void DeviceScreen::task_handler(void)
     gui->task_handler();
 }
 
+void DeviceScreen::toggleDisplay(void)
+{
+    gui->toggleDisplay();
+}
+
+void DeviceScreen::forceWakeup(void)
+{
+    gui->getDisplayDriver()->forceWakeup();
+}
+
+bool DeviceScreen::prepareShutdown(uint32_t timeoutMs)
+{
+    return gui->prepareShutdown(timeoutMs);
+}
+
 #if defined(ARDUINO_ARCH_ESP32)
 int DeviceScreen::prepareSleep(void *)
 {
-    if (xSemaphore)
-        return xSemaphoreTake(xSemaphore, pdMS_TO_TICKS(1000)) == pdTRUE ? 0 : 1;
-    else
-        return 1;
+    if (xSemaphore) {
+        auto res = xSemaphoreTake(xSemaphore, pdMS_TO_TICKS(1000));
+        if (res == pdTRUE) {
+            gui->prepareSleep();
+            gui->getDisplayDriver()->setLightSleep(true);
+            return 0;
+        }
+    }
+    return 1;
 }
 
-int DeviceScreen::wakeUp(esp_sleep_wakeup_cause_t cause)
+int DeviceScreen::wakeUp(esp_sleep_wakeup_cause_t)
 {
-    if (xSemaphore)
-        return xSemaphoreGive(xSemaphore) == pdTRUE ? 0 : 1;
-    else
-        return 1;
+    if (!xSemaphore || xSemaphoreGetMutexHolder(xSemaphore) != xTaskGetCurrentTaskHandle()) {
+        ILOG_WARN("DeviceScreen: wake without sleep preparation");
+        return 0;
+    }
+    // Pair with preparation even when the hardware rejected sleep.
+    gui->getDisplayDriver()->setLightSleep(false);
+    gui->wakeUp();
+    return xSemaphoreGive(xSemaphore) == pdTRUE ? 0 : 1;
 }
 #endif
 

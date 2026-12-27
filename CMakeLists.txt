@@ -20,7 +20,7 @@ option(ENABLE_DEBUG_LOG "Enable debug log" OFF)
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON) # with newer cmake versions put all find_package in global scope
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin")
@@ -38,15 +38,26 @@ include(FetchContent)
 include(Portduino)
 include(LovyanGFX)
 include(LVGL)
+include(libdeflate)
 include(protobuf)
 include(nanopb)
+include(PNGdec)
 include(Doctest)
+
+find_package(CURL REQUIRED)
 
 file(GLOB_RECURSE sources      source/* generated/* portduino/* locale/* generated/${GENERATED_VIEW}/*)
 file(GLOB_RECURSE sources_test tests/*.cpp)
 
-add_library(DeviceUI ${sources})
-target_link_libraries(DeviceUI PRIVATE lvgl::lvgl LovyanGFX Portduino Protobufs)
+add_library(DeviceUI ${sources} resources/mouse_cursor_icon.c src/mesh-pb-constants.cpp)
+target_link_libraries(DeviceUI PRIVATE lvgl::lvgl libdeflate LovyanGFX Portduino Protobufs CURL::libcurl)
+
+# Handle Windows Static linking dependencies if applicable
+if(WIN32)
+    target_compile_definitions(DeviceUI PRIVATE CURL_STATICLIB)
+    target_link_libraries(DeviceUI PRIVATE ws2_32 crypt32 wldap32 normaliz)
+endif()
+
 target_compile_options(DeviceUI PUBLIC -Wall -Wno-format -Wfloat-conversion)
 
 target_include_directories(DeviceUI PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -58,7 +69,7 @@ target_include_directories(DeviceUI PRIVATE ${GENERATED_FILES_DIR} ${CMAKE_CURRE
 
 if(ENABLE_DOCTESTS)
     target_include_directories(DeviceUI PRIVATE ${doctest_SOURCE_DIR})
-    target_compile_definitions(DeviceUI PRIVATE UNIT_TEST)
+    target_compile_definitions(DeviceUI PUBLIC UNIT_TEST)
     if(ENABLE_DEBUG_LOG)
         target_compile_definitions(DeviceUI PRIVATE DEBUG_UNIT_TEST)
     endif()
@@ -78,7 +89,11 @@ if(ENABLE_DOCTESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/locale
         ${CMAKE_CURRENT_SOURCE_DIR}/portduino
         ${CMAKE_CURRENT_SOURCE_DIR}/generated/${GENERATED_VIEW}
+        ${GENERATED_FILES_DIR}
+        ${CMAKE_CURRENT_BINARY_DIR}
+        ${nanopb_SOURCE_DIR}
     )
+    add_dependencies(tests Protobufs)
     set_target_properties(tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     add_test(NAME tests COMMAND tests)
 endif()

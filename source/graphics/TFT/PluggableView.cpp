@@ -7,7 +7,17 @@
 #include "graphics/common/ViewController.h"
 #include "graphics/driver/DisplayDriver.h"
 #include "graphics/driver/DisplayDriverFactory.h"
+#include "storage/IStorage.h"
+#include "storage/MapStorage.h"
+#include "graphics/map/AsyncTileService.h"
 #include "graphics/map/MapPanel.h"
+#include "graphics/map/PMTileService.h"
+#include "graphics/map/StorageTileService.h"
+#if defined(ARCH_PORTDUINO)
+#include "graphics/map/CURLService.h"
+#elif defined(ARDUINO_ARCH_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32P4)
+#include "graphics/map/URLService.h"
+#endif
 #include "images.h"
 #include "input/InputDriver.h"
 #include "lv_i18n.h"
@@ -18,26 +28,9 @@
 #include <ctime>
 #include <functional>
 #include <time.h>
-
-#if defined(ARCH_PORTDUINO)
-#include "PortduinoFS.h"
-fs::FS &fileSystem = PortduinoFS;
-#else
-#include "LittleFS.h"
-fs::FS &fileSystem = LittleFS;
-#endif
-
 #if defined(ARCH_PORTDUINO)
 #include "util/LinuxHelper.h"
-// #include "graphics/map/LinuxFileSystemService.h"
-#include "graphics/map/SDCardService.h"
-#elif defined(HAS_SD_MMC)
-#include "graphics/map/SDCardService.h"
-#else
-#include "graphics/map/SdFatService.h"
 #endif
-#include "graphics/common/SdCard.h"
-
 LV_IMAGE_DECLARE(img_no_tile_image);
 
 #define THIS PluggableView::instance() // need to use this in all static methods
@@ -267,11 +260,11 @@ void PluggableView::ui_events_init(void)
         };
         uint32_t requestId;
         if (to == UINT32_MAX) {
-            requestId = requests.addRequest(ResponseHandler::TextMessageRequest, (void *)(long)ch, callback);
+            requestId = requests.addRequest(ch, ResponseHandler::TextMessageRequest, (void *)(long)ch, callback);
             pki = false;
         }
         else {
-            requestId = requests.addRequest(ResponseHandler::TextMessageRequest, (void *)to, callback);
+            requestId = requests.addRequest(to, ResponseHandler::TextMessageRequest, (void *)to, callback);
             ch = (uint8_t)(unsigned long)lv_obj_get_user_data(nodes[to]);
         }
         controller->sendTextMessage(to, ch, db.config.lora.hop_limit, msgTime, requestId, pki, msg);
@@ -893,108 +886,137 @@ void PluggableView::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float s
 
 bool PluggableView::updateSDCard(void)
 {
-    bool cardDetected = false;
     formatSD = false;
-    if (sdCard) {
-        delete sdCard;
-        sdCard = nullptr;
+    sdStatsPolls = 0; // a fresh detection gets a fresh poll budget
+    mapStylesScanned = false;
+    if (!storage)
+        storage = createStorage().release();
+
+    ILOG_DEBUG("init SDCard");
+    IStorage::Status status = storage->mount();
+    cardDetected = status == IStorage::Status::Ok;
+
+    if (!storage->hasSlot()) {
+        //lv_obj_set_hidden(objects.home_sd_card_button, true);
+        //lv_obj_set_hidden(objects.home_sd_card_label, true);
+        return cardDetected;
     }
-#ifdef HAS_SDCARD
+
     char buf[64];
-#ifdef HAS_SD_MMC
-    sdCard = new SDCard;
-#else
-    sdCard = new SdFsCard;
-#endif
-    ISdCard::ErrorType err = ISdCard::ErrorType::eNoError;
-    if (sdCard->init() && sdCard->cardType() != ISdCard::eNone) {
-        ILOG_DEBUG("SdCard init successful, card type: %d", sdCard->cardType());
-        ISdCard::CardType cardType = sdCard->cardType();
-        ISdCard::FatType fatType = sdCard->fatType();
-        uint32_t usedSpace = sdCard->usedBytes() / (1024 * 1024);
-        uint32_t totalSpace = sdCard->cardSize() / (1024 * 1024);
-        uint32_t totalSpaceGB = (sdCard->cardSize() + 500000000ULL) / (1000ULL * 1000ULL * 1000ULL);
-
-        sprintf(buf, _("%s: %d GB (%s)\nUsed: %0.2f GB (%d%%)"),
-                cardType == ISdCard::eMMC    ? "MMC"
-                : cardType == ISdCard::eSD   ? "SDSC"
-                : cardType == ISdCard::eSDHC ? "SDHC"
-                : cardType == ISdCard::eSDXC ? "SDXC"
-                                             : "UNKN",
-                totalSpaceGB,
-                fatType == ISdCard::eExFat   ? "exFAT"
-                : fatType == ISdCard::eFat32 ? "FAT32"
-                : fatType == ISdCard::eFat16 ? "FAT16"
-                                             : "???",
-                float(sdCard->usedBytes()) / 1024.0f / 1024.0f / 1024.0f,
-                totalSpace ? ((usedSpace * 100) + totalSpace / 2) / totalSpace : 0);
-        cardDetected = true;
+    StorageInfo info;
+    if (cardDetected && storage->info(info)) {
+        ILOG_DEBUG("SdCard init successful, card type: %d", info.card);
+        formatSDCardLabel(info, buf, sizeof(buf));
+        if (!info.statsValid) {
+            // used/free are still being computed in the background on the
+            // co-processor; the label shows a placeholder until they arrive
+            armSDCardStatsPoll();
+        }
+        //Themes::recolorButton(objects.home_sd_card_button, true);
+        //Themes::recolorText(objects.home_sd_card_label, true);
+        //lv_obj_remove_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
     } else {
-        ILOG_DEBUG("SdFsCard init failed");
-        err = sdCard->errorType();
-        delete sdCard;
-        sdCard = nullptr;
-    }
-
-    if (!cardDetected || err != ISdCard::ErrorType::eNoError) {
-        switch (err) {
-        case ISdCard::ErrorType::eSlotEmpty:
-            ILOG_WARN("SD card slot empty");
+        cardDetected = false; // a poll must not paint stats over the error
+        switch (status) {
+        case IStorage::Status::SlotEmpty:
+            ILOG_ERROR("SD card slot empty");
             lv_snprintf(buf, sizeof(buf), _("SD slot empty"));
             break;
-        case ISdCard::ErrorType::eFormatError:
+        case IStorage::Status::NoFilesystem:
             ILOG_ERROR("SD invalid format");
             lv_snprintf(buf, sizeof(buf), _("SD invalid format"));
             formatSD = true;
             break;
-        case ISdCard::ErrorType::eNoMbrError:
-            ILOG_ERROR("SD mbr not found");
-            lv_snprintf(buf, sizeof(buf), _("SD mbr not found"));
-            formatSD = true;
-            break;
-        case ISdCard::ErrorType::eCardError:
+        default:
             ILOG_ERROR("SD card error");
             lv_snprintf(buf, sizeof(buf), _("SD card error"));
             break;
-        default:
-            ILOG_ERROR("SD unknown error");
-            lv_snprintf(buf, sizeof(buf), _("SD unknown error"));
-            break;
         }
+        //Themes::recolorButton(objects.home_sd_card_button, false);
+        //Themes::recolorText(objects.home_sd_card_label, false);
         // allow backup/restore only if there is an SD card detected
-        // lv_obj_add_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
-    } else {
-        // enable backup/restore
-        // lv_obj_clear_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
+        //lv_obj_add_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
     }
-    // lv_label_set_text(objects.home_sd_card_label, buf);
-#else
-    // lv_obj_add_flag(objects.home_sd_card_button, LV_OBJ_FLAG_HIDDEN);
-    // lv_obj_add_flag(objects.home_sd_card_label, LV_OBJ_FLAG_HIDDEN);
-#if defined(ARCH_PORTDUINO)
-    cardDetected = true; // use PortduinoFS instead
-    sdCard = new SDCard;
-#endif
-#endif
-    if (!sdCard)
-        sdCard = new NoSdCard;
+    //lv_label_set_text(objects.home_sd_card_label, buf);
     return cardDetected;
+}
+
+void PluggableView::armSDCardStatsPoll(void)
+{
+    static bool pollPending = false;
+    if (pollPending)
+        return;
+    if (++sdStatsPolls > 30) {
+        ILOG_WARN("SD card statistics never became available");
+        return;
+    }
+    lv_timer_t *poll = lv_timer_create(
+        [](lv_timer_t *) {
+            pollPending = false;
+            THIS->refreshSDCardStats();
+        },
+        10 * 1000, NULL);
+    if (!poll)
+        return;
+    pollPending = true;
+    lv_timer_set_repeat_count(poll, 1);
+}
+
+void PluggableView::refreshSDCardStats(void)
+{
+    if (!storage || !cardDetected)
+        return;
+    StorageInfo info;
+    if (!storage->info(info)) {
+        updateSDCard();
+        return;
+    }
+    if (!info.statsValid) {
+        armSDCardStatsPoll();
+        return;
+    }
+    char buf[64];
+    formatSDCardLabel(info, buf, sizeof(buf));
+    ILOG_DEBUG("%s", buf);
+}
+
+void PluggableView::formatSDCardLabel(const StorageInfo &info, char *buf, size_t len)
+{
+    uint32_t usedSpace = info.used / (1024 * 1024);
+    uint32_t totalSpace = info.size / (1024 * 1024);
+    uint32_t totalSpaceGB = (info.size + 500000000ULL) / (1000ULL * 1000ULL * 1000ULL);
+    const char *cardTypeStr = info.card == StorageInfo::eMMC    ? "MMC"
+                              : info.card == StorageInfo::eSD   ? "SDSC"
+                              : info.card == StorageInfo::eSDHC ? "SDHC"
+                              : info.card == StorageInfo::eSDXC ? "SDXC"
+                                                                : "UNKN";
+    const char *fatTypeStr = info.fat == StorageInfo::eExFat   ? "exFAT"
+                             : info.fat == StorageInfo::eFat32 ? "FAT32"
+                             : info.fat == StorageInfo::eFat16 ? "FAT16"
+                                                               : "???";
+    if (info.statsValid) {
+        // snprintf, not lv_snprintf: the LVGL one may lack %f support
+        snprintf(buf, len, _("%s: %d GB (%s)\nUsed: %0.2f GB (%d%%)"), cardTypeStr, totalSpaceGB, fatTypeStr,
+                 float(info.used) / 1024.0f / 1024.0f / 1024.0f,
+                 totalSpace ? ((usedSpace * 100) + totalSpace / 2) / totalSpace : 0);
+    } else {
+        lv_snprintf(buf, len, "%s: %d GB (%s)\n%s", cardTypeStr, totalSpaceGB, fatTypeStr, _("Used: ..."));
+    }
 }
 
 void PluggableView::loadMap(void)
 {
     if (!map) {
         lv_group_set_default(mapGroup);
-#if LV_USE_FS_ARDUINO_SD
-        map = new MapPanel(objects.map_panel);
-#elif defined(HAS_SD_MMC)
-        map = new MapPanel(objects.map_panel, new SDCardService());
-#elif defined(HAS_SDCARD)
-        map = new MapPanel(objects.map_panel, new SdFatService());
-#elif defined(ARCH_PORTDUINO)
-        map = new MapPanel(objects.map_panel, new SDCardService()); // TODO: LinuxFileSystemService
-#else
-        map = new MapPanel(objects.map_panel);
+        if (!storage)
+            storage = createStorage().release();
+        auto tileService = new StorageTileService(*storage);
+        map = new MapPanel(objects.map_panel, new PMTileService(*storage, tileService));
+        auto saveTile = [tileService](const char *name, void *img, size_t len) { return tileService->save(name, img, len); };
+#if defined(ARCH_PORTDUINO)
+        map->setBackupService(new AsyncTileService(new CURLService(saveTile)));
+#elif defined(ARDUINO_ARCH_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32P4)
+        map->setBackupService(new AsyncTileService(new URLService(saveTile)));
 #endif
         MapTileSettings::setDebug(true);
 #if 0
@@ -1011,10 +1033,12 @@ void PluggableView::loadMap(void)
 #endif
     }
 
-    if (sdCard) {
-        if (!sdCard->isUpdated()) {
+    if (storage) {
+        if (!mapStylesScanned) {
+            mapStylesScanned = true;
             map->setNoTileImage(&img_no_tile_image);
-            std::set<std::string> mapStyles = sdCard->loadMapStyles(MapTileSettings::getPrefix());
+            MapTileSettings::setPrefix("/maps");
+            std::set<std::string> mapStyles = MapStorage::loadMapStyles(*storage, MapTileSettings::getPrefix());
             if (mapStyles.find("/map") != mapStyles.end()) {
                 // no styles found, but the /map directory, so use it
                 MapTileSettings::setPrefix("/map");

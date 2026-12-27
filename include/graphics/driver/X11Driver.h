@@ -17,6 +17,7 @@ class X11Driver : public DisplayDriver
     static lv_indev_t *getPointer(void);
     static lv_indev_t *getEncoder(void);
     static lv_group_t *getGroup(void);
+    void task_handler(void) override;
     virtual ~X11Driver() {}
 
   private:

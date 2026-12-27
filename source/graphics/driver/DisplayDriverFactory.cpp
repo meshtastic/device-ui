@@ -13,8 +13,11 @@
 #if defined(USE_FRAMEBUFFER)
 #include "graphics/driver/FBDriver.h"
 #endif
-#if defined(USE_X11)
+#if defined(USE_X11) && USE_X11
 #include "graphics/driver/X11Driver.h"
+#endif
+#if defined(USE_SDL) && USE_SDL
+#include "graphics/driver/SDLDriver.h"
 #endif
 
 #ifndef ARCH_PORTDUINO
@@ -57,14 +60,29 @@
 #ifdef ELECROW_PANEL
 #include "graphics/LGFX/LGFX_ELECROW70.h"
 #endif
+#ifdef CROWPANEL_ADV_P4_50
+#include "graphics/LGFX/LGFX_ELECROW_P4_50.h"
+#endif
+#ifdef CROWPANEL_ADV_P4_70_90_101
+#include "graphics/LGFX/LGFX_ELECROW_P4_70_90_101.h"
+#endif
+#ifdef ELECROW_MX
+#include "graphics/LGFX/LGFX_ELECROW_MX.h"
+#endif
 #ifdef ESP32_2432S022
 #include "graphics/LGFX/LGFX_ESP2432S022.h"
+#endif
+#ifdef ESP32_NM_CYD_C5
+#include "graphics/LGFX/LGFX_ESP_NM_CYD_C5.h"
 #endif
 #ifdef ESP32_2432S028RV1
 #include "graphics/LGFX/LGFX_ESP2432S028RV1.h"
 #endif
 #ifdef ESP32_2432S028RV2
 #include "graphics/LGFX/LGFX_ESP2432S028RV2.h"
+#endif
+#ifdef JC4827W543C
+#include "graphics/LGFX/LGFX_JC4827W543C.h"
 #endif
 #ifdef WT32_SC01
 #include "graphics/LGFX/LGFX_WT_SC01PLUS.h"
@@ -75,8 +93,14 @@
 #ifdef HELTEC_VISION_MASTER_T190
 #include "graphics/LGFX/LGFX_VISION_MASTER_T190.h"
 #endif
+#ifdef SEEED_WIO_TRACKER_L2
+#include "graphics/LGFX/LGFX_WIO_TRACKER_L2.h"
+#endif
 #ifdef NODEMCU_32S
 #include "graphics/LGFX/LGFX_ESPILI9341XPT2046.h"
+#endif
+#if defined(HELTEC_V4_TFT) || defined(HELTEC_V4_R8_TFT)
+#include "graphics/LGFX/LGFX_HELTEC_V4_TFT.h"
 #endif
 #endif
 
@@ -87,8 +111,10 @@ DisplayDriver *DisplayDriverFactory::create(uint16_t width, uint16_t height)
 #if defined(USE_FRAMEBUFFER)
     return &FBDriver::create(width, height);
 #endif
-#if defined(USE_X11)
+#if defined(USE_X11) && USE_X11
     return &X11Driver::create(width, height);
+#elif defined(USE_SDL) && USE_SDL
+    return &SDLDriver::create(width, height);
 #elif defined(LGFX_DRIVER)
     return new LGFXDriver<LGFX_DRIVER>(width, height);
 #endif
@@ -117,12 +143,17 @@ DisplayDriver *DisplayDriverFactory::create(const DisplayDriverConfig &cfg)
 #endif
 #if defined(USE_FRAMEBUFFER)
     if (cfg._device == DisplayDriverConfig::device_t::FB) {
-        return &FBDriver::create(cfg.width(), cfg.height());
+        return &FBDriver::create(cfg);
     }
 #endif
-#if defined(USE_X11)
+#if defined(USE_X11) && USE_X11
     if (cfg._device == DisplayDriverConfig::device_t::X11) {
         return &X11Driver::create(cfg.width(), cfg.height());
+    }
+#endif
+#if defined(USE_SDL) && USE_SDL
+    if (cfg._device == DisplayDriverConfig::device_t::SDL) {
+        return &SDLDriver::create(cfg.width(), cfg.height(), cfg.zoom());
     }
 #endif
     switch (cfg._device) {
@@ -178,9 +209,17 @@ DisplayDriver *DisplayDriverFactory::create(const DisplayDriverConfig &cfg)
     case DisplayDriverConfig::device_t::ELECROW_ADV:
         return new LGFXDriver<LGFX_ELECROW70>(cfg.width(), cfg.height());
         break;
+#elif defined(ELECROW_MX)
+    case DisplayDriverConfig::device_t::ELECROW_P4_MX:
+        return new LGFXDriver<LGFX_ELECROW_MX>(cfg.width(), cfg.height());
+        break;
 #elif defined(HELTEC_TRACKER) || defined(HELTEC_WIRELESS_TRACKER_V2)
     case DisplayDriverConfig::device_t::HELTEC_TRACKER:
         return new LGFXDriver<LGFX_HELTEC_TRACKER>(cfg.width(), cfg.height());
+        break;
+#elif defined(HELTEC_VISION_MASTER_T190)
+    case DisplayDriverConfig::device_t::VISION_MASTER_T190:
+        return new LGFXDriver<LGFX_VISION_MASTER_T190>(cfg.width(), cfg.height());
         break;
 #elif defined(HELTEC_VISION_MASTER_T190)
     case DisplayDriverConfig::device_t::VISION_MASTER_T190:
@@ -190,6 +229,10 @@ DisplayDriver *DisplayDriverFactory::create(const DisplayDriverConfig &cfg)
     case DisplayDriverConfig::device_t::WT32_SC01_PLUS:
         return new LGFXDriver<LGFX_WT_SC01_PLUS>(cfg.width(), cfg.height());
         break;
+#elif defined(ESP32_NM_CYD_C5)
+    case DisplayDriverConfig::device_t::NM_CYD_C5:
+        return new LGFXDriver<LGFX_ESP_NM_CYD_C5>(cfg.width(), cfg.height());
+        break;
 #elif defined(ESP2432S028RV1)
     case DisplayDriverConfig::device_t::ESP2432S028RV1:
         return new LGFXDriver<LGFX_ESP2432S028RV1>(cfg.width(), cfg.height());
@@ -198,14 +241,33 @@ DisplayDriver *DisplayDriverFactory::create(const DisplayDriverConfig &cfg)
     case DisplayDriverConfig::device_t::ESP2432S028RV2:
         return new LGFXDriver<LGFX_ESP2432S028RV2>(cfg.width(), cfg.height());
         break;
-#endif
-#elif defined(USE_FRAMEBUFFER)
-    case DisplayDriverConfig::device_t::FB:
-        return &FBDriver::create(cfg.width(), cfg.height());
+#elif defined(JC4827W543C)
+    case DisplayDriverConfig::device_t::ESPJC4827W543C:
+        return new LGFXDriver<LGFX_JC4827W543C>(cfg.width(), cfg.height());
         break;
-#elif defined(USE_X11)
+#elif defined(HELTEC_V4_TFT) || defined(HELTEC_V4_R8_TFT)
+    case DisplayDriverConfig::device_t::HELTECV4_TFT:
+        return new LGFXDriver<LGFX_HELTEC_V4_TFT>(cfg.width(), cfg.height());
+        break;
+#elif defined(SEEED_WIO_TRACKER_L2)
+    case DisplayDriverConfig::device_t::WIO_TRACKER_L2:
+        return new LGFXDriver<LGFX_WIO_TRACKER_L2>(cfg.width(), cfg.height());
+        break;
+#endif
+#endif
+#if defined(USE_FRAMEBUFFER)
+    case DisplayDriverConfig::device_t::FB:
+        return &FBDriver::create(cfg);
+        break;
+#endif
+#if defined(USE_X11) && USE_X11
     case DisplayDriverConfig::device_t::X11:
         return &X11Driver::create(cfg.width(), cfg.height());
+        break;
+#endif
+#if defined(USE_SDL) && USE_SDL
+    case DisplayDriverConfig::device_t::SDL:
+        return &SDLDriver::create(cfg.width(), cfg.height(), cfg.zoom());
         break;
 #endif
     default:

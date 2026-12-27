@@ -7,7 +7,6 @@
 extern "C" {
 #endif
 
-
 // advanced settings
 extern lv_obj_t * ui_AdvancedSettingsPanel;
 extern lv_obj_t * ui_SettingsTabView;
@@ -65,6 +64,18 @@ extern lv_obj_t * ui_RemoteHardwareLabel;
 
 void create_tabview_settings(void);
 
+// Screens
+
+enum ScreensEnum {
+    _SCREEN_ID_FIRST = 1,
+    SCREEN_ID_BOOT_SCREEN = 1,
+    SCREEN_ID_MAIN_SCREEN = 2,
+    SCREEN_ID_BLANK_SCREEN = 3,
+    SCREEN_ID_LOCK_SCREEN = 4,
+    SCREEN_ID_CALIBRATION_SCREEN = 5,
+    _SCREEN_ID_LAST = 5
+};
+
 typedef struct _objects_t {
     lv_obj_t *boot_screen;
     lv_obj_t *main_screen;
@@ -121,6 +132,8 @@ typedef struct _objects_t {
     lv_obj_t *home_bluetooth_label;
     lv_obj_t *home_mqtt_button;
     lv_obj_t *home_mqtt_label;
+    lv_obj_t *home_transfer_button;
+    lv_obj_t *home_transfer_label;
     lv_obj_t *home_sd_card_button;
     lv_obj_t *home_sd_card_label;
     lv_obj_t *home_memory_button;
@@ -128,18 +141,6 @@ typedef struct _objects_t {
     lv_obj_t *home_qr_button;
     lv_obj_t *home_qr_label;
     lv_obj_t *nodes_panel;
-    lv_obj_t *node_panel;
-    lv_obj_t *node_image;
-    lv_obj_t *node_button;
-    lv_obj_t *user_name_label;
-    lv_obj_t *user_name_short_label;
-    lv_obj_t *battery_label;
-    lv_obj_t *last_heard_label;
-    lv_obj_t *signal_label;
-    lv_obj_t *position_label;
-    lv_obj_t *position2_label;
-    lv_obj_t *telemetry1_label;
-    lv_obj_t *telemetry2_label;
     lv_obj_t *groups_panel;
     lv_obj_t *channel_button0;
     lv_obj_t *channel_label0;
@@ -159,6 +160,20 @@ typedef struct _objects_t {
     lv_obj_t *channel_label7;
     lv_obj_t *messages_panel;
     lv_obj_t *messages_container;
+    lv_obj_t *quick_chat_tab_view;
+    lv_obj_t *quick_chat_button1_1;
+    lv_obj_t *quick_chat_button1_2;
+    lv_obj_t *quick_chat_button1_3;
+    lv_obj_t *quick_chat_button1_4;
+    lv_obj_t *quick_chat_button1_5;
+    lv_obj_t *quick_chat_button2_1;
+    lv_obj_t *quick_chat_button2_2;
+    lv_obj_t *quick_chat_button2_3;
+    lv_obj_t *quick_chat_button2_4;
+    lv_obj_t *quick_chat_button3_1;
+    lv_obj_t *quick_chat_button3_2;
+    lv_obj_t *quick_chat_button3_3;
+    lv_obj_t *quick_chat_button3_4;
     lv_obj_t *message_input_area;
     lv_obj_t *keyboard_button_0;
     lv_obj_t *chats_panel;
@@ -171,12 +186,11 @@ typedef struct _objects_t {
     lv_obj_t *home_location_image;
     lv_obj_t *gps_position_image;
     lv_obj_t *navigation_panel;
+    lv_obj_t *nav_button;
     lv_obj_t *arrow_up_button;
     lv_obj_t *arrow_left_button;
-    lv_obj_t *nav_button;
     lv_obj_t *arrow_right_button;
     lv_obj_t *arrow_down_button;
-    lv_obj_t *zoom_slider;
     lv_obj_t *gps_lock_button;
     lv_obj_t *zoom_in_button;
     lv_obj_t *zoom_out_button;
@@ -184,7 +198,14 @@ typedef struct _objects_t {
     lv_obj_t *map_brightness_slider;
     lv_obj_t *map_contrast_slider;
     lv_obj_t *map_style_dropdown;
+    lv_obj_t *map_url_dropdown;
+    lv_obj_t *map_url_panel;
+    lv_obj_t *map_url_textarea;
+    lv_obj_t *keyboard_button_12;
+    lv_obj_t *zoom_slider;
     lv_obj_t *map_location_label;
+    lv_obj_t *map_attribution_label;
+    lv_obj_t *google_logo_image;
     lv_obj_t *controller_panel;
     lv_obj_t *controller_tab_view;
     lv_obj_t *tab_page_basic_settings;
@@ -224,6 +245,8 @@ typedef struct _objects_t {
     lv_obj_t *basic_settings_backup_restore_label;
     lv_obj_t *basic_settings_reboot_button;
     lv_obj_t *basic_settings_reboot_label;
+    lv_obj_t *basic_settings_about_button;
+    lv_obj_t *basic_settings_reboot_label_1;
     lv_obj_t *tab_page_tools;
     lv_obj_t *tools_mesh_detector_button;
     lv_obj_t *tools_mesh_detector_label;
@@ -286,6 +309,9 @@ typedef struct _objects_t {
     lv_obj_t *top_packet_log_panel;
     lv_obj_t *top_packet_log_label;
     lv_obj_t *top_packet_log_image;
+    lv_obj_t *top_about_panel;
+    lv_obj_t *top_about_label;
+    lv_obj_t *top_about_image;
     lv_obj_t *top_node_options_panel;
     lv_obj_t *top_node_options_label;
     lv_obj_t *top_node_options_image;
@@ -297,15 +323,21 @@ typedef struct _objects_t {
     lv_obj_t *top_lora_tx_image;
     lv_obj_t *home_show_qr_panel;
     lv_obj_t *home_cancel_qr_button;
+    lv_obj_t *home_ftp_password_panel;
+    lv_obj_t *home_ftp_password_text_area;
+    lv_obj_t *obj3;
+    lv_obj_t *obj3__ok_cancel_panel_w;
+    lv_obj_t *obj3__ok_button_w;
+    lv_obj_t *obj3__cancel_button_w;
     lv_obj_t *settings_username_panel;
     lv_obj_t *settings_user_short_textarea;
     lv_obj_t *keyboard_button_1;
     lv_obj_t *settings_user_long_textarea;
     lv_obj_t *keyboard_button_2;
-    lv_obj_t *obj3;
-    lv_obj_t *obj3__ok_cancel_panel_w;
-    lv_obj_t *obj3__ok_button_w;
-    lv_obj_t *obj3__cancel_button_w;
+    lv_obj_t *obj4;
+    lv_obj_t *obj4__ok_cancel_panel_w;
+    lv_obj_t *obj4__ok_button_w;
+    lv_obj_t *obj4__cancel_button_w;
     lv_obj_t *settings_channel_panel;
     lv_obj_t *settings_channel0_button;
     lv_obj_t *settings_channel0_label;
@@ -323,122 +355,122 @@ typedef struct _objects_t {
     lv_obj_t *settings_channel6_label;
     lv_obj_t *settings_channel7_button;
     lv_obj_t *settings_channel7_label;
-    lv_obj_t *obj4;
-    lv_obj_t *obj4__ok_cancel_panel_w;
-    lv_obj_t *obj4__ok_button_w;
-    lv_obj_t *obj4__cancel_button_w;
-    lv_obj_t *settings_region_panel;
-    lv_obj_t *settings_region_dropdown;
     lv_obj_t *obj5;
     lv_obj_t *obj5__ok_cancel_panel_w;
     lv_obj_t *obj5__ok_button_w;
     lv_obj_t *obj5__cancel_button_w;
-    lv_obj_t *settings_modem_preset_panel;
-    lv_obj_t *settings_modem_preset_dropdown;
-    lv_obj_t *frequency_slot_label;
-    lv_obj_t *frequency_slot_slider;
+    lv_obj_t *settings_region_panel;
+    lv_obj_t *settings_region_dropdown;
     lv_obj_t *obj6;
     lv_obj_t *obj6__ok_cancel_panel_w;
     lv_obj_t *obj6__ok_button_w;
     lv_obj_t *obj6__cancel_button_w;
-    lv_obj_t *settings_device_role_panel;
-    lv_obj_t *settings_device_role_dropdown;
+    lv_obj_t *settings_modem_preset_panel;
+    lv_obj_t *settings_modem_preset_dropdown;
+    lv_obj_t *frequency_slot_label;
+    lv_obj_t *frequency_slot_slider;
     lv_obj_t *obj7;
     lv_obj_t *obj7__ok_cancel_panel_w;
     lv_obj_t *obj7__ok_button_w;
     lv_obj_t *obj7__cancel_button_w;
+    lv_obj_t *settings_device_role_panel;
+    lv_obj_t *settings_device_role_dropdown;
+    lv_obj_t *obj8;
+    lv_obj_t *obj8__ok_cancel_panel_w;
+    lv_obj_t *obj8__ok_button_w;
+    lv_obj_t *obj8__cancel_button_w;
     lv_obj_t *settings_wifi_panel;
     lv_obj_t *settings_wifi_ssid_textarea;
     lv_obj_t *keyboard_button_8;
     lv_obj_t *settings_wifi_password_textarea;
     lv_obj_t *keyboard_button_9;
-    lv_obj_t *obj8;
-    lv_obj_t *obj8__ok_cancel_panel_w;
-    lv_obj_t *obj8__ok_button_w;
-    lv_obj_t *obj8__cancel_button_w;
-    lv_obj_t *settings_brightness_panel;
-    lv_obj_t *settings_brightness_label;
-    lv_obj_t *brightness_slider;
     lv_obj_t *obj9;
     lv_obj_t *obj9__ok_cancel_panel_w;
     lv_obj_t *obj9__ok_button_w;
     lv_obj_t *obj9__cancel_button_w;
-    lv_obj_t *settings_theme_panel;
-    lv_obj_t *settings_theme_dropdown;
+    lv_obj_t *settings_brightness_panel;
+    lv_obj_t *settings_brightness_label;
+    lv_obj_t *brightness_slider;
     lv_obj_t *obj10;
     lv_obj_t *obj10__ok_cancel_panel_w;
     lv_obj_t *obj10__ok_button_w;
     lv_obj_t *obj10__cancel_button_w;
-    lv_obj_t *settings_screen_timeout_panel;
-    lv_obj_t *settings_screen_timeout_label;
-    lv_obj_t *screen_timeout_slider;
+    lv_obj_t *settings_theme_panel;
+    lv_obj_t *settings_theme_dropdown;
     lv_obj_t *obj11;
     lv_obj_t *obj11__ok_cancel_panel_w;
     lv_obj_t *obj11__ok_button_w;
     lv_obj_t *obj11__cancel_button_w;
-    lv_obj_t *settings_screen_lock_panel;
-    lv_obj_t *settings_screen_lock_switch;
-    lv_obj_t *settings_settings_lock_switch;
-    lv_obj_t *settings_screen_lock_password_textarea;
+    lv_obj_t *settings_screen_timeout_panel;
+    lv_obj_t *settings_screen_timeout_label;
+    lv_obj_t *screen_timeout_slider;
     lv_obj_t *obj12;
     lv_obj_t *obj12__ok_cancel_panel_w;
     lv_obj_t *obj12__ok_button_w;
     lv_obj_t *obj12__cancel_button_w;
-    lv_obj_t *keyboard_button_7;
-    lv_obj_t *settings_input_control_panel;
-    lv_obj_t *settings_mouse_input_dropdown;
-    lv_obj_t *settings_keyboard_input_dropdown;
+    lv_obj_t *settings_screen_lock_panel;
+    lv_obj_t *settings_screen_lock_switch;
+    lv_obj_t *settings_settings_lock_switch;
+    lv_obj_t *settings_screen_lock_password_textarea;
     lv_obj_t *obj13;
     lv_obj_t *obj13__ok_cancel_panel_w;
     lv_obj_t *obj13__ok_button_w;
     lv_obj_t *obj13__cancel_button_w;
-    lv_obj_t *settings_alert_buzzer_panel;
-    lv_obj_t *settings_alert_buzzer_switch;
-    lv_obj_t *settings_ringtone_dropdown;
+    lv_obj_t *keyboard_button_7;
+    lv_obj_t *settings_input_control_panel;
+    lv_obj_t *settings_mouse_input_dropdown;
+    lv_obj_t *settings_keyboard_input_dropdown;
     lv_obj_t *obj14;
     lv_obj_t *obj14__ok_cancel_panel_w;
     lv_obj_t *obj14__ok_button_w;
     lv_obj_t *obj14__cancel_button_w;
-    lv_obj_t *settings_language_panel;
-    lv_obj_t *settings_language_dropdown;
+    lv_obj_t *settings_alert_buzzer_panel;
+    lv_obj_t *settings_alert_buzzer_switch;
+    lv_obj_t *settings_ringtone_dropdown;
     lv_obj_t *obj15;
     lv_obj_t *obj15__ok_cancel_panel_w;
     lv_obj_t *obj15__ok_button_w;
     lv_obj_t *obj15__cancel_button_w;
-    lv_obj_t *settings_timezone;
-    lv_obj_t *settings_tzzone;
-    lv_obj_t *settings_tzcity;
+    lv_obj_t *settings_language_panel;
+    lv_obj_t *settings_language_dropdown;
     lv_obj_t *obj16;
     lv_obj_t *obj16__ok_cancel_panel_w;
     lv_obj_t *obj16__ok_button_w;
     lv_obj_t *obj16__cancel_button_w;
-    lv_obj_t *settings_backup_restore_panel;
-    lv_obj_t *settings_backup_checkbox;
-    lv_obj_t *settings_restore_checkbox;
-    lv_obj_t *settings_backup_restore_dropdown;
+    lv_obj_t *settings_timezone;
+    lv_obj_t *settings_tzzone;
+    lv_obj_t *settings_tzcity;
     lv_obj_t *obj17;
     lv_obj_t *obj17__ok_cancel_panel_w;
     lv_obj_t *obj17__ok_button_w;
     lv_obj_t *obj17__cancel_button_w;
-    lv_obj_t *settings_reset_panel;
-    lv_obj_t *settings_reset_dropdown;
+    lv_obj_t *settings_backup_restore_panel;
+    lv_obj_t *settings_backup_checkbox;
+    lv_obj_t *settings_restore_checkbox;
+    lv_obj_t *settings_backup_restore_dropdown;
     lv_obj_t *obj18;
     lv_obj_t *obj18__ok_cancel_panel_w;
     lv_obj_t *obj18__ok_button_w;
     lv_obj_t *obj18__cancel_button_w;
-    lv_obj_t *settings_modify_channel_panel;
+    lv_obj_t *settings_reset_panel;
+    lv_obj_t *settings_reset_dropdown;
     lv_obj_t *obj19;
+    lv_obj_t *obj19__ok_cancel_panel_w;
+    lv_obj_t *obj19__ok_button_w;
+    lv_obj_t *obj19__cancel_button_w;
+    lv_obj_t *settings_modify_channel_panel;
+    lv_obj_t *obj20;
     lv_obj_t *settings_modify_channel_name_textarea;
     lv_obj_t *keyboard_button_3;
-    lv_obj_t *obj20;
+    lv_obj_t *obj21;
     lv_obj_t *settings_modify_channel_psk_textarea;
     lv_obj_t *settings_modify_channel_key_generate_button;
     lv_obj_t *keyboard_button_4;
     lv_obj_t *settings_modify_trash_button;
-    lv_obj_t *obj21;
-    lv_obj_t *obj21__ok_cancel_panel_w;
-    lv_obj_t *obj21__ok_button_w;
-    lv_obj_t *obj21__cancel_button_w;
+    lv_obj_t *obj22;
+    lv_obj_t *obj22__ok_cancel_panel_w;
+    lv_obj_t *obj22__ok_button_w;
+    lv_obj_t *obj22__cancel_button_w;
     lv_obj_t *settings_modify_channel_qr_panel;
     lv_obj_t *settings_modify_channel_qr_button;
     lv_obj_t *node_options_panel;
@@ -476,11 +508,11 @@ typedef struct _objects_t {
     lv_obj_t *mesh_detector_panel;
     lv_obj_t *detector_radar_panel;
     lv_obj_t *radar_beam;
-    lv_obj_t *obj22;
     lv_obj_t *obj23;
     lv_obj_t *obj24;
     lv_obj_t *obj25;
     lv_obj_t *obj26;
+    lv_obj_t *obj27;
     lv_obj_t *detector_heard_label;
     lv_obj_t *detector_contact_button;
     lv_obj_t *detector_contact_image;
@@ -524,6 +556,7 @@ typedef struct _objects_t {
     lv_obj_t *tools_statistics_panel;
     lv_obj_t *statistics_table;
     lv_obj_t *tools_packet_log_panel;
+    lv_obj_t *settings_about_panel;
     lv_obj_t *msg_popup_panel;
     lv_obj_t *msg_popup_button;
     lv_obj_t *msg_popup_label;
@@ -541,10 +574,10 @@ typedef struct _objects_t {
     lv_obj_t *keyboard_button_10;
     lv_obj_t *setup_user_long_textarea;
     lv_obj_t *keyboard_button_11;
-    lv_obj_t *obj27;
-    lv_obj_t *obj27__ok_cancel_panel_w;
-    lv_obj_t *obj27__ok_button_w;
-    lv_obj_t *obj27__cancel_button_w;
+    lv_obj_t *obj28;
+    lv_obj_t *obj28__ok_cancel_panel_w;
+    lv_obj_t *obj28__ok_button_w;
+    lv_obj_t *obj28__cancel_button_w;
     lv_obj_t *alert_panel;
     lv_obj_t *alert_label;
     lv_obj_t *keyboard;
@@ -554,14 +587,6 @@ typedef struct _objects_t {
 } objects_t;
 
 extern objects_t objects;
-
-enum ScreensEnum {
-    SCREEN_ID_BOOT_SCREEN = 1,
-    SCREEN_ID_MAIN_SCREEN = 2,
-    SCREEN_ID_BLANK_SCREEN = 3,
-    SCREEN_ID_LOCK_SCREEN = 4,
-    SCREEN_ID_CALIBRATION_SCREEN = 5,
-};
 
 void create_screen_boot_screen();
 void tick_screen_boot_screen();
@@ -586,6 +611,15 @@ void tick_screen(int screen_index);
 
 void create_screens();
 
+// Groups
+
+typedef struct _groups_t {
+    lv_group_t *mainButtons;
+} groups_t;
+
+extern groups_t groups;
+
+void ui_create_groups();
 
 #ifdef __cplusplus
 }
