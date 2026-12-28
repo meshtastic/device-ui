@@ -55,7 +55,9 @@ class Elecrow_P4_Light : public ILight
 
     void setBrightness(uint8_t brightness) override
     {
-        uint8_t duty = (static_cast<uint16_t>(brightness) * 100 + 127u) / 255u;
+        // The MT9201 may not start at low duty. The STC8 takes whole percentages.
+        constexpr unsigned minDuty = 6;
+        const uint8_t duty = brightness ? minDuty + (brightness * (100 - minDuty) + 127) / 255 : 0;
         sendI2CCommand(STC8_REG_ADDR_SET_PWM, duty);
         _cfg.brightness = brightness;
     }
