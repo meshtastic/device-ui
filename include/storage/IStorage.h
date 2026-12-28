@@ -22,6 +22,12 @@ enum class OpenMode {
 class IFile
 {
   public:
+    enum class SyncResult {
+        Unsupported, // The backend has no checked synchronization operation.
+        Synced,      // The backend's file synchronization operation succeeded.
+        Failed,      // A supported operation failed or the handle was invalidated.
+    };
+
     virtual ~IFile() = default;
 
     // bytes transferred, -1 on error
@@ -29,6 +35,17 @@ class IFile
     virtual int32_t write(const void *buf, uint32_t len) = 0;
     virtual bool seek(uint64_t pos) = 0;
     virtual uint64_t size(void) = 0;
+
+    /**
+     * Synchronize accepted writes without closing the file. Check write counts first.
+     * Unsupported is a missing capability, not a write failure or a durability guarantee.
+     * A failed supported handle keeps returning Failed; it never becomes Unsupported.
+     * Recovery requires reopening and rewriting the intended data.
+     * Handle invalidation follows the backend's existing lifetime rules.
+     * Synced is limited to the backend's file synchronization guarantee, not atomic
+     * replacement, parent-directory persistence, or immunity to power loss.
+     */
+    virtual SyncResult sync(void) { return SyncResult::Unsupported; }
 
     bool readAt(uint64_t pos, void *buf, uint32_t len) { return seek(pos) && read(buf, len) == (int32_t)len; }
     // reads up to (excluding) the next '\n'; false at end of file
