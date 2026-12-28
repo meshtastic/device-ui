@@ -32,6 +32,7 @@ class LGFX_ELECROW_P4_70_90_101 : public lgfx::LGFX_Device
         return _panel_instance.presentFrameBuffer(frame_buffer, x, y, width, height);
     }
     void waitFrameBuffer(void) { _panel_instance.waitFrameBuffer(); }
+    void setLightSleep(bool sleeping) { _panel_instance.setLightSleep(sleeping); }
 #endif
     bool hasButton(void) { return false; }
 
