@@ -451,6 +451,9 @@ void TFTView_320x240::init(IClientBase *client)
  */
 bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
 {
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    volumeUnconfirmed = false;
+#endif
     if (uiconfig.version == 1) {
         ILOG_INFO("setupUIConfig version %d", uiconfig.version);
         db.uiConfig = uiconfig;
@@ -465,6 +468,11 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         db.uiConfig.screen_timeout = 30;
         db.uiConfig.alert_enabled = true;
         db.uiConfig.banner_enabled = true;
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+        // Base UI may have saved a volume before Color UI initialized its own defaults.
+        if (uiconfig.version == 0)
+            db.uiConfig.speaker_volume = uiconfig.speaker_volume;
+#endif
         controller->storeUIConfig(db.uiConfig);
     }
 
@@ -1294,6 +1302,25 @@ void TFTView_320x240::apply_hotfix(void)
     lv_obj_add_event_cb(objects.tab_page_tools, ui_event_tab_page, LV_EVENT_KEY, NULL);
     lv_obj_add_event_cb(objects.tab_page_filter, ui_event_tab_page, LV_EVENT_KEY, NULL);
     lv_obj_add_event_cb(objects.tab_page_highlight, ui_event_tab_page, LV_EVENT_KEY, NULL);
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    auto *alertPanel = objects.settings_alert_buzzer_panel;
+    lv_obj_set_height(alertPanel, 174);
+    lv_obj_set_y(alertPanel, LV_PCT(14));
+    auto *volumeLabel = lv_label_create(alertPanel);
+    lv_label_set_text(volumeLabel, _("Volume"));
+    lv_obj_align(volumeLabel, LV_ALIGN_TOP_LEFT, 0, 71);
+    speakerVolumeDropdown = lv_dropdown_create(alertPanel);
+    add_style_drop_down_style(speakerVolumeDropdown);
+    lv_obj_set_size(speakerVolumeDropdown, 120, 30);
+    lv_obj_align(speakerVolumeDropdown, LV_ALIGN_TOP_RIGHT, 10, 66);
+    lv_obj_set_style_pad_top(speakerVolumeDropdown, 5, LV_PART_MAIN);
+    lv_obj_set_event_bubble(speakerVolumeDropdown, true);
+    lv_dropdown_set_options(speakerVolumeDropdown, _("Mute\nLow\nMedium\nHigh\nMax"));
+    // Keep the confirmation buttons after both dropdowns for keypad navigation.
+    lv_group_add_obj(defaultPanelGroup, speakerVolumeDropdown);
+    lv_group_add_obj(defaultPanelGroup, objects.obj15__ok_button_w);
+    lv_group_add_obj(defaultPanelGroup, objects.obj15__cancel_button_w);
+#endif
     DropdownKeyNavigation::attach(objects.main_screen);
     DiacriticRotation::attach(objects.main_screen);
     // add key navigation for about panel
@@ -3244,6 +3271,14 @@ void TFTView_320x240::ui_event_alert_button(lv_event_t *e)
         }
 
         lv_dropdown_set_selected(objects.settings_ringtone_dropdown, THIS->db.uiConfig.ring_tone_id - 1);
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+        THIS->initialAlertEnabled = alert_enabled;
+        THIS->initialRingtone = lv_dropdown_get_selected(objects.settings_ringtone_dropdown);
+        const auto level = THIS->db.uiConfig.speaker_volume;
+        const auto maxLevel = meshtastic_DeviceUIConfig_SpeakerVolume_VOLUME_MAX;
+        THIS->initialVolume = level > 0 && level <= maxLevel ? level : maxLevel;
+        lv_dropdown_set_selected(THIS->speakerVolumeDropdown, THIS->initialVolume - 1);
+#endif
         lv_obj_set_hidden(objects.settings_alert_buzzer_panel, false);
         lv_group_focus_obj(objects.settings_alert_buzzer_switch);
         THIS->disablePanel(objects.controller_panel);
@@ -5716,37 +5751,10 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
             lv_group_focus_obj(objects.basic_settings_input_button);
             break;
         }
-        case eAlertBuzzer: {
-            meshtastic_ModuleConfig_ExternalNotificationConfig &config = THIS->db.module_config.external_notification;
-            int tone = lv_dropdown_get_selected(objects.settings_ringtone_dropdown) + 1;
-
-            bool alert_message = lv_obj_has_state(objects.settings_alert_buzzer_switch, LV_STATE_CHECKED);
-            if ((!config.enabled || !config.alert_message_buzzer) && alert_message) {
-                if (!config.enabled || !config.alert_message_buzzer || !config.use_pwm || !config.use_i2s_as_buzzer) {
-                    config.enabled = true;
-                    config.alert_message_buzzer = true;
-                    config.use_pwm = true;
-                    config.nag_timeout = 0;
-#ifdef USE_I2S_BUZZER
-                    config.use_i2s_as_buzzer = true;
-                    config.use_pwm = false;
-#endif
-                }
-                THIS->notifyReboot(true);
-                THIS->controller->sendConfig(meshtastic_ModuleConfig_ExternalNotificationConfig{config}, THIS->ownNode);
-            }
-
-            // the banner setting is not part of this dialog and stays untouched
-            THIS->db.uiConfig.alert_enabled = alert_message;
-            THIS->db.uiConfig.ring_tone_id = tone;
-            THIS->controller->sendConfig(ringtone[alert_message ? tone : 0].rtttl, THIS->ownNode);
-            THIS->setBellText(THIS->db.uiConfig.banner_enabled, THIS->db.uiConfig.alert_enabled);
-            THIS->controller->storeUIConfig(THIS->db.uiConfig);
-
-            lv_obj_set_hidden(objects.settings_alert_buzzer_panel, true);
-            lv_group_focus_obj(objects.basic_settings_alert_button);
+        case eAlertBuzzer:
+            if (!THIS->saveAlertSettings(false))
+                return;
             break;
-        }
         case eBackupRestore: {
             uint32_t option = lv_dropdown_get_selected(objects.settings_backup_restore_dropdown);
             if (lv_obj_has_state(objects.settings_backup_checkbox, LV_STATE_CHECKED)) {
@@ -5835,12 +5843,120 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
             ILOG_ERROR("Unhandled ok event");
             break;
         }
-        lv_obj_set_hidden(objects.keyboard, true);
-        THIS->enablePanel(objects.controller_panel);
-        THIS->enablePanel(objects.tab_page_basic_settings);
-        THIS->activeSettings = eNone;
+        THIS->closeSettings();
     }
 }
+
+void TFTView_320x240::closeSettings()
+{
+    lv_obj_set_hidden(objects.keyboard, true);
+    enablePanel(objects.controller_panel);
+    enablePanel(objects.tab_page_basic_settings);
+    activeSettings = eNone;
+}
+
+bool TFTView_320x240::saveAlertSettings([[maybe_unused]] bool confirmed)
+{
+    meshtastic_ModuleConfig_ExternalNotificationConfig &config = db.module_config.external_notification;
+    uint32_t tone = lv_dropdown_get_selected(objects.settings_ringtone_dropdown) + 1;
+    bool alert_message = lv_obj_has_state(objects.settings_alert_buzzer_switch, LV_STATE_CHECKED);
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    if (confirmed) {
+        tone = pendingRingtone;
+        alert_message = pendingAlertEnabled;
+    }
+    const auto level =
+        confirmed ? pendingVolume
+                  : static_cast<meshtastic_DeviceUIConfig_SpeakerVolume>(lv_dropdown_get_selected(speakerVolumeDropdown) + 1);
+    const bool alertChanged = alert_message != initialAlertEnabled || tone != initialRingtone + 1;
+    if (volumeRequest)
+        return false;
+    if (!confirmed && (volumeUnconfirmed || level != initialVolume)) {
+        auto candidate = db.uiConfig;
+        candidate.speaker_volume = level;
+        if (alertChanged) {
+            candidate.alert_enabled = alert_message;
+            candidate.ring_tone_id = tone;
+        }
+        pendingVolume = level;
+        pendingRingtone = tone;
+        pendingAlertEnabled = alert_message;
+        volumeRequest = requests.addRequest(ownNode, ResponseHandler::RemoteConfigRequest);
+        volumeTimer = lv_timer_create(
+            [](lv_timer_t *) {
+                // The write may have succeeded. Even the original level needs an explicit retry.
+                THIS->volumeUnconfirmed = true;
+                THIS->finishVolumeSave(false);
+            },
+            5000, nullptr);
+        for (auto *control : {speakerVolumeDropdown, objects.settings_ringtone_dropdown, objects.settings_alert_buzzer_switch})
+            lv_obj_add_state(control, LV_STATE_DISABLED);
+        disablePanel(objects.settings_alert_buzzer_panel);
+        if (!volumeTimer || !controller->storeUIConfig(candidate, volumeRequest))
+            finishVolumeSave(false);
+        return false;
+    }
+    if (confirmed) {
+        volumeUnconfirmed = false;
+        db.uiConfig.speaker_volume = level;
+    }
+    // A custom RTTTL may display as Default. A volume change must not replace it.
+    if (!alertChanged) {
+        lv_obj_set_hidden(objects.settings_alert_buzzer_panel, true);
+        lv_group_focus_obj(objects.basic_settings_alert_button);
+        return true;
+    }
+#endif
+    if ((!config.enabled || !config.alert_message_buzzer) && alert_message) {
+        if (!config.enabled || !config.alert_message_buzzer || !config.use_pwm || !config.use_i2s_as_buzzer) {
+            config.enabled = true;
+            config.alert_message_buzzer = true;
+            config.use_pwm = true;
+            config.nag_timeout = 0;
+#ifdef USE_I2S_BUZZER
+            config.use_i2s_as_buzzer = true;
+            config.use_pwm = false;
+#endif
+        }
+        notifyReboot(true);
+        controller->sendConfig(meshtastic_ModuleConfig_ExternalNotificationConfig{config}, ownNode);
+    }
+
+    // the banner setting is not part of this dialog and stays untouched
+    db.uiConfig.alert_enabled = alert_message;
+    db.uiConfig.ring_tone_id = tone;
+    controller->sendConfig(ringtone[alert_message ? tone : 0].rtttl, ownNode);
+    setBellText(db.uiConfig.banner_enabled, db.uiConfig.alert_enabled);
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    if (!confirmed)
+#endif
+        controller->storeUIConfig(db.uiConfig);
+
+    lv_obj_set_hidden(objects.settings_alert_buzzer_panel, true);
+    lv_group_focus_obj(objects.basic_settings_alert_button);
+    return true;
+}
+
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+void TFTView_320x240::finishVolumeSave(bool saved)
+{
+    requests.removeRequest(volumeRequest);
+    volumeRequest = 0;
+    if (volumeTimer)
+        lv_timer_delete(volumeTimer);
+    volumeTimer = nullptr;
+    enablePanel(objects.settings_alert_buzzer_panel);
+    for (auto *control : {speakerVolumeDropdown, objects.settings_ringtone_dropdown, objects.settings_alert_buzzer_switch})
+        lv_obj_remove_state(control, LV_STATE_DISABLED);
+    if (!saved) {
+        lv_group_focus_obj(speakerVolumeDropdown);
+        messageAlert(_("Volume save not confirmed"), true);
+        return;
+    }
+    if (saveAlertSettings(true))
+        closeSettings();
+}
+#endif
 
 /**
  * @brief Cancel button user widget handling
@@ -5849,6 +5965,10 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
  */
 void TFTView_320x240::ui_event_cancel(lv_event_t *e)
 {
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    if (THIS->volumeRequest)
+        return;
+#endif
     lv_event_code_t event_code = lv_event_get_code(e);
     if (event_code == LV_EVENT_CLICKED) {
         lv_obj_set_hidden(objects.keyboard, true);
@@ -6835,6 +6955,13 @@ void TFTView_320x240::onTracerouteCallback(const ResponseHandler::Request &req, 
 void TFTView_320x240::handleResponse(uint32_t from, const uint32_t id, const meshtastic_Routing &routing,
                                      const meshtastic_MeshPacket &p)
 {
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    if (volumeRequest && id == volumeRequest && from == ownNode && p.to == ownNode &&
+        routing.which_variant == meshtastic_Routing_error_reason_tag) {
+        finishVolumeSave(routing.error_reason == meshtastic_Routing_Error_NONE);
+        return;
+    }
+#endif
     ResponseHandler::Request req{};
     bool ack = false;
     if (from == ownNode) {
