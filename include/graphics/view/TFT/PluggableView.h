@@ -4,6 +4,7 @@
 #include "graphics/layout/LayoutConfig.h"
 #include "graphics/model/ChatStore.h"
 #include "graphics/model/NodeDirectory.h"
+#include "graphics/model/SignalHistory.h"
 #include "graphics/model/UIModel.h"
 #include "graphics/plugin/Navigator.h"
 #include "meshtastic/clientonly.pb.h"
@@ -35,18 +36,22 @@ class PluggableView : public MeshtasticView, public IIntentSink
     bool setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig) override;
     void task_handler(void) override;
 
-    void setMyInfo(uint32_t nodeNum) override;
+    void setMyInfo(uint32_t nodeNum, meshtastic_MyNodeInfo_device_id_t device_id) override;
+    void setDeviceMetaData(int hw_model, const char *version, bool has_bluetooth, bool has_wifi, bool has_eth,
+                           bool can_shutdown) override;
     void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &node, const meshtastic_User &cfg) override;
     void addNode(uint32_t nodeNum, uint8_t channel, const char *userShort, const char *userLong, uint32_t lastHeard, eRole role,
                  bool hasKey, bool isFav, bool isIgnored, bool unmessagable) override;
     void updateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_User &cfg) override;
     void removeNode(uint32_t nodeNum) override;
     void updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision) override;
+    void updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics) override;
     void updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr) override;
     void updateLastHeard(uint32_t nodeNum) override;
     void updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status) override;
 
     void updateChannelConfig(const meshtastic_Channel &ch) override;
+    void updateDeviceConfig(const meshtastic_Config_DeviceConfig &cfg) override;
     void updatePositionConfig(const meshtastic_Config_PositionConfig &cfg) override;
     void updateDisplayConfig(const meshtastic_Config_DisplayConfig &cfg) override;
     void updateLoRaConfig(const meshtastic_Config_LoRaConfig &cfg) override;
@@ -83,8 +88,23 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void armSDCardStatsPoll(void);
     void refreshSDCardStats(void);
     void formatSDCardLabel(const StorageInfo &info, char *buf, size_t len);
+    void updateStorageDirs(bool mounted);
     void onTextMessageCallback(const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t result);
     static int32_t signalStrength2Percent(int32_t rx_rssi, float rx_snr);
+
+    void onDashboardToggle(uint32_t id);
+    void setOwnUser(const meshtastic_User &user);
+    void updateShareUrl(void);
+    void updateRadio(void);
+    void updateGpsStatus(void);
+    void updateNetworkStatus(void);
+    void updateMqttStatus(void);
+    void updateAlertState(void);
+    void storeAlertSettings(void);
+    void updateMessageStats(void);
+    void updateUptime(void);
+    // fill every dashboard subject from what is known so far
+    void refreshDashboard(void);
 
     static PluggableView *gui;
 
@@ -111,4 +131,14 @@ class PluggableView : public MeshtasticView, public IIntentSink
     bool cardDetected = false;
     IStorage *storage = nullptr;
     uint16_t sdStatsPolls = 0;
+
+    SignalHistory signalHistory;
+    meshtastic_DeviceConnectionStatus connectionStatus{};
+    bool hasConnectionStatus = false;
+    uint32_t reportedUptime = 0, reportedUptimeTick = 0; // from our own device metrics, 0 = none yet
+    uint32_t lastPacketTick = 0;
+    bool packetSeen = false;
+    bool hasMetadata = false;
+    bool hasOwnFix = false;
+    uint32_t ownSats = 0;
 };

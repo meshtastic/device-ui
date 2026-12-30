@@ -1,0 +1,11 @@
+<!-- State indicator of an int subject: 0 = off (grey), 1 = pending (yellow), 2 = ok (green). -->
+<component>
+  <api>
+    <prop name="subject" type="string" default=""/>
+  </api>
+  <view extends="lv_obj" width="12" height="12" scrollable="false" clickable="false">
+    <style name="dot"/>
+    <bind_style name="dot_warn" subject="$subject" ref_value="1"/>
+    <bind_style name="dot_ok" subject="$subject" ref_value="2"/>
+  </view>
+</component>

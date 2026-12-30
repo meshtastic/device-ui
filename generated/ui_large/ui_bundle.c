@@ -3,6 +3,37 @@
 typedef struct { const char *path; const char *data; unsigned int size; } ui_bundle_entry_t;
 
 static const char data_0[] =
+    "<!-- Card title row: icon and title; children of the instance are placed at the right end. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "    <prop name=\"icon\" type=\"image\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"box\"/>\n"
+    "    <lv_image src=\"$icon\"><style name=\"icon\"/></lv_image>\n"
+    "    <lv_label text=\"$title\" style_text_font=\"font_small\" style_text_color=\"#text_secondary\"/>\n"
+    "    <lv_obj flex_grow=\"1\" height=\"1\" scrollable=\"false\" clickable=\"false\"><style name=\"box\"/></lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_1[] =
+    "<!-- Activatable dashboard card; the instance supplies the content. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "    <style name=\"card\"/>\n"
+    "    <style name=\"card_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_2[] =
+    "<!-- Read-only dashboard card: not clickable and not part of the focus order. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\">\n"
+    "    <style name=\"card\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_3[] =
     "<!-- Shared styles of the large (L size class) layout. Consts registered by XmlLayout:\n"
     "     colours of the active ColorPalette: #ground #surface #raised #selected #inset #border #border_strong\n"
     "     #text #text_secondary #text_muted #accent #accent_hover #on_accent #accent_tint #focus #signal_good\n"
@@ -24,9 +55,41 @@ static const char data_0[] =
     "    <style name=\"plain\" bg_opa=\"0\" border_width=\"0\" text_color=\"#text\"/>\n"
     "    <style name=\"flat_button\" bg_opa=\"0\" border_width=\"0\" shadow_width=\"0\" pad_all=\"4\"/>\n"
     "    <style name=\"row\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"#radius\" border_width=\"0\" shadow_width=\"0\" pad_left=\"#pad\" pad_right=\"#pad\" pad_column=\"#gap\"/>\n"
+    "    <!-- dashboard cards: content rows, chips, status dots, toggles, gauges and the RSSI chart -->\n"
+    "    <style name=\"card\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"#radius\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"0\" pad_all=\"10\" pad_row=\"4\" pad_column=\"8\"/>\n"
+    "    <style name=\"card_pressed\" bg_color=\"#selected\" text_color=\"#text\"/>\n"
+    "    <style name=\"box\" bg_opa=\"0\" border_width=\"0\" radius=\"0\" pad_all=\"0\" pad_row=\"4\" pad_column=\"8\" text_color=\"#text\"/>\n"
+    "    <style name=\"chip\" bg_color=\"#accent_tint\" bg_opa=\"255\" text_color=\"#accent\" radius=\"8\" pad_left=\"8\" pad_right=\"8\" pad_top=\"2\" pad_bottom=\"2\"/>\n"
+    "    <style name=\"dot\" bg_color=\"#offline\" bg_opa=\"255\" radius=\"32767\" border_width=\"0\" pad_all=\"0\"/>\n"
+    "    <style name=\"dot_ok\" bg_color=\"#online\"/>\n"
+    "    <style name=\"dot_warn\" bg_color=\"#warning\"/>\n"
+    "    <style name=\"toggle\" bg_color=\"#inset\" bg_opa=\"255\" text_color=\"#text_muted\" radius=\"8\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"0\" pad_all=\"6\" pad_column=\"6\"/>\n"
+    "    <style name=\"toggle_on\" bg_color=\"#accent_tint\" text_color=\"#accent\" border_color=\"#accent\"/>\n"
+    "    <style name=\"toggle_icon_on\" image_recolor=\"#accent\"/>\n"
+    "    <style name=\"gauge\" bg_color=\"#inset\" bg_opa=\"255\" radius=\"3\"/>\n"
+    "    <style name=\"gauge_fill\" bg_color=\"#accent\" bg_opa=\"255\" radius=\"3\"/>\n"
+    "    <style name=\"plot\" bg_color=\"#inset\" bg_opa=\"255\" radius=\"8\" border_width=\"0\" pad_all=\"4\" pad_column=\"2\" line_color=\"#border_strong\"/>\n"
+    "    <style name=\"plot_bars\" radius=\"1\"/>\n"
+    "    <style name=\"overlay\" bg_color=\"#ground\" bg_opa=\"245\" text_color=\"#text\" radius=\"0\" border_width=\"0\" shadow_width=\"0\" pad_row=\"#gap\"/>\n"
+    "    <style name=\"dash_grid\" layout=\"grid\" grid_column_dsc_array=\"fr(11) fr(14) fr(10)\" grid_row_dsc_array=\"fr(1)\" pad_all=\"12\" pad_column=\"12\"/>\n"
+    "    <style name=\"dash_column\" bg_opa=\"0\" border_width=\"0\" radius=\"0\" pad_all=\"0\" pad_row=\"12\" text_color=\"#text\"/>\n"
     "  </styles>\n"
     "</globals>\n";
-static const char data_1[] =
+static const char data_4[] =
+    "<!-- \"label   value\" line of a card; value is the name of a string subject. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "    <prop name=\"value\" type=\"string\" default=\"blank_text\"/>\n"
+    "    <prop name=\"title_width\" type=\"string\" default=\"92\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\">\n"
+    "    <style name=\"box\"/>\n"
+    "    <lv_label text=\"$title\" width=\"$title_width\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "    <lv_label bind_text=\"$value\" flex_grow=\"1\" style_text_font=\"font_small\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_5[] =
     "<!-- One entry of the main menu grid: icon above title. Instances are named menu_<route>. -->\n"
     "<component>\n"
     "  <api>\n"
@@ -44,7 +107,7 @@ static const char data_1[] =
     "    <lv_label text=\"$title\" style_text_font=\"font_normal\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_2[] =
+static const char data_6[] =
     "<!-- One row of the node list. Children are filled in by the nodes plugin. -->\n"
     "<component>\n"
     "  <view extends=\"lv_button\" width=\"100%\" height=\"64\" flex_flow=\"row\"\n"
@@ -56,7 +119,7 @@ static const char data_2[] =
     "    <lv_label name=\"long_name\" flex_grow=\"1\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_3[] =
+static const char data_7[] =
     "<!-- Boot screen shown until the node configuration has been received. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\"\n"
@@ -66,7 +129,7 @@ static const char data_3[] =
     "    <lv_label text=\"Meshtastic\" style_text_font=\"font_huge\" style_text_color=\"#accent\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_4[] =
+static const char data_8[] =
     "<!-- Clock: large TrueType digits bound to the clock subjects. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -82,7 +145,245 @@ static const char data_4[] =
     "              style_text_color=\"#text_muted\" style_pad_bottom=\"#pad\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_5[] =
+static const char data_9[] =
+    "<!-- Dashboard: three grid columns of cards (own node, radio and messages, peripherals). Scrolls on displays\n"
+    "     that are too small for all of it. Values are bound to UIModel subjects, the dashboard plugin finds the rest. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\" style_pad_row=\"0\">\n"
+    "    <style name=\"screen\"/>\n"
+    "    <status_bar title=\"Dashboard\"/>\n"
+    "    <lv_obj width=\"100%\" flex_grow=\"1\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_obj width=\"100%\" height=\"100%\" style_min_height=\"500\" scrollable=\"false\" clickable=\"false\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <style name=\"dash_grid\"/>\n"
+    "\n"
+    "        <lv_obj flex_flow=\"column\" scrollable=\"false\" clickable=\"false\" style_grid_cell_column_pos=\"0\"\n"
+    "                style_grid_cell_x_align=\"stretch\" style_grid_cell_row_pos=\"0\" style_grid_cell_y_align=\"stretch\">\n"
+    "          <style name=\"dash_column\"/>\n"
+    "\n"
+    "          <dash_card name=\"dash_time\">\n"
+    "            <card_header title=\"Local time\" icon=\"svg:dazzle-clock@24\"/>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_flex_cross_place=\"end\" scrollable=\"false\"\n"
+    "                    clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label bind_text=\"clock_time\" style_text_font=\"font_display\" style_text_color=\"#accent\"/>\n"
+    "              <lv_label bind_text=\"clock_seconds\" style_text_color=\"#text_muted\" style_pad_bottom=\"6\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_label bind_text=\"date_text\" style_text_font=\"font_small\"/>\n"
+    "            <info_row title=\"Uptime\" value=\"uptime_text\"/>\n"
+    "          </dash_card>\n"
+    "\n"
+    "          <dash_card name=\"dash_node\" flex_grow=\"1\" style_pad_row=\"2\">\n"
+    "            <card_header title=\"My node\" icon=\"svg:people@24\">\n"
+    "              <lv_label bind_text=\"nodes_online\" bind_text-fmt=\"%d online\" style_text_font=\"font_small\"\n"
+    "                        style_text_color=\"#text_muted\"/>\n"
+    "            </card_header>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_flex_cross_place=\"center\" scrollable=\"false\"\n"
+    "                    clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label bind_text=\"own_short_name\"><style name=\"chip\"/></lv_label>\n"
+    "              <lv_label bind_text=\"own_id_text\" flex_grow=\"1\" style_text_align=\"right\" style_text_font=\"font_small\"\n"
+    "                        style_text_color=\"#text_muted\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_label bind_text=\"own_long_name\" width=\"100%\"/>\n"
+    "            <info_row title=\"Role\" value=\"own_role_text\"/>\n"
+    "            <info_row title=\"Hardware\" value=\"own_hw_text\"/>\n"
+    "            <info_row title=\"Firmware\" value=\"own_fw_text\"/>\n"
+    "            <lv_button name=\"dash_qr_button\" width=\"100%\" flex_grow=\"1\" style_min_height=\"96\" style_pad_all=\"0\">\n"
+    "              <style name=\"flat_button\"/>\n"
+    "              <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "              <lv_qrcode name=\"dash_qr\" size=\"88\" align=\"center\"/>\n"
+    "            </lv_button>\n"
+    "          </dash_card>\n"
+    "        </lv_obj>\n"
+    "\n"
+    "        <lv_obj flex_flow=\"column\" scrollable=\"false\" clickable=\"false\" style_grid_cell_column_pos=\"1\"\n"
+    "                style_grid_cell_x_align=\"stretch\" style_grid_cell_row_pos=\"0\" style_grid_cell_y_align=\"stretch\">\n"
+    "          <style name=\"dash_column\"/>\n"
+    "\n"
+    "          <dash_panel name=\"dash_radio\" flex_grow=\"1\">\n"
+    "            <card_header title=\"Radio\" icon=\"svg:tower-broadcast@24\">\n"
+    "              <lv_label bind_text=\"radio_age_text\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "            </card_header>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_flex_cross_place=\"end\" scrollable=\"false\"\n"
+    "                    clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label bind_text=\"radio_freq_text\" style_text_font=\"font_display\"/>\n"
+    "              <lv_label text=\"MHz\" flex_grow=\"1\" style_text_color=\"#text_muted\" style_pad_bottom=\"6\"/>\n"
+    "              <lv_label bind_text=\"radio_region_text\" style_text_color=\"#text_secondary\" style_pad_bottom=\"6\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row_wrap\" scrollable=\"false\" clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label bind_text=\"radio_preset_text\" style_text_font=\"font_small\"><style name=\"chip\"/></lv_label>\n"
+    "              <lv_label bind_text=\"radio_sf_text\" style_text_font=\"font_small\"><style name=\"chip\"/></lv_label>\n"
+    "              <lv_label bind_text=\"radio_bw_text\" style_text_font=\"font_small\"><style name=\"chip\"/></lv_label>\n"
+    "              <lv_label bind_text=\"radio_cr_text\" style_text_font=\"font_small\"><style name=\"chip\"/></lv_label>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_flex_cross_place=\"center\" scrollable=\"false\"\n"
+    "                    clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label text=\"TX power\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "              <lv_bar flex_grow=\"1\" height=\"6\" min_value=\"0\" max_value=\"30\" bind_value=\"radio_power\" clickable=\"false\">\n"
+    "                <style name=\"gauge\"/>\n"
+    "                <style name=\"gauge_fill\" selector=\"indicator\"/>\n"
+    "              </lv_bar>\n"
+    "              <lv_label bind_text=\"radio_power_text\" style_text_font=\"font_small\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_pad_column=\"16\" scrollable=\"false\"\n"
+    "                    clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\">\n"
+    "                <style name=\"box\"/>\n"
+    "                <lv_label text=\"RSSI\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "                <lv_label bind_text=\"radio_rssi_text\" style_text_font=\"font_large\"/>\n"
+    "                <lv_bar width=\"100%\" height=\"6\" min_value=\"-130\" max_value=\"-40\" bind_value=\"radio_rssi\" clickable=\"false\">\n"
+    "                  <style name=\"gauge\"/>\n"
+    "                  <style name=\"gauge_fill\" selector=\"indicator\"/>\n"
+    "                </lv_bar>\n"
+    "              </lv_obj>\n"
+    "              <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\">\n"
+    "                <style name=\"box\"/>\n"
+    "                <lv_label text=\"SNR\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "                <lv_label bind_text=\"radio_snr_text\" style_text_font=\"font_large\"/>\n"
+    "                <lv_bar width=\"100%\" height=\"6\" min_value=\"-20\" max_value=\"10\" bind_value=\"radio_snr\" clickable=\"false\">\n"
+    "                  <style name=\"gauge\"/>\n"
+    "                  <style name=\"gauge_fill\" selector=\"indicator\"/>\n"
+    "                </lv_bar>\n"
+    "              </lv_obj>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_pad_top=\"4\" scrollable=\"false\" clickable=\"false\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label text=\"RSSI, 10 min\" flex_grow=\"1\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "              <lv_label bind_text=\"radio_util_text\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_chart name=\"dash_rssi_chart\" width=\"100%\" flex_grow=\"1\" style_min_height=\"48\" type=\"bar\"\n"
+    "                      hor_div_line_count=\"4\" ver_div_line_count=\"0\" clickable=\"false\">\n"
+    "              <style name=\"plot\"/>\n"
+    "              <style name=\"plot_bars\" selector=\"items\"/>\n"
+    "            </lv_chart>\n"
+    "          </dash_panel>\n"
+    "\n"
+    "          <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" style_pad_column=\"12\" scrollable=\"false\" clickable=\"false\">\n"
+    "            <style name=\"box\"/>\n"
+    "            <dash_card name=\"dash_messages\" flex_grow=\"3\" height=\"136\">\n"
+    "              <card_header title=\"Messages\" icon=\"svg:envelope@24\"/>\n"
+    "              <lv_obj width=\"100%\" flex_grow=\"1\" flex_flow=\"row\" style_flex_cross_place=\"end\" scrollable=\"false\"\n"
+    "                      clickable=\"false\">\n"
+    "                <style name=\"box\"/>\n"
+    "                <lv_label bind_text=\"unread_messages\" bind_text-fmt=\"%d\" style_text_font=\"font_large\"\n"
+    "                          style_text_color=\"#accent\"/>\n"
+    "                <lv_label text=\"new\" flex_grow=\"1\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"\n"
+    "                          style_pad_bottom=\"3\"/>\n"
+    "                <lv_label bind_text=\"msg_read_text\" style_text_font=\"font_large\"/>\n"
+    "                <lv_label text=\"read\" style_text_font=\"font_small\" style_text_color=\"#text_muted\" style_pad_bottom=\"3\"/>\n"
+    "              </lv_obj>\n"
+    "              <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\">\n"
+    "                <style name=\"box\"/>\n"
+    "                <lv_button name=\"dash_banner\" flex_grow=\"1\" height=\"content\" flex_flow=\"row\"\n"
+    "                           style_flex_main_place=\"center\" style_flex_cross_place=\"center\">\n"
+    "                  <style name=\"toggle\"/>\n"
+    "                  <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "                  <bind_style name=\"toggle_on\" subject=\"banner_on\" ref_value=\"1\"/>\n"
+    "                  <lv_image src=\"svg:bell@20\">\n"
+    "                    <style name=\"toggle_icon_on\"/>\n"
+    "                    <bind_flag_if_eq subject=\"banner_on\" flag=\"hidden\" ref_value=\"0\"/>\n"
+    "                  </lv_image>\n"
+    "                  <lv_image src=\"svg:bell-slash@20\">\n"
+    "                    <style name=\"icon_dim\"/>\n"
+    "                    <bind_flag_if_eq subject=\"banner_on\" flag=\"hidden\" ref_value=\"1\"/>\n"
+    "                  </lv_image>\n"
+    "                  <lv_label bind_text=\"banner_state_text\" style_text_font=\"font_small\"/>\n"
+    "                </lv_button>\n"
+    "                <lv_button name=\"dash_sound\" flex_grow=\"1\" height=\"content\" flex_flow=\"row\"\n"
+    "                           style_flex_main_place=\"center\" style_flex_cross_place=\"center\">\n"
+    "                  <style name=\"toggle\"/>\n"
+    "                  <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "                  <bind_style name=\"toggle_on\" subject=\"sound_on\" ref_value=\"1\"/>\n"
+    "                  <lv_image src=\"svg:volume-up@20\">\n"
+    "                    <style name=\"toggle_icon_on\"/>\n"
+    "                    <bind_flag_if_eq subject=\"sound_on\" flag=\"hidden\" ref_value=\"0\"/>\n"
+    "                  </lv_image>\n"
+    "                  <lv_image src=\"svg:volume-mute@20\">\n"
+    "                    <style name=\"icon_dim\"/>\n"
+    "                    <bind_flag_if_eq subject=\"sound_on\" flag=\"hidden\" ref_value=\"1\"/>\n"
+    "                  </lv_image>\n"
+    "                  <lv_label bind_text=\"sound_state_text\" style_text_font=\"font_small\"/>\n"
+    "                </lv_button>\n"
+    "              </lv_obj>\n"
+    "            </dash_card>\n"
+    "\n"
+    "            <dash_card name=\"dash_memory\" flex_grow=\"2\" height=\"136\" style_min_width=\"132\">\n"
+    "              <card_header title=\"Memory\" icon=\"svg:ram-memory@24\"/>\n"
+    "              <info_row title=\"Heap\" title_width=\"content\" value=\"heap_text\"/>\n"
+    "              <lv_bar width=\"100%\" height=\"6\" bind_value=\"heap_pct\" clickable=\"false\">\n"
+    "                <style name=\"gauge\"/>\n"
+    "                <style name=\"gauge_fill\" selector=\"indicator\"/>\n"
+    "              </lv_bar>\n"
+    "              <info_row title=\"LVGL\" title_width=\"content\" value=\"lvgl_text\"/>\n"
+    "              <lv_bar width=\"100%\" height=\"6\" bind_value=\"lvgl_pct\" clickable=\"false\">\n"
+    "                <style name=\"gauge\"/>\n"
+    "                <style name=\"gauge_fill\" selector=\"indicator\"/>\n"
+    "              </lv_bar>\n"
+    "            </dash_card>\n"
+    "          </lv_obj>\n"
+    "        </lv_obj>\n"
+    "\n"
+    "        <lv_obj flex_flow=\"column\" scrollable=\"false\" clickable=\"false\" style_grid_cell_column_pos=\"2\"\n"
+    "                style_grid_cell_x_align=\"stretch\" style_grid_cell_row_pos=\"0\" style_grid_cell_y_align=\"stretch\">\n"
+    "          <style name=\"dash_column\"/>\n"
+    "\n"
+    "          <dash_card name=\"dash_gps\">\n"
+    "            <card_header title=\"GPS\" icon=\"svg:location-crosshairs@24\">\n"
+    "              <lv_label bind_text=\"gps_status_text\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "              <status_dot subject=\"gps_state\"/>\n"
+    "            </card_header>\n"
+    "            <lv_label bind_text=\"gps_lat_text\"/>\n"
+    "            <lv_label bind_text=\"gps_lon_text\"/>\n"
+    "            <info_row title=\"Height\" value=\"gps_alt_text\"/>\n"
+    "          </dash_card>\n"
+    "\n"
+    "          <dash_panel name=\"dash_wifi\">\n"
+    "            <card_header title=\"WiFi\" icon=\"svg:wifi@24\">\n"
+    "              <lv_label bind_text=\"wifi_status_text\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "              <status_dot subject=\"wifi_state\"/>\n"
+    "            </card_header>\n"
+    "            <lv_label bind_text=\"wifi_ip_text\"/>\n"
+    "            <lv_label bind_text=\"wifi_rssi_text\" width=\"100%\" long_mode=\"dots\" style_text_font=\"font_small\"\n"
+    "                      style_text_color=\"#text_muted\"/>\n"
+    "          </dash_panel>\n"
+    "\n"
+    "          <dash_panel name=\"dash_mqtt\">\n"
+    "            <card_header title=\"MQTT\" icon=\"svg:network-wired@24\">\n"
+    "              <lv_label bind_text=\"mqtt_status_text\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "              <status_dot subject=\"mqtt_state\"/>\n"
+    "            </card_header>\n"
+    "            <lv_label bind_text=\"mqtt_root_text\" width=\"100%\" long_mode=\"dots\"/>\n"
+    "            <lv_label bind_text=\"mqtt_server_text\" width=\"100%\" long_mode=\"dots\" style_text_font=\"font_small\"\n"
+    "                      style_text_color=\"#text_muted\"/>\n"
+    "          </dash_panel>\n"
+    "\n"
+    "          <dash_card name=\"dash_storage\" flex_grow=\"1\">\n"
+    "            <card_header title=\"SD card\" icon=\"svg:device-sd-card@24\"/>\n"
+    "            <lv_label bind_text=\"storage_text\" width=\"100%\" style_text_font=\"font_small\"/>\n"
+    "            <lv_label bind_text=\"storage_dirs_text\" width=\"100%\" style_text_font=\"font_small\"\n"
+    "                      style_text_color=\"#accent\"/>\n"
+    "          </dash_card>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "\n"
+    "    <!-- full screen QR code, opened from the small one; any tap or Enter closes it -->\n"
+    "    <lv_button name=\"dash_qr_overlay\" hidden=\"true\" ignore_layout=\"true\" width=\"100%\" height=\"100%\" flex_flow=\"column\"\n"
+    "               style_flex_main_place=\"center\" style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "      <style name=\"overlay\"/>\n"
+    "      <lv_label bind_text=\"own_long_name\" style_text_font=\"font_large\"/>\n"
+    "      <lv_qrcode name=\"dash_qr_big\" size=\"360\"/>\n"
+    "      <lv_label text=\"Scan with the Meshtastic app to add this node\" style_text_color=\"#text_muted\"/>\n"
+    "    </lv_button>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_10[] =
     "<!-- Fallback for routes without an own layout yet: title and back navigation. -->\n"
     "<component>\n"
     "  <api>\n"
@@ -97,7 +398,7 @@ static const char data_5[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_6[] =
+static const char data_11[] =
     "<!-- Root screen: status bar and a wrapping flex grid of menu tiles (6 x 2 at 1024x600). -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -122,7 +423,7 @@ static const char data_6[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_7[] =
+static const char data_12[] =
     "<!-- Node list: rows are node_entry instances created by the nodes plugin from the node store. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -134,7 +435,7 @@ static const char data_7[] =
     "            style_pad_all=\"#pad\" style_pad_row=\"8\"><style name=\"plain\"/></lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_8[] =
+static const char data_13[] =
     "<!-- Settings: colour scheme selection. The tile of the active scheme is checked by the settings plugin. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -150,7 +451,7 @@ static const char data_8[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_9[] =
+static const char data_14[] =
     "<!-- Top bar: optional back button, title, and live status (nodes online, unread messages, time). -->\n"
     "<component>\n"
     "  <api>\n"
@@ -173,94 +474,210 @@ static const char data_9[] =
     "    <lv_label bind_text=\"time_text\" style_text_font=\"font_large\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_10[] =
+static const char data_15[] =
+    "<!-- State indicator of an int subject: 0 = off (grey), 1 = pending (yellow), 2 = ok (green). -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"subject\" type=\"string\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_obj\" width=\"12\" height=\"12\" scrollable=\"false\" clickable=\"false\">\n"
+    "    <style name=\"dot\"/>\n"
+    "    <bind_style name=\"dot_warn\" subject=\"$subject\" ref_value=\"1\"/>\n"
+    "    <bind_style name=\"dot_ok\" subject=\"$subject\" ref_value=\"2\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_16[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"-128 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M31.7 239l136-136c9.4-9.4 24.6-9.4 33.9 0l22.6 22.6c9.4 9.4 9.4 24.6 0 33.9L127.9 256l96.4 96.4c9.4 9.4 9.4 24.6 0 33.9L201.7 409c-9.4 9.4-24.6 9.4-33.9 0l-136-136c-9.5-9.4-9.5-24.6-.1-34z\"/></svg>";
-static const char data_11[] =
+static const char data_17[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M149.333 56v80c0 13.255-10.745 24-24 24H24c-13.255 0-24-10.745-24-24V56c0-13.255 10.745-24 24-24h101.333c13.255 0 24 10.745 24 24zm181.334 240v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm32-240v80c0 13.255 10.745 24 24 24H488c13.255 0 24-10.745 24-24V56c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24zm-32 80V56c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm-205.334 56H24c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24zM0 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H24c-13.255 0-24 10.745-24 24zm386.667-56H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zm0 160H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zM181.333 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24z\"/></svg>";
-static const char data_12[] =
+static const char data_18[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
+    "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
+    "<path d=\"M9.00195 17H5.60636C4.34793 17 3.71872 17 3.58633 16.9023C3.4376 16.7925 3.40126 16.7277 3.38515 16.5436C3.37082 16.3797 3.75646 15.7486 4.52776 14.4866C5.32411 13.1835 6.00031 11.2862 6.00031 8.6C6.00031 7.11479 6.63245 5.69041 7.75766 4.6402C8.88288 3.59 10.409 3 12.0003 3C13.5916 3 15.1177 3.59 16.2429 4.6402C17.3682 5.69041 18.0003 7.11479 18.0003 8.6C18.0003 11.2862 18.6765 13.1835 19.4729 14.4866C20.2441 15.7486 20.6298 16.3797 20.6155 16.5436C20.5994 16.7277 20.563 16.7925 20.4143 16.9023C20.2819 17 19.6527 17 18.3943 17H15.0003M9.00195 17L9.00031 18C9.00031 19.6569 10.3435 21 12.0003 21C13.6572 21 15.0003 19.6569 15.0003 18V17M9.00195 17H15.0003\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
+    "</svg>";
+static const char data_19[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
+    "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
+    "<path d=\"M3 3L21 21M9.37747 3.56325C10.1871 3.19604 11.0827 3 12 3C13.5913 3 15.1174 3.59 16.2426 4.6402C17.3679 5.69041 18 7.11479 18 8.6C18 10.3566 18.2892 11.7759 18.712 12.9122M17 17H15M6.45339 6.46451C6.15686 7.13542 6 7.86016 6 8.6C6 11.2862 5.3238 13.1835 4.52745 14.4866C3.75616 15.7486 3.37051 16.3797 3.38485 16.5436C3.40095 16.7277 3.43729 16.7925 3.58603 16.9023C3.71841 17 4.34762 17 5.60605 17H9M9 17V18C9 19.6569 10.3431 21 12 21C13.6569 21 15 19.6569 15 18V17M9 17H15\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
+    "</svg>";
+static const char data_20[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zM496 384H64V80c0-8.84-7.16-16-16-16H16C7.16 64 0 71.16 0 80v336c0 17.67 14.33 32 32 32h464c8.84 0 16-7.16 16-16v-32c0-8.84-7.16-16-16-16z\"/></svg>";
-static const char data_13[] =
+static const char data_21[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M512.1 191l-8.2 14.3c-3 5.3-9.4 7.5-15.1 5.4-11.8-4.4-22.6-10.7-32.1-18.6-4.6-3.8-5.8-10.5-2.8-15.7l8.2-14.3c-6.9-8-12.3-17.3-15.9-27.4h-16.5c-6 0-11.2-4.3-12.2-10.3-2-12-2.1-24.6 0-37.1 1-6 6.2-10.4 12.2-10.4h16.5c3.6-10.1 9-19.4 15.9-27.4l-8.2-14.3c-3-5.2-1.9-11.9 2.8-15.7 9.5-7.9 20.4-14.2 32.1-18.6 5.7-2.1 12.1.1 15.1 5.4l8.2 14.3c10.5-1.9 21.2-1.9 31.7 0L552 6.3c3-5.3 9.4-7.5 15.1-5.4 11.8 4.4 22.6 10.7 32.1 18.6 4.6 3.8 5.8 10.5 2.8 15.7l-8.2 14.3c6.9 8 12.3 17.3 15.9 27.4h16.5c6 0 11.2 4.3 12.2 10.3 2 12 2.1 24.6 0 37.1-1 6-6.2 10.4-12.2 10.4h-16.5c-3.6 10.1-9 19.4-15.9 27.4l8.2 14.3c3 5.2 1.9 11.9-2.8 15.7-9.5 7.9-20.4 14.2-32.1 18.6-5.7 2.1-12.1-.1-15.1-5.4l-8.2-14.3c-10.4 1.9-21.2 1.9-31.7 0zm-10.5-58.8c38.5 29.6 82.4-14.3 52.8-52.8-38.5-29.7-82.4 14.3-52.8 52.8zM386.3 286.1l33.7 16.8c10.1 5.8 14.5 18.1 10.5 29.1-8.9 24.2-26.4 46.4-42.6 65.8-7.4 8.9-20.2 11.1-30.3 5.3l-29.1-16.8c-16 13.7-34.6 24.6-54.9 31.7v33.6c0 11.6-8.3 21.6-19.7 23.6-24.6 4.2-50.4 4.4-75.9 0-11.5-2-20-11.9-20-23.6V418c-20.3-7.2-38.9-18-54.9-31.7L74 403c-10 5.8-22.9 3.6-30.3-5.3-16.2-19.4-33.3-41.6-42.2-65.7-4-10.9.4-23.2 10.5-29.1l33.3-16.8c-3.9-20.9-3.9-42.4 0-63.4L12 205.8c-10.1-5.8-14.6-18.1-10.5-29 8.9-24.2 26-46.4 42.2-65.8 7.4-8.9 20.2-11.1 30.3-5.3l29.1 16.8c16-13.7 34.6-24.6 54.9-31.7V57.1c0-11.5 8.2-21.5 19.6-23.5 24.6-4.2 50.5-4.4 76-.1 11.5 2 20 11.9 20 23.6v33.6c20.3 7.2 38.9 18 54.9 31.7l29.1-16.8c10-5.8 22.9-3.6 30.3 5.3 16.2 19.4 33.2 41.6 42.1 65.8 4 10.9.1 23.2-10 29.1l-33.7 16.8c3.9 21 3.9 42.5 0 63.5zm-117.6 21.1c59.2-77-28.7-164.9-105.7-105.7-59.2 77 28.7 164.9 105.7 105.7zm243.4 182.7l-8.2 14.3c-3 5.3-9.4 7.5-15.1 5.4-11.8-4.4-22.6-10.7-32.1-18.6-4.6-3.8-5.8-10.5-2.8-15.7l8.2-14.3c-6.9-8-12.3-17.3-15.9-27.4h-16.5c-6 0-11.2-4.3-12.2-10.3-2-12-2.1-24.6 0-37.1 1-6 6.2-10.4 12.2-10.4h16.5c3.6-10.1 9-19.4 15.9-27.4l-8.2-14.3c-3-5.2-1.9-11.9 2.8-15.7 9.5-7.9 20.4-14.2 32.1-18.6 5.7-2.1 12.1.1 15.1 5.4l8.2 14.3c10.5-1.9 21.2-1.9 31.7 0l8.2-14.3c3-5.3 9.4-7.5 15.1-5.4 11.8 4.4 22.6 10.7 32.1 18.6 4.6 3.8 5.8 10.5 2.8 15.7l-8.2 14.3c6.9 8 12.3 17.3 15.9 27.4h16.5c6 0 11.2 4.3 12.2 10.3 2 12 2.1 24.6 0 37.1-1 6-6.2 10.4-12.2 10.4h-16.5c-3.6 10.1-9 19.4-15.9 27.4l8.2 14.3c3 5.2 1.9 11.9-2.8 15.7-9.5 7.9-20.4 14.2-32.1 18.6-5.7 2.1-12.1-.1-15.1-5.4l-8.2-14.3c-10.4 1.9-21.2 1.9-31.7 0zM501.6 431c38.5 29.6 82.4-14.3 52.8-52.8-38.5-29.6-82.4 14.3-52.8 52.8z\"/></svg>";
-static const char data_14[] =
+static const char data_22[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M416 192c0-88.4-93.1-160-208-160S0 103.6 0 192c0 34.3 14.1 65.9 38 92-13.4 30.2-35.5 54.2-35.8 54.5-2.2 2.3-2.8 5.7-1.5 8.7S4.8 352 8 352c36.6 0 66.9-12.3 88.7-25 32.2 15.7 70.3 25 111.3 25 114.9 0 208-71.6 208-160zm122 220c23.9-26 38-57.7 38-92 0-66.9-53.5-124.2-129.3-148.1.9 6.6 1.3 13.3 1.3 20.1 0 105.9-107.7 192-240 192-10.8 0-21.3-.8-31.7-1.9C207.8 439.6 281.8 480 368 480c41 0 79.1-9.2 111.3-25 21.8 12.7 52.1 25 88.7 25 3.2 0 6.1-1.9 7.3-4.8 1.3-2.9.7-6.3-1.5-8.7-.3-.3-22.4-24.2-35.8-54.5z\"/></svg>";
-static const char data_15[] =
+static const char data_23[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M12 7V12L14.5 13.5M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_16[] =
+static const char data_24[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"icon icon-tabler icon-tabler-device-sd-card\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" stroke-width=\"2\" stroke=\"currentColor\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n"
+    "  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/>\n"
+    "  <path d=\"M7 21h10a2 2 0 0 0 2 -2v-14a2 2 0 0 0 -2 -2h-6.172a2 2 0 0 0 -1.414 .586l-3.828 3.828a2 2 0 0 0 -.586 1.414v10.172a2 2 0 0 0 2 2z\" />\n"
+    "  <path d=\"M13 6v2\" />\n"
+    "  <path d=\"M16 6v2\" />\n"
+    "  <path d=\"M10 7v1\" />\n"
+    "</svg>\n"
+    "\n"
+    "\n";
+static const char data_25[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M502.3 190.8c3.9-3.1 9.7-.2 9.7 4.7V400c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V195.6c0-5 5.7-7.8 9.7-4.7 22.4 17.4 52.1 39.5 154.1 113.6 21.1 15.4 56.7 47.8 92.2 47.6 35.7.3 72-32.8 92.3-47.6 102-74.1 131.6-96.3 154-113.7zM256 320c23.2.4 56.6-29.2 73.4-41.4 132.7-96.3 142.8-104.7 173.4-128.7 5.8-4.5 9.2-11.5 9.2-18.9v-19c0-26.5-21.5-48-48-48H48C21.5 64 0 85.5 0 112v19c0 7.4 3.4 14.3 9.2 18.9 30.6 23.9 40.7 32.4 173.4 128.7 16.8 12.2 50.2 41.8 73.4 41.4z\"/></svg>";
-static const char data_17[] =
+static const char data_26[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M256 32C114.52 32 0 146.496 0 288v48a32 32 0 0 0 17.689 28.622l14.383 7.191C34.083 431.903 83.421 480 144 480h24c13.255 0 24-10.745 24-24V280c0-13.255-10.745-24-24-24h-24c-31.342 0-59.671 12.879-80 33.627V288c0-105.869 86.131-192 192-192s192 86.131 192 192v1.627C427.671 268.879 399.342 256 368 256h-24c-13.255 0-24 10.745-24 24v176c0 13.255 10.745 24 24 24h24c60.579 0 109.917-48.098 111.928-108.187l14.382-7.191A32 32 0 0 0 512 336v-48c0-141.479-114.496-256-256-256z\"/></svg>";
-static const char data_18[] =
+static const char data_27[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M280.37 148.26L96 300.11V464a16 16 0 0 0 16 16l112.06-.29a16 16 0 0 0 15.92-16V368a16 16 0 0 1 16-16h64a16 16 0 0 1 16 16v95.64a16 16 0 0 0 16 16.05L464 480a16 16 0 0 0 16-16V300L295.67 148.26a12.19 12.19 0 0 0-15.3 0zM571.6 251.47L488 182.56V44.05a12 12 0 0 0-12-12h-56a12 12 0 0 0-12 12v72.61L318.47 43a48 48 0 0 0-61 0L4.34 251.47a12 12 0 0 0-1.6 16.9l25.5 31A12 12 0 0 0 45.15 301l235.22-193.74a12.19 12.19 0 0 1 15.3 0L530.9 301a12 12 0 0 0 16.9-1.6l25.5-31a12 12 0 0 0-1.7-16.93z\"/></svg>";
-static const char data_19[] =
+static const char data_28[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
+    "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
+    "<path d=\"M19 12C19 15.866 15.866 19 12 19M19 12C19 8.13401 15.866 5 12 5M19 12H21M12 19C8.13401 19 5 15.866 5 12M12 19V21M5 12C5 8.13401 8.13401 5 12 5M5 12H3M12 5V3M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
+    "</svg>";
+static const char data_29[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M288 0c-69.59 0-126 56.41-126 126 0 56.26 82.35 158.8 113.9 196.02 6.39 7.54 17.82 7.54 24.2 0C331.65 284.8 414 182.26 414 126 414 56.41 357.59 0 288 0zm0 168c-23.2 0-42-18.8-42-42s18.8-42 42-42 42 18.8 42 42-18.8 42-42 42zM20.12 215.95A32.006 32.006 0 0 0 0 245.66v250.32c0 11.32 11.43 19.06 21.94 14.86L160 448V214.92c-8.84-15.98-16.07-31.54-21.25-46.42L20.12 215.95zM288 359.67c-14.07 0-27.38-6.18-36.51-16.96-19.66-23.2-40.57-49.62-59.49-76.72v182l192 64V266c-18.92 27.09-39.82 53.52-59.49 76.72-9.13 10.77-22.44 16.95-36.51 16.95zm266.06-198.51L416 224v288l139.88-55.95A31.996 31.996 0 0 0 576 426.34V176.02c0-11.32-11.43-19.06-21.94-14.86z\"/></svg>";
-static const char data_20[] =
+static const char data_30[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
+    "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M640 264v-16c0-8.84-7.16-16-16-16H344v-40h72c17.67 0 32-14.33 32-32V32c0-17.67-14.33-32-32-32H224c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h72v40H16c-8.84 0-16 7.16-16 16v16c0 8.84 7.16 16 16 16h104v40H64c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h160c17.67 0 32-14.33 32-32V352c0-17.67-14.33-32-32-32h-56v-40h304v40h-56c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h160c17.67 0 32-14.33 32-32V352c0-17.67-14.33-32-32-32h-56v-40h104c8.84 0 16-7.16 16-16zM256 128V64h128v64H256zm-64 320H96v-64h96v64zm352 0h-96v-64h96v64z\"/></svg>";
+static const char data_31[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"#000000\" class=\"bi bi-people-fill\">\n"
     "  <path d=\"M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1H7zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6z\"/>\n"
     "  <path fill-rule=\"evenodd\" d=\"M5.216 14A2.238 2.238 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.325 6.325 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1h4.216z\"/>\n"
     "  <path d=\"M4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z\"/>\n"
     "</svg>";
-static const char data_21[] =
+static const char data_32[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M400 54.1c63 45 104 118.6 104 201.9 0 136.8-110.8 247.7-247.5 248C120 504.3 8.2 393 8 256.4 7.9 173.1 48.9 99.3 111.8 54.2c11.7-8.3 28-4.8 35 7.7L162.6 90c5.9 10.5 3.1 23.8-6.6 31-41.5 30.8-68 79.6-68 134.9-.1 92.3 74.5 168.1 168 168.1 91.6 0 168.6-74.2 168-169.1-.3-51.8-24.7-101.8-68.1-134-9.7-7.2-12.4-20.5-6.5-30.9l15.8-28.1c7-12.4 23.2-16.1 34.8-7.8zM296 264V24c0-13.3-10.7-24-24-24h-32c-13.3 0-24 10.7-24 24v240c0 13.3 10.7 24 24 24h32c13.3 0 24-10.7 24-24z\"/></svg>";
-static const char data_22[] =
+static const char data_33[] =
+    "<svg height=\"800px\" width=\"800px\" version=\"1.1\" id=\"Capa_1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 265.523 265.523\" xml:space=\"preserve\">\n"
+    "  <path style=\"fill:#000002;\" d=\"M200.865,212.808H64.882c-12.407,0-22.5-10.093-22.5-22.5V74.917\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-12.407,10.093-22.5,22.5-22.5h135.982c12.407,0,22.5,10.093,22.5,22.5v115.392\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C223.365,202.715,213.272,212.808,200.865,212.808z M64.882,67.417c-4.135,0-7.5,3.364-7.5,7.5v115.392\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0,4.136,3.365,7.5,7.5,7.5h135.982c4.135,0,7.5-3.364,7.5-7.5V74.917c0-4.136-3.365-7.5-7.5-7.5H64.882z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M76.856,66.571c-4.142,0-7.5-3.358-7.5-7.5V16.912\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159C84.356,63.213,80.998,66.571,76.856,66.571z\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M114.201,66.571c-4.142,0-7.5-3.358-7.5-7.5V16.912\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C121.701,63.213,118.343,66.571,114.201,66.571z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M151.547,66.571c-4.142,0-7.5-3.358-7.5-7.5V16.912\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C159.047,63.213,155.689,66.571,151.547,66.571z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M188.891,66.571c-4.142,0-7.5-3.358-7.5-7.5V16.912\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C196.391,63.213,193.033,66.571,188.891,66.571z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M258.023,84.094h-42.158c-4.142,0-7.5-3.358-7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5h42.158c4.142,0,7.5,3.358,7.5,7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C265.523,80.736,262.165,84.094,258.023,84.094z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M258.023,121.44h-42.158c-4.142,0-7.5-3.358-7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5h42.158c4.142,0,7.5,3.358,7.5,7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C265.523,118.082,262.165,121.44,258.023,121.44z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M258.023,158.785h-42.158c-4.142,0-7.5-3.358-7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5h42.158c4.142,0,7.5,3.358,7.5,7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C265.523,155.427,262.165,158.785,258.023,158.785z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M258.023,196.129h-42.158c-4.142,0-7.5-3.358-7.5-7.5s3.358-7.5,7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011h42.158c4.142,0,7.5,3.358,7.5,7.5S262.165,196.129,258.023,196.129z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M49.659,84.094H7.5c-4.142,0-7.5-3.358-7.5-7.5c0-4.142,3.358-7.5,7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011h42.159c4.142,0,7.5,3.358,7.5,7.5C57.159,80.736,53.801,84.094,49.659,84.094z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M49.659,121.44H7.5c-4.142,0-7.5-3.358-7.5-7.5c0-4.142,3.358-7.5,7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011h42.159c4.142,0,7.5,3.358,7.5,7.5C57.159,118.082,53.801,121.44,49.659,121.44z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M49.659,158.785H7.5c-4.142,0-7.5-3.358-7.5-7.5c0-4.142,3.358-7.5,7.5-7.5\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011h42.159c4.142,0,7.5,3.358,7.5,7.5C57.159,155.427,53.801,158.785,49.659,158.785z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M49.659,196.129H7.5c-4.142,0-7.5-3.358-7.5-7.5s3.358-7.5,7.5-7.5h42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c4.142,0,7.5,3.358,7.5,7.5S53.801,196.129,49.659,196.129z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M76.856,256.111c-4.142,0-7.5-3.358-7.5-7.5v-42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C84.356,252.753,80.998,256.111,76.856,256.111z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M114.201,256.111c-4.142,0-7.5-3.358-7.5-7.5v-42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C121.701,252.753,118.343,256.111,114.201,256.111z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M151.547,256.111c-4.142,0-7.5-3.358-7.5-7.5v-42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C159.047,252.753,155.689,256.111,151.547,256.111z\"/>\n"
+    "  <path style=\"fill:#000002;\" d=\"M188.891,256.111c-4.142,0-7.5-3.358-7.5-7.5v-42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
+    "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C196.391,252.753,193.033,256.111,188.891,256.111z\"/>\n"
+    "</svg>\n";
+static const char data_34[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><path d=\"M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z\"/></svg>\n";
-static const char data_23[] =
+static const char data_35[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><circle cx=\"12\" cy=\"12\" r=\"5\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\"/><rect x=\"11\" y=\"19\" width=\"2\" height=\"4\" rx=\"1\"/><rect x=\"1\" y=\"11\" width=\"4\" height=\"2\" rx=\"1\"/><rect x=\"19\" y=\"11\" width=\"4\" height=\"2\" rx=\"1\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(45 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(135 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(225 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(315 12 12)\"/></svg>\n";
-static const char data_24[] =
+static const char data_36[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><path fill-rule=\"evenodd\" d=\"M12 5C6.5 5 2.4 9.2 1 12c1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/></svg>\n";
-static const char data_25[] =
+static const char data_37[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M128 352H32c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32zm-24-80h192v48h48v-48h192v48h48v-57.59c0-21.17-17.23-38.41-38.41-38.41H344v-64h40c17.67 0 32-14.33 32-32V32c0-17.67-14.33-32-32-32H256c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h40v64H94.41C73.23 224 56 241.23 56 262.41V320h48v-48zm264 80h-96c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32zm240 0h-96c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32z\"/></svg>";
-static const char data_26[] =
+static const char data_38[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M501.1 395.7L384 278.6c-23.1-23.1-57.6-27.6-85.4-13.9L192 158.1V96L64 0 0 64l96 128h62.1l106.6 106.6c-13.6 27.8-9.2 62.3 13.9 85.4l117.1 117.1c14.6 14.6 38.2 14.6 52.7 0l52.7-52.7c14.5-14.6 14.5-38.2 0-52.7zM331.7 225c28.3 0 54.9 11 74.9 31l19.4 19.4c15.8-6.9 30.8-16.5 43.8-29.5 37.1-37.1 49.7-89.3 37.9-136.7-2.2-9-13.5-12.1-20.1-5.5l-74.4 74.4-67.9-11.3L334 98.9l74.4-74.4c6.6-6.6 3.4-17.9-5.7-20.2-47.4-11.7-99.6.9-136.6 37.9-28.5 28.5-41.9 66.1-41.2 103.6l82.1 82.1c8.1-1.9 16.5-2.9 24.7-2.9zm-103.9 82l-56.7-56.7L18.7 402.8c-25 25-25 65.5 0 90.5s65.5 25 90.5 0l123.6-123.6c-7.6-19.9-9.9-41.6-5-62.7zM64 472c-13.2 0-24-10.8-24-24 0-13.3 10.7-24 24-24s24 10.7 24 24c0 13.2-10.7 24-24 24z\"/></svg>";
-static const char data_27[] =
+static const char data_39[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M16.2429 5.75732C18.586 8.10047 18.586 11.8995 16.2429 14.2426M7.75758 14.2426C5.41443 11.8995 5.41443 8.10047 7.75758 5.75732M4.92893 17.0711C1.02369 13.1658 1.02369 6.8342 4.92893 2.92896M19.0715 2.92896C22.9768 6.8342 22.9768 13.1658 19.0715 17.0711M12.0002 12C13.1048 12 14.0002 11.1046 14.0002 10C14.0002 8.89543 13.1048 8 12.0002 8C10.8957 8 10.0002 8.89543 10.0002 10C10.0002 11.1046 10.8957 12 12.0002 12ZM12.0002 12V21\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
+static const char data_40[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
+    "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97zM461.64 256l45.64-45.64c6.3-6.3 6.3-16.52 0-22.82l-22.82-22.82c-6.3-6.3-16.52-6.3-22.82 0L416 210.36l-45.64-45.64c-6.3-6.3-16.52-6.3-22.82 0l-22.82 22.82c-6.3 6.3-6.3 16.52 0 22.82L370.36 256l-45.63 45.63c-6.3 6.3-6.3 16.52 0 22.82l22.82 22.82c6.3 6.3 16.52 6.3 22.82 0L416 301.64l45.64 45.64c6.3 6.3 16.52 6.3 22.82 0l22.82-22.82c6.3-6.3 6.3-16.52 0-22.82L461.64 256z\"/></svg>";
+static const char data_41[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
+    "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97zm233.32-51.08c-11.17-7.33-26.18-4.24-33.51 6.95-7.34 11.17-4.22 26.18 6.95 33.51 66.27 43.49 105.82 116.6 105.82 195.58 0 78.98-39.55 152.09-105.82 195.58-11.17 7.32-14.29 22.34-6.95 33.5 7.04 10.71 21.93 14.56 33.51 6.95C528.27 439.58 576 351.33 576 256S528.27 72.43 448.35 19.97zM480 256c0-63.53-32.06-121.94-85.77-156.24-11.19-7.14-26.03-3.82-33.12 7.46s-3.78 26.21 7.41 33.36C408.27 165.97 432 209.11 432 256s-23.73 90.03-63.48 115.42c-11.19 7.14-14.5 22.07-7.41 33.36 6.51 10.36 21.12 15.14 33.12 7.46C447.94 377.94 480 319.54 480 256zm-141.77-76.87c-11.58-6.33-26.19-2.16-32.61 9.45-6.39 11.61-2.16 26.2 9.45 32.61C327.98 228.28 336 241.63 336 256c0 14.38-8.02 27.72-20.92 34.81-11.61 6.41-15.84 21-9.45 32.61 6.43 11.66 21.05 15.8 32.61 9.45 28.23-15.55 45.77-45 45.77-76.88s-17.54-61.32-45.78-76.86z\"/></svg>";
+static const char data_42[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
+    "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
+    "<path d=\"M1.33309 8.07433C0.92156 8.44266 0.886539 9.07485 1.25487 9.48638C1.62319 9.89791 2.25539 9.93293 2.66691 9.5646L1.33309 8.07433ZM21.3331 9.5646C21.7446 9.93293 22.3768 9.89791 22.7451 9.48638C23.1135 9.07485 23.0784 8.44266 22.6669 8.07433L21.3331 9.5646ZM12 19C11.4477 19 11 19.4477 11 20C11 20.5523 11.4477 21 12 21V19ZM12.01 21C12.5623 21 13.01 20.5523 13.01 20C13.01 19.4477 12.5623 19 12.01 19V21ZM14.6905 17.04C15.099 17.4116 15.7315 17.3817 16.1031 16.9732C16.4748 16.5646 16.4448 15.9322 16.0363 15.5605L14.6905 17.04ZM18.0539 13.3403C18.4624 13.7119 19.0949 13.682 19.4665 13.2734C19.8381 12.8649 19.8082 12.2324 19.3997 11.8608L18.0539 13.3403ZM7.96372 15.5605C7.55517 15.9322 7.52524 16.5646 7.89687 16.9732C8.2685 17.3817 8.90095 17.4116 9.3095 17.04L7.96372 15.5605ZM4.60034 11.8608C4.19179 12.2324 4.16185 12.8649 4.53348 13.2734C4.90511 13.682 5.53756 13.7119 5.94611 13.3403L4.60034 11.8608ZM2.66691 9.5646C5.14444 7.34716 8.41371 6 12 6V4C7.90275 4 4.16312 5.54138 1.33309 8.07433L2.66691 9.5646ZM12 6C15.5863 6 18.8556 7.34716 21.3331 9.5646L22.6669 8.07433C19.8369 5.54138 16.0972 4 12 4V6ZM12 21H12.01V19H12V21ZM12 16C13.0367 16 13.9793 16.3931 14.6905 17.04L16.0363 15.5605C14.9713 14.5918 13.5536 14 12 14V16ZM12 11C14.3319 11 16.4546 11.8855 18.0539 13.3403L19.3997 11.8608C17.4466 10.0842 14.8487 9 12 9V11ZM9.3095 17.04C10.0207 16.3931 10.9633 16 12 16V14C10.4464 14 9.02872 14.5918 7.96372 15.5605L9.3095 17.04ZM5.94611 13.3403C7.54544 11.8855 9.66815 11 12 11V9C9.15127 9 6.55344 10.0842 4.60034 11.8608L5.94611 13.3403Z\" fill=\"#000000\"/>\015\n"
+    "</svg>";
 
 const ui_bundle_entry_t ui_bundle[] = {
-    {"ui/globals.xml", data_0, 1948},
-    {"ui/menu_tile.xml", data_1, 775},
-    {"ui/node_entry.xml", data_2, 535},
-    {"ui/screen_boot.xml", data_3, 516},
-    {"ui/screen_clock.xml", data_4, 856},
-    {"ui/screen_generic.xml", data_5, 530},
-    {"ui/screen_menu.xml", data_6, 1490},
-    {"ui/screen_nodes.xml", data_7, 593},
-    {"ui/screen_settings.xml", data_8, 831},
-    {"ui/status_bar.xml", data_9, 1212},
-    {"assets/angle-left.svg", data_10, 434},
-    {"assets/apps.svg", data_11, 1438},
-    {"assets/chart-bar.svg", data_12, 905},
-    {"assets/cogs.svg", data_13, 2630},
-    {"assets/comments.svg", data_14, 744},
-    {"assets/dazzle-clock.svg", data_15, 455},
-    {"assets/envelope.svg", data_16, 707},
-    {"assets/headphones.svg", data_17, 711},
-    {"assets/home.svg", data_18, 730},
-    {"assets/map-marked.svg", data_19, 890},
-    {"assets/people.svg", data_20, 547},
-    {"assets/power-off.svg", data_21, 706},
-    {"assets/scheme-dark.svg", data_22, 151},
-    {"assets/scheme-light.svg", data_23, 618},
-    {"assets/scheme-red.svg", data_24, 256},
-    {"assets/sitemap.svg", data_25, 827},
-    {"assets/tools.svg", data_26, 934},
-    {"assets/tower-broadcast.svg", data_27, 751},
+    {"ui/card_header.xml", data_0, 705},
+    {"ui/dash_card.xml", data_1, 335},
+    {"ui/dash_panel.xml", data_2, 254},
+    {"ui/globals.xml", data_3, 3845},
+    {"ui/info_row.xml", data_4, 622},
+    {"ui/menu_tile.xml", data_5, 775},
+    {"ui/node_entry.xml", data_6, 535},
+    {"ui/screen_boot.xml", data_7, 516},
+    {"ui/screen_clock.xml", data_8, 856},
+    {"ui/screen_dashboard.xml", data_9, 14185},
+    {"ui/screen_generic.xml", data_10, 530},
+    {"ui/screen_menu.xml", data_11, 1490},
+    {"ui/screen_nodes.xml", data_12, 593},
+    {"ui/screen_settings.xml", data_13, 831},
+    {"ui/status_bar.xml", data_14, 1212},
+    {"ui/status_dot.xml", data_15, 444},
+    {"assets/angle-left.svg", data_16, 434},
+    {"assets/apps.svg", data_17, 1438},
+    {"assets/bell.svg", data_18, 985},
+    {"assets/bell-slash.svg", data_19, 798},
+    {"assets/chart-bar.svg", data_20, 905},
+    {"assets/cogs.svg", data_21, 2630},
+    {"assets/comments.svg", data_22, 744},
+    {"assets/dazzle-clock.svg", data_23, 455},
+    {"assets/device-sd-card.svg", data_24, 511},
+    {"assets/envelope.svg", data_25, 707},
+    {"assets/headphones.svg", data_26, 711},
+    {"assets/home.svg", data_27, 730},
+    {"assets/location-crosshairs.svg", data_28, 593},
+    {"assets/map-marked.svg", data_29, 890},
+    {"assets/network-wired.svg", data_30, 787},
+    {"assets/people.svg", data_31, 547},
+    {"assets/power-off.svg", data_32, 706},
+    {"assets/ram-memory.svg", data_33, 4426},
+    {"assets/scheme-dark.svg", data_34, 151},
+    {"assets/scheme-light.svg", data_35, 618},
+    {"assets/scheme-red.svg", data_36, 256},
+    {"assets/sitemap.svg", data_37, 827},
+    {"assets/tools.svg", data_38, 934},
+    {"assets/tower-broadcast.svg", data_39, 751},
+    {"assets/volume-mute.svg", data_40, 782},
+    {"assets/volume-up.svg", data_41, 1223},
+    {"assets/wifi.svg", data_42, 1806},
 };
-const unsigned int ui_bundle_count = 28;
+const unsigned int ui_bundle_count = 43;

@@ -19,5 +19,23 @@
     <style name="plain" bg_opa="0" border_width="0" text_color="#text"/>
     <style name="flat_button" bg_opa="0" border_width="0" shadow_width="0" pad_all="4"/>
     <style name="row" bg_color="#raised" bg_opa="255" text_color="#text" radius="#radius" border_width="0" shadow_width="0" pad_left="#pad" pad_right="#pad" pad_column="#gap"/>
+    <!-- dashboard cards: content rows, chips, status dots, toggles, gauges and the RSSI chart -->
+    <style name="card" bg_color="#raised" bg_opa="255" text_color="#text" radius="#radius" border_width="1" border_color="#border_strong" shadow_width="0" pad_all="10" pad_row="4" pad_column="8"/>
+    <style name="card_pressed" bg_color="#selected" text_color="#text"/>
+    <style name="box" bg_opa="0" border_width="0" radius="0" pad_all="0" pad_row="4" pad_column="8" text_color="#text"/>
+    <style name="chip" bg_color="#accent_tint" bg_opa="255" text_color="#accent" radius="8" pad_left="8" pad_right="8" pad_top="2" pad_bottom="2"/>
+    <style name="dot" bg_color="#offline" bg_opa="255" radius="32767" border_width="0" pad_all="0"/>
+    <style name="dot_ok" bg_color="#online"/>
+    <style name="dot_warn" bg_color="#warning"/>
+    <style name="toggle" bg_color="#inset" bg_opa="255" text_color="#text_muted" radius="8" border_width="1" border_color="#border_strong" shadow_width="0" pad_all="6" pad_column="6"/>
+    <style name="toggle_on" bg_color="#accent_tint" text_color="#accent" border_color="#accent"/>
+    <style name="toggle_icon_on" image_recolor="#accent"/>
+    <style name="gauge" bg_color="#inset" bg_opa="255" radius="3"/>
+    <style name="gauge_fill" bg_color="#accent" bg_opa="255" radius="3"/>
+    <style name="plot" bg_color="#inset" bg_opa="255" radius="8" border_width="0" pad_all="4" pad_column="2" line_color="#border_strong"/>
+    <style name="plot_bars" radius="1"/>
+    <style name="overlay" bg_color="#ground" bg_opa="245" text_color="#text" radius="0" border_width="0" shadow_width="0" pad_row="#gap"/>
+    <style name="dash_grid" layout="grid" grid_column_dsc_array="fr(11) fr(14) fr(10)" grid_row_dsc_array="fr(1)" pad_all="12" pad_column="12"/>
+    <style name="dash_column" bg_opa="0" border_width="0" radius="0" pad_all="0" pad_row="12" text_color="#text"/>
   </styles>
 </globals>

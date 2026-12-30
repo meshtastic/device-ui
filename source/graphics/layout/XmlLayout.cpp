@@ -128,6 +128,7 @@ void XmlLayout::registerFonts(void)
         fonts[i] = ttf ? ttf->get(px[i]) : fallback[i];
         lv_xml_register_font(NULL, names[i], fonts[i]);
     }
+    lv_xml_register_font(NULL, "font_display", ttf ? ttf->get(tokens.fontDisplayPx) : &ui_font_montserrat_20);
 }
 
 void XmlLayout::registerIcons(const char *xml)

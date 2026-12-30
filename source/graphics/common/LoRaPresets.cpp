@@ -48,11 +48,54 @@ LoRaPresets::RegionInfo LoRaPresets::regionInfo[] = {
     {"ITU2_125CM", 220.0f, 225.0f, meshtastic_Config_LoRaConfig_ModemPreset_NARROW_SLOW}};
 
 LoRaPresets::ModemPreset LoRaPresets::modemPreset[] = {
-    {"LongFast", "250", .250f},     {"LongSlow", "125", .125f},     {"VLongSlow", "62.5", .0625f}, {"MediumSlow", "250", .250f},
-    {"MediumFast", "250", .250f},   {"ShortSlow", "250", .250f},    {"ShortFast", "250", .250f},   {"LongMod", "125", .125f},
-    {"ShortTurbo", "500", .500f},   {"LongTurbo", "500", .500f},    {"LiteFast", "125", .125f},    {"LiteSlow", "125", .125f},
-    {"NarrowFast", "62.5", .0625f}, {"NarrowSlow", "62.5", .0625f}, {"TinyFast", "20", .20f},      {"TinySlow", "20", .20f},
-    {"MediumTurbo", "500", .500f}};
+    {"LongFast", "250", .250f, 11, 5},    {"LongSlow", "125", .125f, 12, 8},    {"VLongSlow", "62.5", .0625f, 12, 8},
+    {"MediumSlow", "250", .250f, 10, 5},  {"MediumFast", "250", .250f, 9, 5},   {"ShortSlow", "250", .250f, 8, 5},
+    {"ShortFast", "250", .250f, 7, 5},    {"LongMod", "125", .125f, 11, 8},     {"ShortTurbo", "500", .500f, 7, 5},
+    {"LongTurbo", "500", .500f, 11, 8},   {"LiteFast", "125", .125f, 9, 5},     {"LiteSlow", "125", .125f, 10, 5},
+    {"NarrowFast", "62.5", .0625f, 7, 6}, {"NarrowSlow", "62.5", .0625f, 8, 6}, {"TinyFast", "20", .20f, 7, 5},
+    {"TinySlow", "20", .20f, 8, 6},       {"MediumTurbo", "500", .500f, 9, 5}};
+
+uint8_t LoRaPresets::getSpreadFactor(meshtastic_Config_LoRaConfig_ModemPreset preset)
+{
+    auto index = static_cast<std::size_t>(preset);
+    return index < std::size(modemPreset) ? modemPreset[index].sf : modemPreset[0].sf;
+}
+
+uint8_t LoRaPresets::getCodingRate(meshtastic_Config_LoRaConfig_ModemPreset preset)
+{
+    auto index = static_cast<std::size_t>(preset);
+    return index < std::size(modemPreset) ? modemPreset[index].cr : modemPreset[0].cr;
+}
+
+float LoRaPresets::bandwidthCodeToKHz(uint16_t code)
+{
+    switch (code) {
+    case 8:
+        return 7.8f;
+    case 10:
+        return 10.4f;
+    case 16:
+        return 15.6f;
+    case 21:
+        return 20.8f;
+    case 31:
+        return 31.25f;
+    case 42:
+        return 41.7f;
+    case 62:
+        return 62.5f;
+    case 200:
+        return 203.125f;
+    case 400:
+        return 406.25f;
+    case 800:
+        return 812.5f;
+    case 1600:
+        return 1625.0f;
+    default:
+        return (float)code;
+    }
+}
 
 const char *LoRaPresets::loRaRegionToString(meshtastic_Config_LoRaConfig_RegionCode region)
 {

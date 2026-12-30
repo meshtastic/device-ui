@@ -19,6 +19,7 @@ struct LayoutMetrics {
     int32_t fontNormalPx;
     int32_t fontLargePx;
     int32_t fontHugePx;
+    int32_t fontDisplayPx; // headline values on dashboards
 
     static const LayoutMetrics &forClass(SizeClass c);
 };

@@ -16,7 +16,7 @@ class TtfFontProvider;
  * - Image names of the form "svg:<asset>@<px>" are rasterised from "assets/<asset>.svg" at <px> as recolourable
  *   A8 icons (SvgIconCache) and registered under that name.
  * - Colour roles of the active ColorPalette (#ground, #accent, ...) and LayoutMetrics (#pad, #gap, #radius,
- *   #status_h) are registered as consts, fonts as font_small/normal/large/huge
+ *   #status_h) are registered as consts, fonts as font_small/normal/large/huge/display
  *   (TrueType from the first readable `fontFiles` entry, else the built-in bitmap fonts), and all model subjects
  *   under their UIModel names.
  */

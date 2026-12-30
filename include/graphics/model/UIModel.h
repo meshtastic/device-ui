@@ -46,6 +46,65 @@ class UIModel
     StringSubject channelName[maxChannels] = {StringSubject(16), StringSubject(16), StringSubject(16), StringSubject(16),
                                               StringSubject(16), StringSubject(16), StringSubject(16), StringSubject(16)};
 
+    // dashboard: clock, messages
+    StringSubject uptimeText{32};     // "3d 04:12:05"
+    StringSubject msgReadText{16};    // "15"
+    lv_subject_t *bannerOn = nullptr; // 0/1
+    lv_subject_t *soundOn = nullptr;  // 0/1
+    StringSubject bannerStateText{32};
+    StringSubject soundStateText{32};
+
+    // dashboard: own node
+    StringSubject ownIdText{16};   // "!a1b2c3d4"
+    StringSubject ownRoleText{32}; // "Client"
+    StringSubject ownHwText{32};   // "THINKNODE_M5"
+    StringSubject ownFwText{32};
+    StringSubject shareUrl{384}; // contact URL for the QR code, empty while unknown
+
+    // dashboard: radio
+    StringSubject radioFreqText{16};
+    StringSubject radioRegionText{24};
+    StringSubject radioPresetText{24};
+    StringSubject radioSfText{16};
+    StringSubject radioBwText{24};
+    StringSubject radioCrText{16};
+    StringSubject radioPowerText{24};
+    lv_subject_t *radioPower = nullptr; // dBm
+    StringSubject radioRssiText{16};
+    StringSubject radioSnrText{16};
+    lv_subject_t *radioRssi = nullptr; // dBm, -130 while nothing was received
+    lv_subject_t *radioSnr = nullptr;  // dB, -20 while nothing was received
+    StringSubject radioAgeText{32};    // "12 s ago"
+    StringSubject radioUtilText{48};   // "ChUtil 4.2%  Air TX 0.8%"
+
+    // dashboard: position; state 0 = off, 1 = searching, 2 = position known
+    lv_subject_t *gpsState = nullptr;
+    StringSubject gpsStatusText{40};
+    StringSubject gpsLatText{32};
+    StringSubject gpsLonText{32};
+    StringSubject gpsAltText{32};
+
+    // dashboard: network; state 0 = off, 1 = not connected, 2 = connected
+    lv_subject_t *wifiState = nullptr;
+    StringSubject wifiStatusText{40};
+    StringSubject wifiIpText{24};
+    StringSubject wifiRssiText{56};
+    lv_subject_t *mqttState = nullptr;
+    StringSubject mqttStatusText{32};
+    StringSubject mqttRootText{48};
+    StringSubject mqttServerText{72};
+
+    // dashboard: storage and memory
+    StringSubject storageText{96};
+    StringSubject storageDirsText{128};
+    lv_subject_t *heapPct = nullptr; // used, 0..100
+    lv_subject_t *lvglPct = nullptr; // used, 0..100
+    StringSubject heapText{48};
+    StringSubject lvglText{48};
+
+    // bound where a component has no subject of its own
+    StringSubject blankText{4};
+
     void init(void);
     bool isInitialised(void) const { return nodesOnline != nullptr; }
 

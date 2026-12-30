@@ -29,6 +29,7 @@
 #endif
 #if defined(VIEW_LARGE)
 #define LV_USE_XML 1
+#define LV_USE_CHART 1
 #define LV_USE_MATRIX 1
 #define LV_USE_VECTOR_GRAPHIC 1
 #define LV_USE_THORVG 1
@@ -1446,7 +1447,9 @@ static inline size_t esp_cache_get_line_size_by_addr(const void *addr)
 #define LV_USE_CANVAS 1
 
 /** Chart */
+#ifndef LV_USE_CHART
 #define LV_USE_CHART 0
+#endif
 
 /** Checkbox */
 #define LV_USE_CHECKBOX 1

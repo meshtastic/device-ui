@@ -23,20 +23,6 @@ class MenuPlugin : public GfxPlugin
 };
 
 /**
- * Dashboard - status tiles bound to the UI model; tiles navigate or emit toggle intents.
- */
-class DashboardPlugin : public GfxPlugin
-{
-  public:
-    enum class Toggle : uint32_t { Time = 0, LoRa, Bell, Location, Wlan, Mqtt, SdCard, Memory, Qr };
-    DashboardPlugin() : GfxPlugin(Route::Dashboard, "Dashboard") {}
-
-  protected:
-    const char *const *slotNames(size_t &count) const override;
-    void onAttach(void) override;
-};
-
-/**
  * Clock - big time display bound to the UI model.
  */
 class ClockPlugin : public GfxPlugin

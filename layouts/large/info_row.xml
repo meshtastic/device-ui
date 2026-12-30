@@ -1,0 +1,13 @@
+<!-- "label   value" line of a card; value is the name of a string subject. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="value" type="string" default="blank_text"/>
+    <prop name="title_width" type="string" default="92"/>
+  </api>
+  <view extends="lv_obj" width="100%" height="content" flex_flow="row" scrollable="false" clickable="false">
+    <style name="box"/>
+    <lv_label text="$title" width="$title_width" style_text_font="font_small" style_text_color="#text_muted"/>
+    <lv_label bind_text="$value" flex_grow="1" style_text_font="font_small"/>
+  </view>
+</component>

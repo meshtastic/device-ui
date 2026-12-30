@@ -1,0 +1,237 @@
+<!-- Dashboard: three grid columns of cards (own node, radio and messages, peripherals). Scrolls on displays
+     that are too small for all of it. Values are bound to UIModel subjects, the dashboard plugin finds the rest. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false" style_pad_row="0">
+    <style name="screen"/>
+    <status_bar title="Dashboard"/>
+    <lv_obj width="100%" flex_grow="1">
+      <style name="box"/>
+      <lv_obj width="100%" height="100%" style_min_height="500" scrollable="false" clickable="false">
+        <style name="box"/>
+        <style name="dash_grid"/>
+
+        <lv_obj flex_flow="column" scrollable="false" clickable="false" style_grid_cell_column_pos="0"
+                style_grid_cell_x_align="stretch" style_grid_cell_row_pos="0" style_grid_cell_y_align="stretch">
+          <style name="dash_column"/>
+
+          <dash_card name="dash_time">
+            <card_header title="Local time" icon="svg:dazzle-clock@24"/>
+            <lv_obj width="100%" height="content" flex_flow="row" style_flex_cross_place="end" scrollable="false"
+                    clickable="false">
+              <style name="box"/>
+              <lv_label bind_text="clock_time" style_text_font="font_display" style_text_color="#accent"/>
+              <lv_label bind_text="clock_seconds" style_text_color="#text_muted" style_pad_bottom="6"/>
+            </lv_obj>
+            <lv_label bind_text="date_text" style_text_font="font_small"/>
+            <info_row title="Uptime" value="uptime_text"/>
+          </dash_card>
+
+          <dash_card name="dash_node" flex_grow="1" style_pad_row="2">
+            <card_header title="My node" icon="svg:people@24">
+              <lv_label bind_text="nodes_online" bind_text-fmt="%d online" style_text_font="font_small"
+                        style_text_color="#text_muted"/>
+            </card_header>
+            <lv_obj width="100%" height="content" flex_flow="row" style_flex_cross_place="center" scrollable="false"
+                    clickable="false">
+              <style name="box"/>
+              <lv_label bind_text="own_short_name"><style name="chip"/></lv_label>
+              <lv_label bind_text="own_id_text" flex_grow="1" style_text_align="right" style_text_font="font_small"
+                        style_text_color="#text_muted"/>
+            </lv_obj>
+            <lv_label bind_text="own_long_name" width="100%"/>
+            <info_row title="Role" value="own_role_text"/>
+            <info_row title="Hardware" value="own_hw_text"/>
+            <info_row title="Firmware" value="own_fw_text"/>
+            <lv_button name="dash_qr_button" width="100%" flex_grow="1" style_min_height="96" style_pad_all="0">
+              <style name="flat_button"/>
+              <style name="tile_focused" selector="focus_key"/>
+              <lv_qrcode name="dash_qr" size="88" align="center"/>
+            </lv_button>
+          </dash_card>
+        </lv_obj>
+
+        <lv_obj flex_flow="column" scrollable="false" clickable="false" style_grid_cell_column_pos="1"
+                style_grid_cell_x_align="stretch" style_grid_cell_row_pos="0" style_grid_cell_y_align="stretch">
+          <style name="dash_column"/>
+
+          <dash_panel name="dash_radio" flex_grow="1">
+            <card_header title="Radio" icon="svg:tower-broadcast@24">
+              <lv_label bind_text="radio_age_text" style_text_font="font_small" style_text_color="#text_muted"/>
+            </card_header>
+            <lv_obj width="100%" height="content" flex_flow="row" style_flex_cross_place="end" scrollable="false"
+                    clickable="false">
+              <style name="box"/>
+              <lv_label bind_text="radio_freq_text" style_text_font="font_display"/>
+              <lv_label text="MHz" flex_grow="1" style_text_color="#text_muted" style_pad_bottom="6"/>
+              <lv_label bind_text="radio_region_text" style_text_color="#text_secondary" style_pad_bottom="6"/>
+            </lv_obj>
+            <lv_obj width="100%" height="content" flex_flow="row_wrap" scrollable="false" clickable="false">
+              <style name="box"/>
+              <lv_label bind_text="radio_preset_text" style_text_font="font_small"><style name="chip"/></lv_label>
+              <lv_label bind_text="radio_sf_text" style_text_font="font_small"><style name="chip"/></lv_label>
+              <lv_label bind_text="radio_bw_text" style_text_font="font_small"><style name="chip"/></lv_label>
+              <lv_label bind_text="radio_cr_text" style_text_font="font_small"><style name="chip"/></lv_label>
+            </lv_obj>
+            <lv_obj width="100%" height="content" flex_flow="row" style_flex_cross_place="center" scrollable="false"
+                    clickable="false">
+              <style name="box"/>
+              <lv_label text="TX power" style_text_font="font_small" style_text_color="#text_muted"/>
+              <lv_bar flex_grow="1" height="6" min_value="0" max_value="30" bind_value="radio_power" clickable="false">
+                <style name="gauge"/>
+                <style name="gauge_fill" selector="indicator"/>
+              </lv_bar>
+              <lv_label bind_text="radio_power_text" style_text_font="font_small"/>
+            </lv_obj>
+            <lv_obj width="100%" height="content" flex_flow="row" style_pad_column="16" scrollable="false"
+                    clickable="false">
+              <style name="box"/>
+              <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" clickable="false">
+                <style name="box"/>
+                <lv_label text="RSSI" style_text_font="font_small" style_text_color="#text_muted"/>
+                <lv_label bind_text="radio_rssi_text" style_text_font="font_large"/>
+                <lv_bar width="100%" height="6" min_value="-130" max_value="-40" bind_value="radio_rssi" clickable="false">
+                  <style name="gauge"/>
+                  <style name="gauge_fill" selector="indicator"/>
+                </lv_bar>
+              </lv_obj>
+              <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" clickable="false">
+                <style name="box"/>
+                <lv_label text="SNR" style_text_font="font_small" style_text_color="#text_muted"/>
+                <lv_label bind_text="radio_snr_text" style_text_font="font_large"/>
+                <lv_bar width="100%" height="6" min_value="-20" max_value="10" bind_value="radio_snr" clickable="false">
+                  <style name="gauge"/>
+                  <style name="gauge_fill" selector="indicator"/>
+                </lv_bar>
+              </lv_obj>
+            </lv_obj>
+            <lv_obj width="100%" height="content" flex_flow="row" style_pad_top="4" scrollable="false" clickable="false">
+              <style name="box"/>
+              <lv_label text="RSSI, 10 min" flex_grow="1" style_text_font="font_small" style_text_color="#text_muted"/>
+              <lv_label bind_text="radio_util_text" style_text_font="font_small" style_text_color="#text_muted"/>
+            </lv_obj>
+            <lv_chart name="dash_rssi_chart" width="100%" flex_grow="1" style_min_height="48" type="bar"
+                      hor_div_line_count="4" ver_div_line_count="0" clickable="false">
+              <style name="plot"/>
+              <style name="plot_bars" selector="items"/>
+            </lv_chart>
+          </dash_panel>
+
+          <lv_obj width="100%" height="content" flex_flow="row" style_pad_column="12" scrollable="false" clickable="false">
+            <style name="box"/>
+            <dash_card name="dash_messages" flex_grow="3" height="136">
+              <card_header title="Messages" icon="svg:envelope@24"/>
+              <lv_obj width="100%" flex_grow="1" flex_flow="row" style_flex_cross_place="end" scrollable="false"
+                      clickable="false">
+                <style name="box"/>
+                <lv_label bind_text="unread_messages" bind_text-fmt="%d" style_text_font="font_large"
+                          style_text_color="#accent"/>
+                <lv_label text="new" flex_grow="1" style_text_font="font_small" style_text_color="#text_muted"
+                          style_pad_bottom="3"/>
+                <lv_label bind_text="msg_read_text" style_text_font="font_large"/>
+                <lv_label text="read" style_text_font="font_small" style_text_color="#text_muted" style_pad_bottom="3"/>
+              </lv_obj>
+              <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" clickable="false">
+                <style name="box"/>
+                <lv_button name="dash_banner" flex_grow="1" height="content" flex_flow="row"
+                           style_flex_main_place="center" style_flex_cross_place="center">
+                  <style name="toggle"/>
+                  <style name="tile_focused" selector="focus_key"/>
+                  <bind_style name="toggle_on" subject="banner_on" ref_value="1"/>
+                  <lv_image src="svg:bell@20">
+                    <style name="toggle_icon_on"/>
+                    <bind_flag_if_eq subject="banner_on" flag="hidden" ref_value="0"/>
+                  </lv_image>
+                  <lv_image src="svg:bell-slash@20">
+                    <style name="icon_dim"/>
+                    <bind_flag_if_eq subject="banner_on" flag="hidden" ref_value="1"/>
+                  </lv_image>
+                  <lv_label bind_text="banner_state_text" style_text_font="font_small"/>
+                </lv_button>
+                <lv_button name="dash_sound" flex_grow="1" height="content" flex_flow="row"
+                           style_flex_main_place="center" style_flex_cross_place="center">
+                  <style name="toggle"/>
+                  <style name="tile_focused" selector="focus_key"/>
+                  <bind_style name="toggle_on" subject="sound_on" ref_value="1"/>
+                  <lv_image src="svg:volume-up@20">
+                    <style name="toggle_icon_on"/>
+                    <bind_flag_if_eq subject="sound_on" flag="hidden" ref_value="0"/>
+                  </lv_image>
+                  <lv_image src="svg:volume-mute@20">
+                    <style name="icon_dim"/>
+                    <bind_flag_if_eq subject="sound_on" flag="hidden" ref_value="1"/>
+                  </lv_image>
+                  <lv_label bind_text="sound_state_text" style_text_font="font_small"/>
+                </lv_button>
+              </lv_obj>
+            </dash_card>
+
+            <dash_card name="dash_memory" flex_grow="2" height="136" style_min_width="132">
+              <card_header title="Memory" icon="svg:ram-memory@24"/>
+              <info_row title="Heap" title_width="content" value="heap_text"/>
+              <lv_bar width="100%" height="6" bind_value="heap_pct" clickable="false">
+                <style name="gauge"/>
+                <style name="gauge_fill" selector="indicator"/>
+              </lv_bar>
+              <info_row title="LVGL" title_width="content" value="lvgl_text"/>
+              <lv_bar width="100%" height="6" bind_value="lvgl_pct" clickable="false">
+                <style name="gauge"/>
+                <style name="gauge_fill" selector="indicator"/>
+              </lv_bar>
+            </dash_card>
+          </lv_obj>
+        </lv_obj>
+
+        <lv_obj flex_flow="column" scrollable="false" clickable="false" style_grid_cell_column_pos="2"
+                style_grid_cell_x_align="stretch" style_grid_cell_row_pos="0" style_grid_cell_y_align="stretch">
+          <style name="dash_column"/>
+
+          <dash_card name="dash_gps">
+            <card_header title="GPS" icon="svg:location-crosshairs@24">
+              <lv_label bind_text="gps_status_text" style_text_font="font_small" style_text_color="#text_muted"/>
+              <status_dot subject="gps_state"/>
+            </card_header>
+            <lv_label bind_text="gps_lat_text"/>
+            <lv_label bind_text="gps_lon_text"/>
+            <info_row title="Height" value="gps_alt_text"/>
+          </dash_card>
+
+          <dash_panel name="dash_wifi">
+            <card_header title="WiFi" icon="svg:wifi@24">
+              <lv_label bind_text="wifi_status_text" style_text_font="font_small" style_text_color="#text_muted"/>
+              <status_dot subject="wifi_state"/>
+            </card_header>
+            <lv_label bind_text="wifi_ip_text"/>
+            <lv_label bind_text="wifi_rssi_text" width="100%" long_mode="dots" style_text_font="font_small"
+                      style_text_color="#text_muted"/>
+          </dash_panel>
+
+          <dash_panel name="dash_mqtt">
+            <card_header title="MQTT" icon="svg:network-wired@24">
+              <lv_label bind_text="mqtt_status_text" style_text_font="font_small" style_text_color="#text_muted"/>
+              <status_dot subject="mqtt_state"/>
+            </card_header>
+            <lv_label bind_text="mqtt_root_text" width="100%" long_mode="dots"/>
+            <lv_label bind_text="mqtt_server_text" width="100%" long_mode="dots" style_text_font="font_small"
+                      style_text_color="#text_muted"/>
+          </dash_panel>
+
+          <dash_card name="dash_storage" flex_grow="1">
+            <card_header title="SD card" icon="svg:device-sd-card@24"/>
+            <lv_label bind_text="storage_text" width="100%" style_text_font="font_small"/>
+            <lv_label bind_text="storage_dirs_text" width="100%" style_text_font="font_small"
+                      style_text_color="#accent"/>
+          </dash_card>
+        </lv_obj>
+      </lv_obj>
+    </lv_obj>
+
+    <!-- full screen QR code, opened from the small one; any tap or Enter closes it -->
+    <lv_button name="dash_qr_overlay" hidden="true" ignore_layout="true" width="100%" height="100%" flex_flow="column"
+               style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+      <style name="overlay"/>
+      <lv_label bind_text="own_long_name" style_text_font="font_large"/>
+      <lv_qrcode name="dash_qr_big" size="360"/>
+      <lv_label text="Scan with the Meshtastic app to add this node" style_text_color="#text_muted"/>
+    </lv_button>
+  </view>
+</component>

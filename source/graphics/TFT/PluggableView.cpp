@@ -2,7 +2,9 @@
 
 #if defined(MUI_PLUGGABLE)
 
+#include "graphics/common/HardwareModelNames.h"
 #include "graphics/common/LoRaPresets.h"
+#include "graphics/common/Ringtones.h"
 #include "graphics/common/ViewController.h"
 #include "graphics/driver/DisplayDriver.h"
 #include "graphics/driver/DisplayDriverFactory.h"
@@ -11,11 +13,14 @@
 #include "graphics/layout/EezLayout.h"
 #include "graphics/layout/XmlLayout.h"
 #include "graphics/plugin/BasicPlugins.h"
+#include "graphics/plugin/DashboardPlugin.h"
 #include "graphics/plugin/MapPlugin.h"
 #include "graphics/plugin/MessagesPlugin.h"
 #include "graphics/plugin/NodesPlugin.h"
 #include "graphics/view/TFT/PluggableView.h"
 #include "lv_i18n.h"
+#include "mesh-pb-constants.h"
+#include "meshtastic/admin.pb.h"
 #include "storage/IStorage.h"
 #include "util/ILog.h"
 #include <algorithm>
@@ -23,6 +28,8 @@
 #include <cstdio>
 #include <ctime>
 #include <stdlib.h>
+#include <string>
+#include <vector>
 #if defined(ARCH_PORTDUINO)
 #include "util/LinuxHelper.h"
 #elif defined(ARDUINO_ARCH_ESP32)
@@ -34,6 +41,53 @@
 #endif
 
 #define VALID_TIME(T) (T > 1000000 && T < UINT32_MAX)
+
+namespace
+{
+const char *roleName(meshtastic_Config_DeviceConfig_Role role)
+{
+    switch (role) {
+    case meshtastic_Config_DeviceConfig_Role_CLIENT:
+        return "Client";
+    case meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE:
+        return "Client Mute";
+    case meshtastic_Config_DeviceConfig_Role_ROUTER:
+        return "Router";
+    case meshtastic_Config_DeviceConfig_Role_ROUTER_CLIENT:
+        return "Router Client";
+    case meshtastic_Config_DeviceConfig_Role_REPEATER:
+        return "Repeater";
+    case meshtastic_Config_DeviceConfig_Role_TRACKER:
+        return "Tracker";
+    case meshtastic_Config_DeviceConfig_Role_SENSOR:
+        return "Sensor";
+    case meshtastic_Config_DeviceConfig_Role_TAK:
+        return "TAK";
+    case meshtastic_Config_DeviceConfig_Role_CLIENT_HIDDEN:
+        return "Client Hidden";
+    case meshtastic_Config_DeviceConfig_Role_LOST_AND_FOUND:
+        return "Lost & Found";
+    case meshtastic_Config_DeviceConfig_Role_TAK_TRACKER:
+        return "TAK Tracker";
+    case meshtastic_Config_DeviceConfig_Role_ROUTER_LATE:
+        return "Router Late";
+    case meshtastic_Config_DeviceConfig_Role_CLIENT_BASE:
+        return "Client Base";
+    default:
+        return "?";
+    }
+}
+
+void formatBytes(char *buf, size_t len, uint64_t bytes)
+{
+    if (bytes >= 1024ULL * 1024 * 1024)
+        snprintf(buf, len, "%.1f GB", bytes / (1024.0 * 1024 * 1024));
+    else if (bytes >= 1024ULL * 1024)
+        snprintf(buf, len, "%.1f MB", bytes / (1024.0 * 1024));
+    else
+        snprintf(buf, len, "%u KB", (unsigned)(bytes / 1024));
+}
+} // namespace
 
 PluggableView *PluggableView::gui = nullptr;
 
@@ -86,7 +140,7 @@ void PluggableView::createPlugins(void)
     auto menu = new MenuPlugin();
     menu->setAvailability([this](Route r) { return r == Route::Power || navigator.canShow(r); });
     plugins.emplace_back(menu);
-    plugins.emplace_back(new DashboardPlugin());
+    plugins.emplace_back(new DashboardPlugin(&signalHistory));
     plugins.emplace_back(new NodesPlugin(nodeStore));
     plugins.emplace_back(new GroupsPlugin());
     plugins.emplace_back(new MessagesPlugin(chatStore, nodeStore));
@@ -111,6 +165,14 @@ void PluggableView::init(IClientBase *client)
     model.init();
     nodeStore.init();
     chatStore.init(model.unreadMessages);
+    signalHistory.init();
+    // reading messages changes the unread counter, and with it the number of read ones
+    lv_subject_add_observer(
+        model.unreadMessages,
+        [](lv_observer_t *observer, lv_subject_t *) {
+            static_cast<PluggableView *>(lv_observer_get_user_data(observer))->updateMessageStats();
+        },
+        this);
 
     lv_display_t *disp = lv_display_get_default();
     int32_t w = lv_display_get_horizontal_resolution(disp);
@@ -150,12 +212,15 @@ bool PluggableView::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         db.uiConfig.version = 1;
         db.uiConfig.screen_brightness = 153;
         db.uiConfig.screen_timeout = 30;
+        db.uiConfig.alert_enabled = true;
+        db.uiConfig.banner_enabled = true;
         controller->storeUIConfig(db.uiConfig);
     }
     state = eSetupUIConfig;
     applyColorScheme(static_cast<uint8_t>(db.uiConfig.theme));
     if (!screensInitialised)
         initScreens();
+    updateAlertState();
     updateSDCard();
     lv_disp_trig_activity(NULL);
     return true;
@@ -170,6 +235,29 @@ void PluggableView::initScreens(void)
     state = eInitDone;
     updateNodesStatus();
     updateClock();
+    refreshDashboard();
+}
+
+void PluggableView::refreshDashboard(void)
+{
+    updateRadio();
+    updateGpsStatus();
+    updateNetworkStatus();
+    updateMqttStatus();
+    updateAlertState();
+    updateMessageStats();
+    updateUptime();
+    updateFreeMem();
+    if (!packetSeen) {
+        model.radioRssiText.set("--- dBm");
+        model.radioSnrText.set("--- dB");
+    }
+    if (!*model.ownRoleText.get())
+        model.ownRoleText.set("---");
+    if (!*model.ownHwText.get())
+        model.ownHwText.set("---");
+    if (!*model.ownFwText.get())
+        model.ownFwText.set("---");
 }
 
 // ---------------------------------------------------------------- intents
@@ -193,8 +281,8 @@ void PluggableView::onIntent(const Intent &intent)
         sendText(intent.arg0, (uint8_t)intent.arg1, intent.text);
         break;
     case Intent::Kind::Toggle:
-        if (intent.route == Route::Dashboard && intent.arg0 == (uint32_t)DashboardPlugin::Toggle::SdCard)
-            updateSDCard();
+        if (intent.route == Route::Dashboard)
+            onDashboardToggle(intent.arg0);
         else
             ILOG_DEBUG("toggle %s/%u not implemented", routeId(intent.route), (unsigned)intent.arg0);
         break;
@@ -209,6 +297,63 @@ void PluggableView::onIntent(const Intent &intent)
         }
         break;
     }
+}
+
+void PluggableView::onDashboardToggle(uint32_t id)
+{
+    bool &banner = db.uiConfig.banner_enabled;
+    bool &sound = db.uiConfig.alert_enabled;
+    switch (static_cast<DashboardPlugin::Toggle>(id)) {
+    case DashboardPlugin::Toggle::Banner:
+        banner = !banner;
+        storeAlertSettings();
+        break;
+    case DashboardPlugin::Toggle::Sound:
+        sound = !sound;
+        storeAlertSettings();
+        break;
+    case DashboardPlugin::Toggle::Bell:
+        // one button for both: banner & sound -> sound only -> banner only -> banner & sound
+        if (banner && sound) {
+            banner = false;
+        } else if (sound) {
+            banner = true;
+            sound = false;
+        } else {
+            banner = sound = true;
+        }
+        storeAlertSettings();
+        break;
+    case DashboardPlugin::Toggle::SdCard:
+        updateSDCard();
+        break;
+    case DashboardPlugin::Toggle::Memory:
+        updateFreeMem();
+        break;
+    default:
+        ILOG_DEBUG("toggle dashboard/%u not implemented", (unsigned)id);
+        break;
+    }
+}
+
+void PluggableView::updateAlertState(void)
+{
+    bool banner = db.uiConfig.banner_enabled, sound = db.uiConfig.alert_enabled;
+    lv_subject_set_int(model.bannerOn, banner);
+    lv_subject_set_int(model.soundOn, sound);
+    model.bannerStateText.set(banner ? _("on") : _("off"));
+    model.soundStateText.set(sound ? _("on") : _("off"));
+    model.bellText.set(banner && sound ? _("Banner & Sound") : banner ? _("Banner only") : sound ? _("Sound only") : _("silent"));
+}
+
+void PluggableView::storeAlertSettings(void)
+{
+    if (db.uiConfig.ring_tone_id == 0 || db.uiConfig.ring_tone_id >= numRingtones)
+        db.uiConfig.ring_tone_id = 1;
+    // the firmware plays the ringtone, so "sound off" means installing the silent one
+    controller->sendConfig(ringtone[db.uiConfig.alert_enabled ? db.uiConfig.ring_tone_id : 0].rtttl, ownNode);
+    controller->storeUIConfig(db.uiConfig);
+    updateAlertState();
 }
 
 void PluggableView::applyColorScheme(uint8_t scheme)
@@ -278,10 +423,61 @@ void PluggableView::handleResponse(uint32_t from, const uint32_t id, const mesht
 
 // ---------------------------------------------------------------- nodes
 
-void PluggableView::setMyInfo(uint32_t nodeNum)
+void PluggableView::setMyInfo(uint32_t nodeNum, meshtastic_MyNodeInfo_device_id_t device_id)
 {
+    (void)device_id;
     ownNode = nodeNum;
     nodeStore.ownNode = nodeNum;
+    model.ownIdText.setf("!%08x", (unsigned)nodeNum);
+}
+
+void PluggableView::setDeviceMetaData(int hw_model, const char *version, bool has_bluetooth, bool has_wifi, bool has_eth,
+                                      bool can_shutdown)
+{
+    (void)has_bluetooth;
+    (void)has_wifi;
+    (void)has_eth;
+    (void)can_shutdown;
+    hasMetadata = true;
+    if (const char *name = hardwareModelName(hw_model))
+        model.ownHwText.set(name);
+    else
+        model.ownHwText.setf("HW %d", hw_model);
+    model.ownFwText.set(version);
+}
+
+void PluggableView::setOwnUser(const meshtastic_User &user)
+{
+    db.user = user;
+    model.ownShortName.set(user.short_name);
+    model.ownLongName.set(user.long_name);
+    if (!hasMetadata) {
+        if (const char *name = hardwareModelName(user.hw_model))
+            model.ownHwText.set(name);
+    }
+    if (!db.config.has_device)
+        model.ownRoleText.set(roleName(user.role));
+    updateShareUrl();
+}
+
+void PluggableView::updateShareUrl(void)
+{
+    if (!ownNode) {
+        model.shareUrl.set("");
+        return;
+    }
+    meshtastic_SharedContact contact = meshtastic_SharedContact_init_zero;
+    contact.node_num = ownNode;
+    contact.has_user = true;
+    contact.user = db.user;
+
+    meshtastic_Data_payload_t payload;
+    payload.size = pb_encode_to_bytes(payload.bytes, sizeof(payload.bytes), &meshtastic_SharedContact_msg, &contact);
+    std::string data = pskToBase64(payload.bytes, payload.size);
+    std::replace(data.begin(), data.end(), '+', '-');
+    std::replace(data.begin(), data.end(), '/', '_');
+    data.erase(data.find_last_not_of('=') + 1);
+    model.shareUrl.set(data.empty() ? "" : ("https://meshtastic.org/v/#" + data).c_str());
 }
 
 void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &nodei,
@@ -290,6 +486,8 @@ void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const mes
     if (!nodeStore.contains(nodeNum)) {
         addNode(nodeNum, channel, cfg.short_name, cfg.long_name, nodei.last_heard, (eRole)cfg.role, cfg.public_key.size != 0,
                 nodei.is_favorite, nodei.is_ignored, cfg.has_is_unmessagable && cfg.is_unmessagable);
+        if (nodeNum == ownNode)
+            setOwnUser(cfg);
     } else {
         updateNode(nodeNum, channel, cfg);
     }
@@ -328,10 +526,8 @@ void PluggableView::updateNode(uint32_t nodeNum, uint8_t ch, const meshtastic_Us
         e.role = (uint8_t)cfg.role;
         e.hasKey = cfg.public_key.size != 0;
     });
-    if (nodeNum == ownNode) {
-        model.ownShortName.set(cfg.short_name);
-        model.ownLongName.set(cfg.long_name);
-    }
+    if (nodeNum == ownNode)
+        setOwnUser(cfg);
 }
 
 void PluggableView::removeNode(uint32_t nodeNum)
@@ -388,6 +584,52 @@ void PluggableView::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, i
     dms(lon, lonD, lonM, lonS);
     model.locationText.setf("%c %02d°%02d'%02d\"  %c %03d°%02d'%02d\"\n%d%s MSL  %u sats", lat > 0 ? 'N' : 'S', abs(latD), latM,
                             latS, lon > 0 ? 'E' : 'W', abs(lonD), lonM, lonS, (int)altU, metric ? "m" : "ft", (unsigned)sats);
+    model.gpsLatText.setf("%c %02d°%02d'%02d\"", lat > 0 ? 'N' : 'S', abs(latD), latM, latS);
+    model.gpsLonText.setf("%c %03d°%02d'%02d\"", lon > 0 ? 'E' : 'W', abs(lonD), lonM, lonS);
+    model.gpsAltText.setf("%d %s MSL", (int)altU, metric ? "m" : "ft");
+    hasOwnFix = true;
+    ownSats = sats;
+    updateGpsStatus();
+}
+
+void PluggableView::updateGpsStatus(void)
+{
+    const meshtastic_Config_PositionConfig &pos = db.config.position;
+    int32_t state = hasOwnFix ? 2 : 1;
+    if (db.config.has_position && pos.gps_mode != meshtastic_Config_PositionConfig_GpsMode_ENABLED && !pos.fixed_position)
+        state = 0;
+
+    if (db.config.has_position && pos.fixed_position && hasOwnFix)
+        model.gpsStatusText.set(_("fixed position"));
+    else if (state == 0)
+        model.gpsStatusText.set(pos.gps_mode == meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT ? _("no GPS")
+                                                                                                     : _("GPS off"));
+    else if (state == 1)
+        model.gpsStatusText.set(_("searching..."));
+    else if (ownSats)
+        model.gpsStatusText.setf(_("%u satellites"), (unsigned)ownSats);
+    else
+        model.gpsStatusText.set(_("position known"));
+    lv_subject_set_int(model.gpsState, state);
+
+    if (!hasOwnFix) {
+        model.gpsLatText.set("---");
+        model.gpsLonText.set("---");
+        model.gpsAltText.set("--- MSL");
+    }
+}
+
+void PluggableView::updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics)
+{
+    if (nodeNum != ownNode)
+        return;
+    // during the initial sync this can be the copy persisted before the last reboot
+    if (configComplete && metrics.has_uptime_seconds && metrics.uptime_seconds) {
+        reportedUptime = metrics.uptime_seconds;
+        reportedUptimeTick = lv_tick_get();
+    }
+    if (metrics.has_channel_utilization || metrics.has_air_util_tx)
+        model.radioUtilText.setf("ChUtil %.1f%%  Air TX %.1f%%", metrics.channel_utilization, metrics.air_util_tx);
 }
 
 void PluggableView::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)
@@ -407,6 +649,17 @@ void PluggableView::updateOwnSignal(int32_t rssi, float snr)
     lv_subject_set_int(model.signalPct, pct);
     model.signalText.setf("SNR: %.1f\nRSSI: %d", snr, (int)rssi);
     model.signalPctText.setf("(%d%%)", (int)pct);
+
+    // packets that did not arrive over the radio (MQTT, UDP) carry no RSSI
+    if (rssi == 0)
+        return;
+    packetSeen = true;
+    lastPacketTick = lv_tick_get();
+    model.radioRssiText.setf("%d dBm", (int)rssi);
+    model.radioSnrText.setf("%.1f dB", snr);
+    lv_subject_set_int(model.radioRssi, rssi);
+    lv_subject_set_int(model.radioSnr, (int32_t)lroundf(snr));
+    signalHistory.add(rssi, lastPacketTick);
 }
 
 int32_t PluggableView::signalStrength2Percent(int32_t rx_rssi, float rx_snr)
@@ -452,6 +705,69 @@ void PluggableView::updateLoRaConfig(const meshtastic_Config_LoRaConfig &cfg)
     }
     if (db.channel[0].role == meshtastic_Channel_Role_PRIMARY && !db.channel[0].settings.name[0])
         model.channelName[0].set(LoRaPresets::modemPresetToString(cfg.modem_preset));
+    updateRadio();
+}
+
+void PluggableView::updateRadio(void)
+{
+    const meshtastic_Config_LoRaConfig &lora = db.config.lora;
+    if (!db.config.has_lora) {
+        model.radioFreqText.set("---");
+        return;
+    }
+    bool wide = lora.region == meshtastic_Config_LoRaConfig_RegionCode_LORA_24;
+    float bwKHz;
+    unsigned sf, cr;
+    if (lora.use_preset) {
+        // 2.4 GHz uses the wide variant of each preset's bandwidth
+        bwKHz = LoRaPresets::getBandwidth(lora.modem_preset) * 1000.0f * (wide ? 3.25f : 1.0f);
+        sf = LoRaPresets::getSpreadFactor(lora.modem_preset);
+        cr = LoRaPresets::getCodingRate(lora.modem_preset);
+        // the firmware lets a higher custom coding rate override the preset's
+        if (lora.coding_rate <= 8 && lora.coding_rate > cr)
+            cr = lora.coding_rate;
+        model.radioPresetText.set(LoRaPresets::modemPresetToString(lora.modem_preset));
+        if (wide)
+            model.radioBwText.setf("BW %g", bwKHz);
+        else
+            model.radioBwText.setf("BW %s", LoRaPresets::getBandwidthString(lora.modem_preset));
+    } else {
+        bwKHz = LoRaPresets::bandwidthCodeToKHz(lora.bandwidth);
+        sf = lora.spread_factor;
+        cr = lora.coding_rate;
+        model.radioPresetText.set(_("custom"));
+        model.radioBwText.setf("BW %g", bwKHz);
+    }
+    model.radioSfText.setf("SF%u", sf);
+    model.radioCrText.setf("CR 4/%u", cr);
+
+    float frequency = 0;
+    if (lora.override_frequency > 0)
+        frequency = lora.override_frequency + lora.frequency_offset;
+    else if (lora.region != meshtastic_Config_LoRaConfig_RegionCode_UNSET)
+        frequency = (lora.use_preset ? LoRaPresets::getRadioFreq(lora.region, lora.modem_preset, lora.channel_num)
+                                     : LoRaPresets::getFrequencyStart(lora.region) + bwKHz / 2000.0f +
+                                           (lora.channel_num - 1) * bwKHz / 1000.0f) +
+                    lora.frequency_offset;
+    if (frequency > 0)
+        model.radioFreqText.setf("%.3f", frequency);
+    else
+        model.radioFreqText.set("---");
+    model.radioRegionText.set(lora.region == meshtastic_Config_LoRaConfig_RegionCode_UNSET
+                                  ? _("region unset")
+                                  : LoRaPresets::loRaRegionToString(lora.region));
+    if (lora.tx_power)
+        model.radioPowerText.setf("%d dBm", (int)lora.tx_power);
+    else
+        model.radioPowerText.set(_("max"));
+    lv_subject_set_int(model.radioPower, lora.tx_power ? lora.tx_power : 30);
+}
+
+void PluggableView::updateDeviceConfig(const meshtastic_Config_DeviceConfig &cfg)
+{
+    db.config.device = cfg;
+    db.config.has_device = true;
+    model.ownRoleText.set(roleName(cfg.role));
 }
 
 void PluggableView::updatePositionConfig(const meshtastic_Config_PositionConfig &cfg)
@@ -462,6 +778,7 @@ void PluggableView::updatePositionConfig(const meshtastic_Config_PositionConfig 
         db.uiConfig.map_data.has_home) {
         updatePosition(ownNode, db.uiConfig.map_data.home.latitude, db.uiConfig.map_data.home.longitude, 0, 0, 0);
     }
+    updateGpsStatus();
 }
 
 void PluggableView::updateDisplayConfig(const meshtastic_Config_DisplayConfig &cfg)
@@ -478,6 +795,7 @@ void PluggableView::updateNetworkConfig(const meshtastic_Config_NetworkConfig &c
 {
     db.config.network = cfg;
     db.config.has_network = true;
+    updateNetworkStatus();
 }
 
 void PluggableView::updateMQTTModule(const meshtastic_ModuleConfig_MQTTConfig &cfg)
@@ -485,10 +803,59 @@ void PluggableView::updateMQTTModule(const meshtastic_ModuleConfig_MQTTConfig &c
     db.module_config.mqtt = cfg;
     db.module_config.has_mqtt = true;
     model.mqttText.set(cfg.enabled ? _("MQTT enabled") : _("MQTT disabled"));
+    updateMqttStatus();
+}
+
+void PluggableView::updateNetworkStatus(void)
+{
+    const meshtastic_Config_NetworkConfig &net = db.config.network;
+    bool wifiOn = db.config.has_network && net.wifi_enabled;
+    bool ethOn = db.config.has_network && net.eth_enabled;
+
+    const meshtastic_DeviceConnectionStatus &s = connectionStatus;
+    bool wifiUp = wifiOn && s.has_wifi && s.wifi.has_status && s.wifi.status.is_connected;
+    bool ethUp = ethOn && s.has_ethernet && s.ethernet.has_status && s.ethernet.status.is_connected;
+    int32_t state = !(wifiOn || ethOn) ? 0 : (wifiUp || ethUp) ? 2 : 1;
+    lv_subject_set_int(model.wifiState, state);
+    model.wifiStatusText.set(state == 0 ? _("off") : state == 1 ? _("offline") : _("connected"));
+
+    uint32_t ip = wifiUp ? s.wifi.status.ip_address : ethUp ? s.ethernet.status.ip_address : 0;
+    if (ip)
+        model.wifiIpText.setf("%u.%u.%u.%u", (unsigned)(ip & 0xff), (unsigned)((ip >> 8) & 0xff), (unsigned)((ip >> 16) & 0xff),
+                              (unsigned)(ip >> 24));
+    else
+        model.wifiIpText.set("---");
+
+    const char *ssid = wifiUp && s.wifi.ssid[0] ? s.wifi.ssid : wifiOn ? net.wifi_ssid : "";
+    if (wifiUp)
+        model.wifiRssiText.setf("%s  RSSI %d dBm", ssid, (int)s.wifi.rssi);
+    else if (ethUp)
+        model.wifiRssiText.set("Ethernet");
+    else
+        model.wifiRssiText.set(ssid);
+}
+
+void PluggableView::updateMqttStatus(void)
+{
+    const meshtastic_ModuleConfig_MQTTConfig &mqtt = db.module_config.mqtt;
+    const meshtastic_DeviceConnectionStatus &s = connectionStatus;
+    bool connected = (s.has_wifi && s.wifi.has_status && s.wifi.status.is_mqtt_connected) ||
+                     (s.has_ethernet && s.ethernet.has_status && s.ethernet.status.is_mqtt_connected);
+    int32_t state = !mqtt.enabled ? 0 : connected ? 2 : 1;
+    lv_subject_set_int(model.mqttState, state);
+    model.mqttStatusText.set(state == 0                                      ? _("off")
+                             : state == 2                                    ? _("connected")
+                             : mqtt.proxy_to_client_enabled                  ? _("via phone proxy")
+                             : hasConnectionStatus || !db.config.has_network ? _("offline")
+                                                                             : _("enabled"));
+    model.mqttRootText.setf(_("Root: %s"), mqtt.root[0] ? mqtt.root : "msh");
+    model.mqttServerText.set(mqtt.address[0] ? mqtt.address : "mqtt.meshtastic.org");
 }
 
 void PluggableView::updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status)
 {
+    connectionStatus = status;
+    hasConnectionStatus = true;
     if (status.has_wifi && status.wifi.has_status && (db.config.network.wifi_enabled || db.config.network.eth_enabled)) {
         uint32_t ip = status.wifi.status.ip_address;
         if (status.wifi.status.is_connected)
@@ -500,6 +867,8 @@ void PluggableView::updateConnectionStatus(const meshtastic_DeviceConnectionStat
     } else {
         model.wlanText.set(status.has_wifi ? _("WLAN disabled") : "");
     }
+    updateNetworkStatus();
+    updateMqttStatus();
 }
 
 // ---------------------------------------------------------------- messages
@@ -522,6 +891,20 @@ void PluggableView::newMessage(uint32_t from, uint32_t to, uint8_t ch, const cha
     (void)key;
     int32_t unread = lv_subject_get_int(model.unreadMessages);
     model.mailText.setf(_("%d new message(s)"), (int)unread);
+    updateMessageStats();
+}
+
+void PluggableView::updateMessageStats(void)
+{
+    uint32_t incoming = 0;
+    chatStore.forEach([this, &incoming](const Chat &chat) {
+        for (const ChatMessage &m : chat.messages) {
+            if (m.from != ownNode)
+                incoming++;
+        }
+    });
+    uint32_t unread = (uint32_t)lv_subject_get_int(model.unreadMessages);
+    model.msgReadText.setf("%u", (unsigned)(incoming > unread ? incoming - unread : 0));
 }
 
 void PluggableView::restoreMessage(const LogMessage &msg)
@@ -572,24 +955,66 @@ void PluggableView::updateClock(void)
     model.dateText.set(date);
     model.timezoneText.set(tz);
     model.dateTimeText.setf("%s:%s\n%s", hm, sec, date);
+    updateUptime();
+}
+
+void PluggableView::updateUptime(void)
+{
+    // the UI starts with the device; our own telemetry is exact when the UI drives a remote radio
+    uint32_t up = reportedUptime ? reportedUptime + lv_tick_elaps(reportedUptimeTick) / 1000 : lv_tick_get() / 1000;
+    unsigned days = up / 86400, hours = (up / 3600) % 24, mins = (up / 60) % 60, secs = up % 60;
+    if (days)
+        model.uptimeText.setf("%ud %02u:%02u:%02u", days, hours, mins, secs);
+    else
+        model.uptimeText.setf("%02u:%02u:%02u", hours, mins, secs);
+
+    if (!packetSeen) {
+        model.radioAgeText.set(_("no packets yet"));
+        return;
+    }
+    uint32_t age = lv_tick_elaps(lastPacketTick) / 1000;
+    if (age < 60)
+        model.radioAgeText.setf(_("%u s ago"), (unsigned)age);
+    else if (age < 3600)
+        model.radioAgeText.setf(_("%u min ago"), (unsigned)(age / 60));
+    else
+        model.radioAgeText.setf(_("%u h ago"), (unsigned)(age / 3600));
 }
 
 void PluggableView::updateFreeMem(void)
 {
     uint32_t freeHeap = 0, freeHeapPct = 0;
+    uint64_t freeBytes = 0, totalBytes = 0;
     lv_mem_monitor_t mon;
     lv_mem_monitor(&mon);
 #ifdef ARDUINO_ARCH_ESP32
     freeHeap = ESP.getFreeHeap();
     freeHeapPct = 100 * freeHeap / ESP.getHeapSize();
+    freeBytes = freeHeap;
+    totalBytes = ESP.getHeapSize();
 #elif defined(ARCH_PORTDUINO)
     static uint32_t totalMem = LinuxHelper::getTotalMem();
     if (totalMem != 0) {
         freeHeap = LinuxHelper::getAvailableMem();
         freeHeapPct = 100 * freeHeap / totalMem;
     }
+    // /proc/meminfo counts in kB
+    freeBytes = 1024ULL * freeHeap;
+    totalBytes = 1024ULL * totalMem;
 #endif
     model.memText.setf("Heap: %u (%u%%)\nLVGL: %u", (unsigned)freeHeap, (unsigned)freeHeapPct, (unsigned)mon.free_size);
+
+    char used[16];
+    if (totalBytes) {
+        formatBytes(used, sizeof(used), totalBytes - freeBytes);
+        model.heapText.set(used);
+        lv_subject_set_int(model.heapPct, (int32_t)(100 - 100 * freeBytes / totalBytes));
+    } else {
+        model.heapText.set("---");
+    }
+    formatBytes(used, sizeof(used), mon.total_size - mon.free_size);
+    model.lvglText.set(used);
+    lv_subject_set_int(model.lvglPct, mon.used_pct);
 }
 
 bool PluggableView::updateSDCard(void)
@@ -603,6 +1028,8 @@ bool PluggableView::updateSDCard(void)
         mapPlugin->rescan();
     if (!storage->hasSlot()) {
         model.sdText.set("");
+        model.storageText.set(cardDetected ? _("Host storage") : _("no card slot"));
+        updateStorageDirs(cardDetected);
         lv_subject_set_int(model.hasSdCard, 0);
         return cardDetected;
     }
@@ -620,8 +1047,27 @@ bool PluggableView::updateSDCard(void)
                                                             : _("SD card error"));
     }
     model.sdText.set(buf);
+    model.storageText.set(buf);
+    updateStorageDirs(cardDetected);
     lv_subject_set_int(model.hasSdCard, cardDetected ? 1 : 0);
     return cardDetected;
+}
+
+void PluggableView::updateStorageDirs(bool mounted)
+{
+    std::vector<std::string> dirs;
+    if (mounted) {
+        storage->list("/", [&dirs](const char *name, bool isDir) {
+            // hidden and Windows housekeeping folders are noise
+            if (isDir && name[0] != '.' && strcmp(name, "System Volume Information") != 0)
+                dirs.emplace_back(name);
+        });
+    }
+    std::sort(dirs.begin(), dirs.end());
+    std::string text;
+    for (const std::string &d : dirs)
+        text += (text.empty() ? "/" : "  /") + d;
+    model.storageDirsText.set(mounted && text.empty() ? _("no folders") : text.c_str());
 }
 
 void PluggableView::armSDCardStatsPoll(void)
@@ -657,6 +1103,7 @@ void PluggableView::refreshSDCardStats(void)
     char buf[96];
     formatSDCardLabel(info, buf, sizeof(buf));
     model.sdText.set(buf);
+    model.storageText.set(buf);
 }
 
 void PluggableView::formatSDCardLabel(const StorageInfo &info, char *buf, size_t len)
@@ -723,6 +1170,7 @@ void PluggableView::task_handler(void)
     if (curtime - lastrun1 >= 1) {
         lastrun1 = curtime;
         actTime++;
+        signalHistory.advance(lv_tick_get());
         updateClock();
         navigator.task_handler(curtime);
     }
@@ -730,7 +1178,8 @@ void PluggableView::task_handler(void)
     if (curtime - lastrun10 >= 10) {
         lastrun10 = curtime;
         updateFreeMem();
-        if ((db.config.network.wifi_enabled || db.module_config.mqtt.enabled) && !displaydriver->isPowersaving())
+        if ((db.config.network.wifi_enabled || db.config.network.eth_enabled || db.module_config.mqtt.enabled) &&
+            !displaydriver->isPowersaving())
             controller->requestDeviceConnectionStatus();
     }
 

@@ -1,0 +1,6 @@
+<!-- Read-only dashboard card: not clickable and not part of the focus order. -->
+<component>
+  <view extends="lv_obj" width="100%" height="content" flex_flow="column" scrollable="false" clickable="false">
+    <style name="card"/>
+  </view>
+</component>

@@ -24,7 +24,7 @@ Only `VIEW_480x222` (EEZ) and `VIEW_LARGE` (XML) use this framework (`MUI_PLUGGA
 | Routes, Intents | `include/graphics/plugin/Intent.h`; ids/titles in `source/graphics/layout/LayoutProvider.cpp` (`routeId`, `routeTitle`) |
 | Plugin base | `include/graphics/plugin/GfxPlugin.h`, `source/graphics/plugins/GfxPlugin.cpp` |
 | Screen stack | `include/graphics/plugin/Navigator.h` |
-| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Dashboard, Clock, Groups, Screen), `NodesPlugin` (collection + dynamic rows), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`) |
+| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Clock, Groups, Screen), `DashboardPlugin` (card dashboard: chart, QR, overlay), `NodesPlugin` (collection + dynamic rows), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`) |
 | Models | `include/graphics/model/` - `UIModel` (named scalar subjects), `NodeDirectory`, `ChatStore`, `Subjects.h` (`StringSubject`, `ChangePublisher`) |
 | Presenter | `source/graphics/TFT/PluggableView.cpp` - `createPlugins()`, `onIntent()`, all `MeshtasticView` overrides |
 | Layouts | `source/graphics/layout/XmlLayout.cpp` + `layouts/large/*.xml`; `source/graphics/layout/EezLayout.cpp` + `generated/ui_480x222/` |
@@ -114,7 +114,8 @@ Rules:
 - **Binding.** Bind directly with `bind_text="<UIModel subject name>"`, plus `bind_text-fmt="%d ..."` for ints.
 - **Colour constants**: one per `ColorPalette` role, e.g. `#ground #surface #raised #selected #text #text_secondary #text_muted #accent #accent_tint #on_accent #focus #signal_good #danger` (full list in the `globals.xml` header). Never write a literal colour in a layout; see section 6.
 - **Metric constants** (from `LayoutMetrics`): `#pad #gap #radius #status_h`.
-- **Fonts:** `font_small font_normal font_large font_huge` (TrueType sizes from `LayoutMetrics`, bitmap fallback).
+- **Fonts:** `font_small font_normal font_large font_huge font_display` (TrueType sizes from `LayoutMetrics`, bitmap fallback).
+- **Cards.** `dash_card` (focusable, `lv_button`) and `dash_panel` (read-only) with `card_header title icon` (children go to the right end), `info_row title value=<subject>` and `status_dot subject=<int 0/1/2>`. Containers inside a card need `clickable="false" scrollable="false"`, or they swallow the card's click.
 - **Shared styles** in `globals.xml`: `screen`, `bar`, `tile`, `tile_pressed`, `tile_focused`, `tile_disabled`, `tile_checked`, `icon`, `icon_dim`, `plain`, `flat_button`, `row`. Apply state variants with `selector="pressed|focus_key|disabled|checked"`.
 - **Transparent containers** take `<style name="plain"/>`, not inline `style_bg_opa="0"`: LVGL's default theme gives every `lv_obj` its own text colour, and `plain` restates `#text` so the palette switch reaches the children.
 - **Icons.** Write `src="svg:<asset>@<px>"`, where `assets/<asset>.svg` must exist.
@@ -123,6 +124,7 @@ Rules:
 - **Dynamic components.** A new one gets its own `<name>.xml` whose root is the widget (e.g. `extends="lv_button"`) and whose children carry the standard child names.
 - **Menu tile** for a new route: `<menu_tile name="menu_<id>" icon="svg:<asset>@96" title="..."/>` in `screen_menu.xml`. The grid is 6×2 at 1024×600; a 13th tile wraps.
 - **Bundle.** The build regenerates `generated/ui_large/ui_bundle.c`, embedding only SVGs referenced as `svg:` tokens. A missing SVG fails the build.
+- **Flat SVGs.** The SVG renderer recurses once per `<g>` level (~500 bytes of stack each) on the calling task, so flatten downloaded icons before adding them: `npx svgo` with the `collapseGroups` and `removeEmptyContainers` plugins.
 - **Registration order.** helix-xml registries (fonts, images, constants) are first-wins; `XmlLayout::init()` registers everything once at boot.
 
 ### EEZ (`VIEW_480x222`, `generated/ui_480x222/`)

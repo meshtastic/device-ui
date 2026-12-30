@@ -9,13 +9,16 @@
 #include "graphics/layout/XmlLayout.h"
 #include "graphics/model/ChatStore.h"
 #include "graphics/model/NodeDirectory.h"
+#include "graphics/model/SignalHistory.h"
 #include "graphics/model/UIModel.h"
 #include "graphics/plugin/BasicPlugins.h"
+#include "graphics/plugin/DashboardPlugin.h"
 #include "graphics/plugin/Navigator.h"
 #include "graphics/plugin/NodesPlugin.h"
 #include "lvgl.h"
 #include <memory>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 #include <vector>
 
@@ -38,6 +41,7 @@ class PreviewApp : public IIntentSink
         model.init();
         nodes.init();
         chats.init(model.unreadMessages);
+        history.init();
         demoData();
         layout.init(model);
         navigator.setLayout(&layout);
@@ -48,7 +52,7 @@ class PreviewApp : public IIntentSink
         plugins.emplace_back(new NodesPlugin(nodes));
         plugins.emplace_back(new ClockPlugin());
         plugins.emplace_back(new GroupsPlugin());
-        plugins.emplace_back(new DashboardPlugin());
+        plugins.emplace_back(new DashboardPlugin(&history));
         plugins.emplace_back(new SettingsPlugin());
         for (Route r : {Route::Chats, Route::Map, Route::Music, Route::Statistics, Route::Tools, Route::Apps})
             plugins.emplace_back(new ScreenPlugin(r));
@@ -69,6 +73,14 @@ class PreviewApp : public IIntentSink
             break;
         case Intent::Kind::Back:
             navigator.back();
+            break;
+        case Intent::Kind::Toggle:
+            if (intent.route == Route::Dashboard && intent.arg0 == (uint32_t)DashboardPlugin::Toggle::Banner)
+                setAlerts(!lv_subject_get_int(model.bannerOn), lv_subject_get_int(model.soundOn));
+            else if (intent.route == Route::Dashboard && intent.arg0 == (uint32_t)DashboardPlugin::Toggle::Sound)
+                setAlerts(lv_subject_get_int(model.bannerOn), !lv_subject_get_int(model.soundOn));
+            else
+                printf("preview: toggle %u ignored\n", (unsigned)intent.arg0);
             break;
         case Intent::Kind::SetColorScheme: {
             colors::select(static_cast<colors::Scheme>(intent.arg0));
@@ -105,7 +117,83 @@ class PreviewApp : public IIntentSink
         model.channelName[0].set("LongFast");
         model.channelName[1].set("Admin");
         lv_subject_set_int(model.unreadMessages, 2);
+        demoDashboard();
         tick();
+    }
+
+    void setAlerts(bool banner, bool sound)
+    {
+        lv_subject_set_int(model.bannerOn, banner);
+        lv_subject_set_int(model.soundOn, sound);
+        model.bannerStateText.set(banner ? "on" : "off");
+        model.soundStateText.set(sound ? "on" : "off");
+    }
+
+    void demoDashboard(void)
+    {
+        model.msgReadText.set("15");
+        setAlerts(true, false);
+
+        model.ownShortName.set("MX1");
+        model.ownLongName.set("ThinkNode MX");
+        model.ownIdText.set("!a1b2c3d4");
+        model.ownRoleText.set("Client Base");
+        model.ownHwText.set("THINKNODE_M9");
+        model.ownFwText.set("2.7.16.abc1234");
+        model.shareUrl.set("https://meshtastic.org/v/#CNSHy40KEkgKCSFhMWIyYzNkNBIMVGhpbmtOb2RlIE1YGgNNWDEiBsqy7tMJWChoMD"
+                           "giIKfQhkZKnJ0ztP0sGyOeXpQ1mLw8bN4sVfHxXc9dQ2aA");
+
+        model.radioFreqText.set("869.525");
+        model.radioRegionText.set("EU_868");
+        model.radioPresetText.set("LongFast");
+        model.radioSfText.set("SF11");
+        model.radioBwText.set("BW 250");
+        model.radioCrText.set("CR 4/5");
+        model.radioPowerText.set("27 dBm");
+        lv_subject_set_int(model.radioPower, 27);
+        model.radioUtilText.set("ChUtil 14.0%  Air TX 1.3%");
+        // a few packets spread over the last ten minutes
+        for (uint32_t i = 0; i < SignalHistory::bucketCount; i++) {
+            if (i % 7 != 3)
+                history.add(-105 + (int)((i * 37) % 31) - (i % 5) * 3, i * SignalHistory::bucketMs);
+        }
+        showPacket(-92, 6.25f);
+
+        lv_subject_set_int(model.gpsState, 2);
+        model.gpsStatusText.set("12 satellites");
+        model.gpsLatText.set("N 48°08'14\"");
+        model.gpsLonText.set("E 011°34'32\"");
+        model.gpsAltText.set("520 m MSL");
+
+        lv_subject_set_int(model.wifiState, 2);
+        model.wifiStatusText.set("connected");
+        model.wifiIpText.set("192.168.178.42");
+        model.wifiRssiText.set("meshhome  RSSI -56 dBm");
+        lv_subject_set_int(model.mqttState, 1);
+        model.mqttStatusText.set("offline");
+        model.mqttRootText.set("Root: msh/EU_868");
+        model.mqttServerText.set("mqtt.meshtastic.org");
+
+        model.storageText.set("SDHC: 32 GB (FAT32)\nUsed: 1.42 GB (4%)");
+        model.storageDirsText.set("/fonts  /maps  /messages");
+
+        model.heapText.set("2.2 MB");
+        lv_subject_set_int(model.heapPct, 28);
+        model.lvglText.set("2.4 MB");
+        lv_subject_set_int(model.lvglPct, 20);
+    }
+
+    // packets are fed on a tick that continues after the demo history above
+    uint32_t historyNow(void) const { return lv_tick_get() + (SignalHistory::bucketCount - 1) * SignalHistory::bucketMs; }
+
+    void showPacket(int32_t rssi, float snr)
+    {
+        lv_subject_set_int(model.radioRssi, rssi);
+        lv_subject_set_int(model.radioSnr, (int32_t)snr);
+        model.radioRssiText.setf("%d dBm", (int)rssi);
+        model.radioSnrText.setf("%.1f dB", snr);
+        model.radioAgeText.set("just now");
+        history.add(rssi, historyNow());
     }
 
     void tick(void)
@@ -120,6 +208,15 @@ class PreviewApp : public IIntentSink
         model.clockTime.set(hm);
         model.clockSeconds.set(sec);
         model.timezoneText.set("Preview");
+        char date[32];
+        strftime(date, sizeof(date), "%a %d-%b-%y", &local);
+        model.dateText.set(date);
+        uint32_t up = 273905 + lv_tick_get() / 1000;
+        model.uptimeText.setf("%ud %02u:%02u:%02u", (unsigned)(up / 86400), (unsigned)(up / 3600 % 24), (unsigned)(up / 60 % 60),
+                              (unsigned)(up % 60));
+        history.advance(historyNow());
+        if (up % 15 == 0)
+            showPacket(-110 + rand() % 45, (float)(rand() % 40) / 4.0f - 5.0f);
     }
 
     FileAssets assets;
@@ -127,6 +224,7 @@ class PreviewApp : public IIntentSink
     UIModel model;
     NodeDirectory nodes;
     ChatStore chats;
+    SignalHistory history;
     Navigator navigator;
     std::vector<std::unique_ptr<GfxPlugin>> plugins;
 };

@@ -1,0 +1,8 @@
+<!-- Activatable dashboard card; the instance supplies the content. -->
+<component>
+  <view extends="lv_button" width="100%" height="content" flex_flow="column" scrollable="false">
+    <style name="card"/>
+    <style name="card_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+  </view>
+</component>

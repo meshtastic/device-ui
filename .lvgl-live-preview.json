@@ -15,6 +15,7 @@
     "source/graphics/plugins/GfxPlugin.cpp",
     "source/graphics/plugins/Navigator.cpp",
     "source/graphics/plugins/BasicPlugins.cpp",
+    "source/graphics/plugins/DashboardPlugin.cpp",
     "source/graphics/plugins/NodesPlugin.cpp",
     "generated/ui_large/ui_font_montserrat_*.c",
     "locale/lv_i18n.c"
@@ -39,6 +40,8 @@
     "LV_USE_THORVG_INTERNAL": 1,
     "LV_USE_SVG": 1,
     "LV_USE_TINY_TTF": 1,
+    "LV_USE_CHART": 1,
+    "LV_USE_QRCODE": 1,
     "LV_USE_OBSERVER": 1,
     "LV_MEM_SIZE": "(1024U * 1024U)"
   },
