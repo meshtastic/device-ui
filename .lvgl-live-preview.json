@@ -1,0 +1,54 @@
+{
+  "mainFile": "preview/large_preview.cpp",
+  "dependencies": [
+    "../helix-xml/src/xml/*.c",
+    "../helix-xml/src/xml/parsers/*.c",
+    "../helix-xml/src/libs/expat/*.c",
+    "source/graphics/common/SvgIconCache.cpp",
+    "source/graphics/common/TtfFontProvider.cpp",
+    "source/graphics/layout/AssetSource.cpp",
+    "source/graphics/layout/LayoutProvider.cpp",
+    "source/graphics/layout/LayoutMetrics.cpp",
+    "source/graphics/layout/ColorPalette.cpp",
+    "source/graphics/layout/XmlLayout.cpp",
+    "source/graphics/model/*.cpp",
+    "source/graphics/plugins/GfxPlugin.cpp",
+    "source/graphics/plugins/Navigator.cpp",
+    "source/graphics/plugins/BasicPlugins.cpp",
+    "source/graphics/plugins/NodesPlugin.cpp",
+    "generated/ui_large/ui_font_montserrat_*.c",
+    "locale/lv_i18n.c"
+  ],
+  "includePaths": [
+    "include",
+    "locale",
+    "generated/ui_large",
+    "../helix-xml",
+    "../helix-xml/src"
+  ],
+  "defines": [
+    "VIEW_LARGE"
+  ],
+  "lvConf": {
+    "LV_USE_OBJ_NAME": 1,
+    "LV_USE_XML": 1,
+    "LV_USE_FLOAT": 1,
+    "LV_USE_MATRIX": 1,
+    "LV_USE_VECTOR_GRAPHIC": 1,
+    "LV_USE_THORVG": 1,
+    "LV_USE_THORVG_INTERNAL": 1,
+    "LV_USE_SVG": 1,
+    "LV_USE_TINY_TTF": 1,
+    "LV_USE_OBSERVER": 1,
+    "LV_MEM_SIZE": "(1024U * 1024U)"
+  },
+  "watch": [
+    "layouts/large/*.xml",
+    "assets/*.svg"
+  ],
+  "embedFiles": [
+    "layouts/large@/ui",
+    "assets@/assets",
+    "../meshtastic-pager/data/fonts@/fonts"
+  ]
+}

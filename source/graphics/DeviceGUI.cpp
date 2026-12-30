@@ -36,7 +36,10 @@ static DirectionalPadInputDriver *padDriver = nullptr;
 #endif
 #endif
 #include "lvgl.h"
+#if __has_include("ui.h") // EEZ export of the selected view, absent for declarative layouts
 #include "ui.h"
+#define HAS_EEZ_OBJECTS 1
+#endif
 #include "util/ILog.h"
 
 DeviceGUI::DeviceGUI(const DisplayDriverConfig *cfg, DisplayDriver *driver) : displaydriver(driver), inputdriver(nullptr)

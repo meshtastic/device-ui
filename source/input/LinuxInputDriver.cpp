@@ -6,7 +6,10 @@
 #include "input/policy/InputPipeline.h"
 #include "input/policy/InputSourceRegistry.h"
 #include "input/policy/UICommandDispatcher.h"
+#if __has_include("screens.h") // EEZ export of the selected view, absent for declarative layouts
 #include "screens.h"
+#define HAS_EEZ_OBJECTS 1
+#endif
 #include "util/ILog.h"
 #include <glob.h>
 #include <unistd.h>

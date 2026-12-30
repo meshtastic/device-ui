@@ -1,0 +1,24 @@
+<!-- Root screen: status bar and a wrapping flex grid of menu tiles (6 x 2 at 1024x600). -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Meshtastic" back_hidden="true"/>
+    <lv_obj name="menu_grid" width="100%" flex_grow="1" flex_flow="row_wrap"
+            style_pad_all="#pad" style_pad_row="#gap" style_pad_column="#gap"
+            style_flex_main_place="space_evenly" style_flex_track_place="space_evenly">
+      <style name="plain"/>
+      <menu_tile name="menu_dashboard" icon="svg:home@96" title="Dashboard"/>
+      <menu_tile name="menu_nodes" icon="svg:sitemap@96" title="Nodes"/>
+      <menu_tile name="menu_groups" icon="svg:people@96" title="Groups"/>
+      <menu_tile name="menu_chats" icon="svg:comments@96" title="Messages"/>
+      <menu_tile name="menu_map" icon="svg:map-marked@96" title="Map"/>
+      <menu_tile name="menu_clock" icon="svg:dazzle-clock@96" title="Clock"/>
+      <menu_tile name="menu_music" icon="svg:headphones@96" title="Music"/>
+      <menu_tile name="menu_statistics" icon="svg:chart-bar@96" title="Statistics"/>
+      <menu_tile name="menu_tools" icon="svg:tools@96" title="Tools"/>
+      <menu_tile name="menu_apps" icon="svg:apps@96" title="Apps"/>
+      <menu_tile name="menu_settings" icon="svg:cogs@96" title="Settings"/>
+      <menu_tile name="menu_power" icon="svg:power-off@96" title="Power"/>
+    </lv_obj>
+  </view>
+</component>

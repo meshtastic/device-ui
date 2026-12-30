@@ -1,65 +1,106 @@
-#if defined(VIEW_160x80) || defined(VIEW_320x170) || defined(VIEW_480x222) || defined(VIEW_410x502) || defined(VIEW_240x135) ||  \
-    defined(VIEW_240x320)
+#include "graphics/layout/LayoutConfig.h"
 
-#include "graphics/view/TFT/PluggableView.h"
-#include "graphics/common/BatteryLevel.h"
+#if defined(MUI_PLUGGABLE)
+
 #include "graphics/common/LoRaPresets.h"
 #include "graphics/common/ViewController.h"
 #include "graphics/driver/DisplayDriver.h"
 #include "graphics/driver/DisplayDriverFactory.h"
-#include "storage/IStorage.h"
-#include "storage/MapStorage.h"
-#include "graphics/map/AsyncTileService.h"
-#include "graphics/map/MapPanel.h"
-#include "graphics/map/PMTileService.h"
-#include "graphics/map/StorageTileService.h"
-#if defined(ARCH_PORTDUINO)
-#include "graphics/map/CURLService.h"
-#elif defined(ARDUINO_ARCH_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32P4)
-#include "graphics/map/URLService.h"
-#endif
-#include "images.h"
-#include "input/InputDriver.h"
+#include "graphics/layout/AssetSource.h"
+#include "graphics/layout/ColorPalette.h"
+#include "graphics/layout/EezLayout.h"
+#include "graphics/layout/XmlLayout.h"
+#include "graphics/plugin/BasicPlugins.h"
+#include "graphics/plugin/MapPlugin.h"
+#include "graphics/plugin/MessagesPlugin.h"
+#include "graphics/plugin/NodesPlugin.h"
+#include "graphics/view/TFT/PluggableView.h"
 #include "lv_i18n.h"
-#include "ui.h"
-#include "util/Colors.h"
+#include "storage/IStorage.h"
 #include "util/ILog.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
-#include <functional>
-#include <time.h>
+#include <stdlib.h>
 #if defined(ARCH_PORTDUINO)
 #include "util/LinuxHelper.h"
+#elif defined(ARDUINO_ARCH_ESP32)
+#include <Arduino.h>
 #endif
-LV_IMAGE_DECLARE(img_no_tile_image);
 
-#define THIS PluggableView::instance() // need to use this in all static methods
+#ifndef MUI_TTF_FONT
+#define MUI_TTF_FONT "MontserratZ-Medium.ttf"
+#endif
 
 #define VALID_TIME(T) (T > 1000000 && T < UINT32_MAX)
 
-enum ScrollDirection {
-    scrollDownLeft = 1,
-    scrollDown = 2,
-    scrollDownRight = 3,
-    scrollLeft = 4,
-    scrollRight = 6,
-    scrollUpLeft = 7,
-    scrollUp = 8,
-    scrollUpRight = 9,
-};
-
 PluggableView *PluggableView::gui = nullptr;
-
-PluggableView::PluggableView(const DisplayDriverConfig *cfg, DisplayDriver *driver)
-    : MeshtasticView(cfg, driver, new ViewController), actTime(0), uptime(0), lastHeard(0), hasPosition(false),
-      screensInitialised(false), myLatitude(0), myLongitude(0), formatSD(false), db{}
-{
-}
 
 PluggableView *PluggableView::instance(void)
 {
-    // has been initialized in derived class
+    if (!gui)
+#if defined(LGFX_SCREEN_WIDTH) && defined(LGFX_SCREEN_HEIGHT)
+        gui = new PluggableView(nullptr, DisplayDriverFactory::create(LGFX_SCREEN_WIDTH, LGFX_SCREEN_HEIGHT));
+#elif defined(VIEW_480x222)
+        gui = new PluggableView(nullptr, DisplayDriverFactory::create(480, 222));
+#else
+        gui = new PluggableView(nullptr, DisplayDriverFactory::create(1024, 600));
+#endif
     return gui;
+}
+
+PluggableView *PluggableView::instance(const DisplayDriverConfig &cfg)
+{
+    if (!gui)
+        gui = new PluggableView(&cfg, DisplayDriverFactory::create(cfg));
+    return gui;
+}
+
+PluggableView::PluggableView(const DisplayDriverConfig *cfg, DisplayDriver *driver)
+    : MeshtasticView(cfg, driver, new ViewController)
+{
+}
+
+LayoutProvider *PluggableView::createLayout(int32_t width, int32_t height)
+{
+    SizeClass sizeClass = classifyDisplay(width, height);
+#if defined(MUI_XML_LAYOUT)
+    std::vector<std::string> fonts;
+#if defined(ARCH_PORTDUINO)
+    if (const char *home = getenv("HOME"))
+        fonts.push_back(std::string(home) + "/.portduino/default/fonts/" MUI_TTF_FONT);
+#else
+    fonts.push_back("/littlefs/fonts/" MUI_TTF_FONT);
+    fonts.push_back("/sdcard/fonts/" MUI_TTF_FONT);
+#endif
+    assets.reset(new BundleAssets);
+    return new XmlLayout(sizeClass, *assets, "ui", fonts);
+#else
+    return new EezLayout(sizeClass);
+#endif
+}
+
+void PluggableView::createPlugins(void)
+{
+    auto menu = new MenuPlugin();
+    menu->setAvailability([this](Route r) { return r == Route::Power || navigator.canShow(r); });
+    plugins.emplace_back(menu);
+    plugins.emplace_back(new DashboardPlugin());
+    plugins.emplace_back(new NodesPlugin(nodeStore));
+    plugins.emplace_back(new GroupsPlugin());
+    plugins.emplace_back(new MessagesPlugin(chatStore, nodeStore));
+    plugins.emplace_back(new ClockPlugin());
+    mapPlugin = new MapPlugin(storage);
+    plugins.emplace_back(mapPlugin);
+    plugins.emplace_back(new SettingsPlugin());
+    for (Route r : {Route::Music, Route::Statistics, Route::Tools, Route::Apps})
+        plugins.emplace_back(new ScreenPlugin(r));
+
+    for (auto &p : plugins) {
+        p->setContext(this, layout.get(), &model);
+        navigator.add(p.get());
+    }
 }
 
 void PluggableView::init(IClientBase *client)
@@ -67,36 +108,38 @@ void PluggableView::init(IClientBase *client)
     ILOG_DEBUG("PluggableView init...");
     MeshtasticView::init(client);
 
-#if defined(INPUTDRIVER_ROTARY_TYPE) || defined(INPUTDRIVER_ENCODER_TYPE)
-    indev = InputDriver::instance()->getEncoder();
-#elif LV_USE_LIBINPUT
-    indev = InputDriver::instance()->getPointer();
-#endif
+    model.init();
+    nodeStore.init();
+    chatStore.init(model.unreadMessages);
 
-    ui_init_boot();
+    lv_display_t *disp = lv_display_get_default();
+    int32_t w = lv_display_get_horizontal_resolution(disp);
+    int32_t h = lv_display_get_vertical_resolution(disp);
+    layout.reset(createLayout(w, h));
+    ILOG_INFO("PluggableView %dx%d: size class %s, layout %s", (int)w, (int)h, sizeClassName(classifyDisplay(w, h)),
+              layout->name());
+    layout->init(model);
+    navigator.setLayout(layout.get());
+
+    if (lv_obj_t *boot = layout->createBootScreen())
+        lv_screen_load(boot);
 
     time(&lastrun60);
     time(&lastrun10);
-    time(&lastrun5);
     time(&lastrun1);
 
-    lv_timer_create(timer_event_bootscreen_done, 3000, NULL);
+    lv_timer_create(
+        [](lv_timer_t *timer) {
+            if (gui->state == eBooting)
+                gui->state = eBootScreenDone;
+            lv_timer_delete(timer);
+        },
+        3000, NULL);
 }
 
-void PluggableView::timer_event_bootscreen_done(lv_timer_t *timer)
-{
-    if (THIS->state == eBooting)
-        THIS->state = MeshtasticView::eBootScreenDone;
-    lv_timer_delete(timer);
-}
-
-/**
- * @brief initialize UI with persistent data
- */
 bool PluggableView::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
 {
     if (uiconfig.version == 1) {
-        ILOG_INFO("setupUIConfig version %d", uiconfig.version);
         db.uiConfig = uiconfig;
         if (db.uiConfig.screen_timeout == 1) {
             db.uiConfig.screen_timeout = 30;
@@ -109,582 +152,316 @@ bool PluggableView::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         db.uiConfig.screen_timeout = 30;
         controller->storeUIConfig(db.uiConfig);
     }
-
-    state = MeshtasticView::eSetupUIConfig;
-
-    // now we have set language, continue creating all screens
+    state = eSetupUIConfig;
+    applyColorScheme(static_cast<uint8_t>(db.uiConfig.theme));
     if (!screensInitialised)
-        init_screens();
-
-    // initialize own node panel
-    if (ownNode && objects.node_button)
-        nodes[ownNode] = objects.node_button;
-
-    // check SD card
+        initScreens();
     updateSDCard();
-
     lv_disp_trig_activity(NULL);
     return true;
 }
 
-/**
- * @brief Initialize all screens and apply customizations
- *
- */
-void PluggableView::init_screens(void)
+void PluggableView::initScreens(void)
 {
-    ILOG_DEBUG("init screens...");
-    state = MeshtasticView::eInitScreens;
-    ui_init();
-    ui_events_init();
+    state = eInitScreens;
+    createPlugins();
+    navigator.reset(Route::Menu);
     screensInitialised = true;
-    state = MeshtasticView::eInitDone;
-    ILOG_DEBUG("PluggableView init done.");
+    state = eInitDone;
+    updateNodesStatus();
+    updateClock();
 }
 
-/**
- * Assign input groups per screen/plugin.
- */
-void PluggableView::ui_init(void)
+// ---------------------------------------------------------------- intents
+
+void PluggableView::onIntent(const Intent &intent)
 {
-    ILOG_DEBUG("ui_init...");
-#ifdef MUI_SCROLLMENU_PLUGIN
-    // create and wire menu plugin
-    SETUP_INDEV(menuGroup);
-    create_screen_menu();
-    menu = new ScrollMenuPlugin();
-    menu->init(objects.menu, nullptr, ScrollMenuPlugin::WIDGET_COUNT, menuGroup, indev);
-#endif
-#ifdef MUI_DASHBOARD_PLUGIN
-    // create and wire dashboard plugin home screen
-    SETUP_INDEV(homeGroup);
-    create_screen_home();
-    dashboard = new DashboardPlugin();
-    dashboard->init(objects.home, nullptr, DashboardPlugin::WIDGET_COUNT, homeGroup, indev);
-#endif
-#ifdef MUI_NODES_PLUGIN
-    // create and wire nodes plugin
-    SETUP_INDEV(nodesGroup);
-    create_screen_nodes();
-    node = new NodesPlugin();
-    node->init(objects.nodes, nullptr, NodesPlugin::WIDGET_COUNT, nodesGroup, indev);
-#endif
-#ifdef MUI_GROUPS_PLUGIN
-    // create and wire groups plugin
-    SETUP_INDEV(groupsGroup);
-    create_screen_groups();
-    groups = new GroupsPlugin();
-    groups->init(objects.groups, nullptr, GroupsPlugin::WIDGET_COUNT, groupsGroup, indev);
-#endif
-#ifdef MUI_MESSAGES_PLUGIN
-    // create and wire messages plugin
-    SETUP_INDEV(chatsGroup);
-    create_screen_chats();
-    messages = new MessagesPlugin(*this);
-    messages->init(objects.chats, nullptr, MessagesPlugin::WIDGET_COUNT, chatsGroup, indev);
-#endif
-#ifdef MUI_MAP_PLUGIN
-    // create and wire map plugin
-    SETUP_INDEV(mapGroup);
-    create_screen_map();
-#endif
-#ifdef MUI_CLOCK_PLUGIN
-    // create and wire clock plugin
-    SETUP_INDEV(clockGroup);
-    create_screen_clock();
-    clock = new ClockPlugin();
-    clock->init(nullptr, nullptr, ClockPlugin::WIDGET_COUNT, clockGroup, indev);
-#endif
-#ifdef MUI_SETTINGS_PLUGIN
-    // create and wire settings plugin
-    SETUP_INDEV(settingsGroup);
-    create_screen_settings();
-#endif
-    // finishes creating all plugins, goto home menu screen
-    menu->loadScreen();
-    lv_group_focus_obj(objects.home_button);
-}
-
-void PluggableView::ui_events_init(void)
-{
-    // main button events
-#ifdef MUI_DASHBOARD_PLUGIN
-    menu->setOnOpenHome(_("Dashboard"), [this](lv_event_t *e) {
-        dashboard->loadScreen();
-        lv_indev_set_group(THIS->indev, THIS->homeGroup);
-        lv_obj_remove_state(objects.nodes_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-        lv_group_focus_obj(objects.top_home_back_button);
-    });
-#endif
-#ifdef MUI_NODES_PLUGIN
-    menu->setOnOpenNodes(_("Nodes"), [this](lv_event_t *e) {
-        node->loadScreen();
-        lv_indev_set_group(THIS->indev, THIS->nodesGroup);
-        lv_obj_remove_state(objects.nodes_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-        lv_group_focus_obj(objects.top_nodes_back_button);
-    });
-    node->setOnNodeButton([this](lv_event_t *e) {
-        uint32_t nodeId = (unsigned long)lv_event_get_user_data(e);
-        messages->loadScreen();
-        messages->showMessages(nodeId, (uint8_t)(unsigned long)lv_obj_get_user_data(nodes[nodeId]));
-    });
-#endif
-#ifdef MUI_GROUPS_PLUGIN
-    menu->setOnOpenGroups(_("Groups"), [this](lv_event_t *e) {
-        groups->loadScreen();
-        lv_indev_set_group(THIS->indev, THIS->groupsGroup);
-        lv_obj_remove_state(objects.groups_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-        lv_group_focus_obj(objects.top_groups_back_button);
-    });
-    groups->setOnGroupButton([this](lv_event_t *e) {
-        uint32_t ch = (unsigned long)lv_event_get_user_data(e);
-        messages->loadScreen();
-        messages->showMessages(0, ch);
-    });
-#endif
-#ifdef MUI_MESSAGES_PLUGIN
-    menu->setOnOpenMessages(_("Messages"), [this](lv_event_t *e) {
-        messages->loadScreen();
-        if (inputdriver->hasKeyboardDevice())
-            lv_indev_set_group(inputdriver->getKeyboard(), chatsGroup);
-        else {
-            // show virtual keyboard
+    switch (intent.kind) {
+    case Intent::Kind::Navigate:
+        navigator.push(intent.route, intent.arg0, intent.arg1);
+        break;
+    case Intent::Kind::Back:
+        navigator.back();
+        break;
+    case Intent::Kind::Home:
+        navigator.home();
+        break;
+    case Intent::Kind::OpenChat:
+        navigator.push(Route::Chats, intent.arg0, intent.arg1);
+        break;
+    case Intent::Kind::SendText:
+        sendText(intent.arg0, (uint8_t)intent.arg1, intent.text);
+        break;
+    case Intent::Kind::Toggle:
+        if (intent.route == Route::Dashboard && intent.arg0 == (uint32_t)DashboardPlugin::Toggle::SdCard)
+            updateSDCard();
+        else
+            ILOG_DEBUG("toggle %s/%u not implemented", routeId(intent.route), (unsigned)intent.arg0);
+        break;
+    case Intent::Kind::Shutdown:
+        controller->requestShutdown(5, ownNode);
+        break;
+    case Intent::Kind::SetColorScheme:
+        applyColorScheme(static_cast<uint8_t>(intent.arg0));
+        if (db.uiConfig.theme != (meshtastic_Theme)colors::scheme()) {
+            db.uiConfig.theme = (meshtastic_Theme)colors::scheme();
+            controller->storeUIConfig(db.uiConfig);
         }
-        lv_obj_remove_state(objects.messages_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    });
-    messages->setOnCancel([this](lv_event_t *e) { menu->loadScreen(); });
-    messages->setOnSendMessage([this](uint32_t to, uint8_t ch, uint32_t msgTime, const char *msg) -> uint32_t {
-        bool pki = true;
-        auto callback = [this](const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t pass) {
-            this->onTextMessageCallback(req, evt, pass);
-        };
-        uint32_t requestId;
-        if (to == UINT32_MAX) {
-            requestId = requests.addRequest(ch, ResponseHandler::TextMessageRequest, (void *)(long)ch, callback);
-            pki = false;
-        }
-        else {
-            requestId = requests.addRequest(to, ResponseHandler::TextMessageRequest, (void *)to, callback);
-            ch = (uint8_t)(unsigned long)lv_obj_get_user_data(nodes[to]);
-        }
-        controller->sendTextMessage(to, ch, db.config.lora.hop_limit, msgTime, requestId, pki, msg);
-        return requestId;
-    });
-#endif
-
-    // TODO: old style, create lambda callbacks as above
-    lv_obj_add_event_cb(objects.map_button, this->ui_event_MapButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.clock_button, this->ui_event_ClockButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.music_button, this->ui_event_MusicButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.statistics_button, this->ui_event_StatisticsButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.tools_button, this->ui_event_ToolsButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.apps_button, this->ui_event_AppsButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.settings_button, this->ui_event_SettingsButton, LV_EVENT_ALL, NULL);
-    lv_obj_add_event_cb(objects.power_button, this->ui_event_PowerButton, LV_EVENT_ALL, NULL);
-
-    // top back buttons of each plugin
-    lv_obj_add_event_cb(objects.top_home_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_nodes_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_groups_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_chat_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_map_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_clock_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(objects.top_settings_back_button, this->ui_event_TopBackButton, LV_EVENT_PRESSED, NULL);
-}
-
-/**
- * handle events for virtual keyboard
- */
-#if 0
-void PluggableView::ui_event_Keyboard(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_CLICKED) {
-        lv_obj_t *kb = lv_event_get_target_obj(e);
-        uint32_t btn_id = lv_keyboard_get_selected_button(kb);
-
-        switch (btn_id) {
-        case 22: { // enter (filtered out by one-liner text input area, so we replace it)
-            // lv_obj_t *ta = lv_keyboard_get_textarea(kb);
-            // lv_textarea_add_char(ta, ' ');
-            // lv_textarea_add_char(ta, CR_REPLACEMENT);
-            break;
-        }
-        case 35: { // keyboard
-            lv_keyboard_set_popovers(objects.keyboard, !lv_keyboard_get_popovers(kb));
-            break;
-        }
-        case 36: { // left
-            break;
-        }
-        case 38: { // right
-            break;
-        }
-        case 39: { // checkmark
-            if (THIS->activePanel == objects.messages_panel) {
-                THIS->hideKeyboard(objects.messages_panel);
-            } else {
-                lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
-            }
-            lv_group_focus_obj(objects.message_input_area);
-            break;
-        }
-        default:
-            break;
-            // const char *txt = lv_keyboard_get_button_text(kb, btn_id);
-        }
-    }
-}
-#endif
-
-void PluggableView::ui_event_TopBackButton(lv_event_t *e)
-{
-    THIS->menu->loadScreen();
-}
-
-// TODO: will be replaced by 'setOnOpenXXX' callbacks, see above
-void PluggableView::ui_event_MapButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.map, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->mapGroup);
-        THIS->loadMap();
-        lv_group_focus_obj(objects.top_map_back_button);
-        lv_obj_remove_state(objects.map_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Map");
+        break;
     }
 }
 
-void PluggableView::ui_event_ClockButton(lv_event_t *e)
+void PluggableView::applyColorScheme(uint8_t scheme)
 {
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.clock, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->clockGroup);
-        lv_group_focus_obj(objects.top_clock_back_button);
-        lv_obj_remove_state(objects.clock_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Clock");
-    }
+    colors::select(static_cast<colors::Scheme>(scheme));
+    lv_subject_set_int(model.colorScheme, static_cast<int32_t>(colors::scheme()));
+    lv_obj_t *roots[static_cast<size_t>(Route::Count) + 1];
+    size_t count = navigator.liveScreens(roots, sizeof(roots) / sizeof(roots[0]));
+    layout->applyPalette(roots, count);
 }
 
-void PluggableView::ui_event_MusicButton(lv_event_t *e)
+void PluggableView::sendText(uint32_t to, uint8_t ch, const char *text)
 {
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.home, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->musicGroup);
-        // lv_group_focus_obj(objects.top_music_back_button);
-        lv_obj_remove_state(objects.music_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Music");
-    }
-}
-
-void PluggableView::ui_event_StatisticsButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.home, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->statisticsGroup);
-        // lv_group_focus_obj(objects.top_statistics_back_button);
-        lv_obj_remove_state(objects.statistics_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Statistics");
-    }
-}
-
-void PluggableView::ui_event_ToolsButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.home, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->toolsGroup);
-        // lv_group_focus_obj(objects.top_tools_back_button);
-        lv_obj_remove_state(objects.tools_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Tools");
-    }
-}
-
-void PluggableView::ui_event_AppsButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.home, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->homeGroup);
-        // lv_group_focus_obj(objects.top_apps_back_button);
-        lv_obj_remove_state(objects.apps_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Apps");
-    }
-}
-
-void PluggableView::ui_event_SettingsButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        lv_screen_load_anim(objects.settings, LV_SCR_LOAD_ANIM_MOVE_TOP, 500, 0, false);
-        lv_indev_set_group(THIS->indev, THIS->settingsGroup);
-        // lv_group_focus_obj(objects.top_settings_back_button);
-        lv_obj_remove_state(objects.settings_button, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Settings");
-    }
-}
-
-void PluggableView::ui_event_PowerButton(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        create_screen_blank();
-        lv_screen_load_anim(objects.blank, LV_SCR_LOAD_ANIM_FADE_OUT, 4000, 500, false);
-        THIS->controller->requestShutdown(5, THIS->ownNode);
-        // if (THIS->controller->isStandalone()) {
-        //     lv_timer_create(timer_event_shutdown, 4000, NULL);
-        // }
-    } else if (event_code == LV_EVENT_FOCUSED) {
-        lv_label_set_text(objects.menu_label, "Power");
-    }
-}
-
-void PluggableView::notifyConnected(const char *info)
-{
-    if (state == MeshtasticView::eBooting) {
-        // updateBootMessage(info);
+    if (!text || !*text)
+        return;
+    bool pki = to != UINT32_MAX;
+    auto callback = [this](const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t pass) {
+        onTextMessageCallback(req, evt, pass);
+    };
+    uint32_t requestId;
+    if (pki) {
+        if (const NodeSummary *n = nodeStore.get(to))
+            ch = n->channel;
+        requestId = requests.addRequest(to, ResponseHandler::TextMessageRequest, (void *)(uintptr_t)to, callback);
     } else {
-        if (state == MeshtasticView::eDisconnected) {
-            // messageAlert(_("Connected!"), true);
-            //  force re-sync with node
-            THIS->controller->setConfigRequested(true);
-        }
-        state = MeshtasticView::eRunning;
+        requestId = requests.addRequest(ch, ResponseHandler::TextMessageRequest, (void *)(uintptr_t)ch, callback);
+    }
+    time_t now;
+    time(&now);
+    controller->sendTextMessage(to, ch, db.config.lora.hop_limit, (uint32_t)now, requestId, pki, text);
+
+    ChatMessage msg;
+    msg.from = ownNode;
+    msg.to = to;
+    msg.channel = ch;
+    msg.time = (uint32_t)now;
+    msg.requestId = requestId;
+    msg.status = ChatMessage::Status::Pending;
+    msg.text = text;
+    chatStore.addMessage(msg, ownNode, false);
+}
+
+void PluggableView::onTextMessageCallback(const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t result)
+{
+    (void)result;
+    if (evt != ResponseHandler::found && evt != ResponseHandler::removed)
+        chatStore.setStatus(req.id, ChatMessage::Status::Failed);
+}
+
+void PluggableView::handleResponse(uint32_t from, const uint32_t id, const meshtastic_Routing &routing,
+                                   const meshtastic_MeshPacket &p)
+{
+    (void)p;
+    ResponseHandler::Request req = from == ownNode ? requests.findRequest(id) : requests.removeRequest(id);
+    if (req.type != ResponseHandler::TextMessageRequest || routing.which_variant != meshtastic_Routing_error_reason_tag)
+        return;
+    bool group = (uintptr_t)req.cookie < c_max_channels;
+    if (routing.error_reason == meshtastic_Routing_Error_NONE) {
+        // a group message is acknowledged by any rebroadcast, a direct message only by its recipient
+        if (from != ownNode || group)
+            chatStore.setStatus(id, ChatMessage::Status::Acked);
+    } else {
+        requests.removeRequest(id);
+        chatStore.setStatus(id, ChatMessage::Status::Failed);
     }
 }
 
-void PluggableView::notifyDisconnected(const char *info)
-{
-    if (state == MeshtasticView::eBooting) {
-        // updateBootMessage(info);
-    } else {
-        if (state == MeshtasticView::eRunning) {
-            // messageAlert(_("Disconnected!"), true);
-        }
-        state = MeshtasticView::eDisconnected;
-    }
-}
+// ---------------------------------------------------------------- nodes
 
 void PluggableView::setMyInfo(uint32_t nodeNum)
 {
     ownNode = nodeNum;
+    nodeStore.ownNode = nodeNum;
 }
 
-// home screen
-void PluggableView::showLoRaFrequency(const meshtastic_Config_LoRaConfig &cfg)
+void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &nodei,
+                                    const meshtastic_User &cfg)
 {
-    if (dashboard)
-        dashboard->updateLoRaConfig(cfg);
-}
-
-void PluggableView::setBellText(bool banner, bool sound)
-{
-    if (banner && sound) {
-        lv_label_set_text(objects.home_bell_label, _("Banner & Sound"));
-    } else if (banner) {
-        lv_label_set_text(objects.home_bell_label, _("Banner only"));
-    } else if (sound) {
-        lv_label_set_text(objects.home_bell_label, _("Sound only"));
+    if (!nodeStore.contains(nodeNum)) {
+        addNode(nodeNum, channel, cfg.short_name, cfg.long_name, nodei.last_heard, (eRole)cfg.role, cfg.public_key.size != 0,
+                nodei.is_favorite, nodei.is_ignored, cfg.has_is_unmessagable && cfg.is_unmessagable);
     } else {
-        lv_label_set_text(objects.home_bell_label, _("silent"));
+        updateNode(nodeNum, channel, cfg);
     }
-#if 0
-    char buf[40];
-    lv_snprintf(buf, sizeof(buf), _("Message Alert: %s"),
-                db.module_config.external_notification.alert_message_buzzer
-                    ? (!sound ? _("silent") : ringtone[db.uiConfig.ring_tone_id].name)
-                    : "off");
-    lv_label_set_text(objects.basic_settings_alert_label, buf);
+}
 
-    Themes::recolorButton(objects.home_bell_button, banner || sound);
-    Themes::recolorText(objects.home_bell_label, banner || sound);
+void PluggableView::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort, const char *userLong, uint32_t lastHeard,
+                            eRole role, bool hasKey, bool isFav, bool isIgnored, bool unmessagable)
+{
+    NodeSummary e;
+    e.num = nodeNum;
+    e.channel = ch;
+    snprintf(e.shortName, sizeof(e.shortName), "%s", userShort ? userShort : "");
+    snprintf(e.longName, sizeof(e.longName), "%s", userLong ? userLong : "");
+    e.lastHeard = lastHeard;
+    e.role = (uint8_t)role;
+    e.hasKey = hasKey;
+    e.favorite = isFav;
+    e.ignored = isIgnored;
+    e.unmessagable = unmessagable;
+    if (nodeStore.upsert(e))
+        nodes[nodeNum] = nullptr; // MeshtasticView bookkeeping of known nodes
+    nodeCount = nodeStore.size();
+    if (nodeNum == ownNode) {
+        model.ownShortName.set(e.shortName);
+        model.ownLongName.set(e.longName);
+    }
+    updateNodesStatus();
+}
+
+void PluggableView::updateNode(uint32_t nodeNum, uint8_t ch, const meshtastic_User &cfg)
+{
+    nodeStore.update(nodeNum, [&](NodeSummary &e) {
+        e.channel = ch;
+        snprintf(e.shortName, sizeof(e.shortName), "%s", cfg.short_name);
+        snprintf(e.longName, sizeof(e.longName), "%s", cfg.long_name);
+        e.role = (uint8_t)cfg.role;
+        e.hasKey = cfg.public_key.size != 0;
+    });
+    if (nodeNum == ownNode) {
+        model.ownShortName.set(cfg.short_name);
+        model.ownLongName.set(cfg.long_name);
+    }
+}
+
+void PluggableView::removeNode(uint32_t nodeNum)
+{
+    if (nodeStore.remove(nodeNum)) {
+        nodes.erase(nodeNum);
+        nodeCount = nodeStore.size();
+        updateNodesStatus();
+    }
+}
+
+void PluggableView::updateLastHeard(uint32_t nodeNum)
+{
+    time_t now;
+    time(&now);
+    nodeStore.update(nodeNum, [now](NodeSummary &e) { e.lastHeard = (uint32_t)now; });
+}
+
+void PluggableView::updateNodesStatus(void)
+{
+    lv_subject_set_int(model.nodesOnline, (int32_t)nodesOnline);
+    lv_subject_set_int(model.nodesTotal, (int32_t)nodeCount);
+    model.nodesText.setf(_("%d of %d nodes online"), (int)nodesOnline, (int)nodeCount);
+}
+
+void PluggableView::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)
+{
+    (void)precision;
+    if (nodeNum != ownNode) {
+        nodeStore.update(nodeNum, [lat, lon](NodeSummary &e) {
+            e.latitude = lat;
+            e.longitude = lon;
+        });
+        return;
+    }
+    if (lat == 0 && lon == 0)
+        return;
+    if (mapPlugin)
+        mapPlugin->setOwnPosition(lat, lon);
+
+    bool metric = db.config.display.units == meshtastic_Config_DisplayConfig_DisplayUnits_METRIC;
+    int32_t altU = abs(alt) < 10000 ? alt : 0;
+    if (!metric)
+        altU = int32_t(float(altU) * 3.28084);
+    auto dms = [](int32_t v, int &deg, int &min, int &sec) {
+        int s = (int)round(v * 1e-7 * 3600);
+        deg = s / 3600;
+        s = abs(s % 3600);
+        min = s / 60;
+        sec = s % 60;
+    };
+    int latD, latM, latS, lonD, lonM, lonS;
+    dms(lat, latD, latM, latS);
+    dms(lon, lonD, lonM, lonS);
+    model.locationText.setf("%c %02d°%02d'%02d\"  %c %03d°%02d'%02d\"\n%d%s MSL  %u sats", lat > 0 ? 'N' : 'S', abs(latD), latM,
+                            latS, lon > 0 ? 'E' : 'W', abs(lonD), lonM, lonS, (int)altU, metric ? "m" : "ft", (unsigned)sats);
+}
+
+void PluggableView::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)
+{
+    nodeStore.update(nodeNum, [rssi, snr](NodeSummary &e) {
+        e.rssi = rssi;
+        e.snr = snr;
+    });
+}
+
+void PluggableView::updateOwnSignal(int32_t rssi, float snr)
+{
+    time(&lastHeard);
+    if (rssi == 0 && snr == 0.0f)
+        return;
+    int32_t pct = signalStrength2Percent(rssi, snr);
+    lv_subject_set_int(model.signalPct, pct);
+    model.signalText.setf("SNR: %.1f\nRSSI: %d", snr, (int)rssi);
+    model.signalPctText.setf("(%d%%)", (int)pct);
+}
+
+int32_t PluggableView::signalStrength2Percent(int32_t rx_rssi, float rx_snr)
+{
+#if defined(USE_SX127x)
+    int p_snr = ((std::max<int32_t>(rx_snr, -19.0f) + 19.0f) / 33.0f) * 100.0f;
+    int p_rssi = ((std::max<int32_t>(rx_rssi, -145L) + 145) * 100) / 90;
+#else
+    int p_snr = ((std::max<int32_t>(rx_snr, -18.0f) + 18.0f) / 26.0f) * 100.0f;
+    int p_rssi = ((std::max<int32_t>(rx_rssi, -125) + 125) * 100) / 100;
 #endif
+    return std::min<int32_t>((p_snr + p_rssi * 2) / 3, 100);
+}
+
+// ---------------------------------------------------------------- config
+
+void PluggableView::updateChannelConfig(const meshtastic_Channel &ch)
+{
+    if (ch.index < 0 || ch.index >= (int)c_max_channels)
+        return;
+    db.channel[ch.index] = ch;
+    const char *name = "";
+    if (ch.role != meshtastic_Channel_Role_DISABLED) {
+        name = ch.settings.name;
+        if (!*name && ch.role == meshtastic_Channel_Role_PRIMARY)
+            name = LoRaPresets::modemPresetToString(db.config.lora.modem_preset);
+    }
+    model.channelName[ch.index].set(name);
 }
 
 void PluggableView::updateLoRaConfig(const meshtastic_Config_LoRaConfig &cfg)
 {
     db.config.lora = cfg;
     db.config.has_lora = true;
-
-    // This must be run before displaying LoRa frequency as channel of 0 ("calculate from hash") leads to an integer underflow
-    if (!db.config.lora.channel_num) {
-        db.config.lora.channel_num = LoRaPresets::getDefaultSlot(db.config.lora.region, THIS->db.config.lora.modem_preset,
-                                                                 THIS->db.channel[0].settings.name);
-    }
-
-    if (dashboard)
-        dashboard->updateLoRaConfig(db.config.lora);
-
-#if 0
-    char region[30];
-    lv_snprintf(region, sizeof(region), _("Region: %s"), LoRaPresets::loRaRegionToString(cfg.region));
-    lv_label_set_text(objects.basic_settings_region_label, region);
-
-    char buf1[20], buf2[32];
-    lv_dropdown_set_selected(objects.settings_modem_preset_dropdown, cfg.modem_preset);
-    lv_dropdown_get_selected_str(objects.settings_modem_preset_dropdown, buf1, sizeof(buf1));
-    lv_snprintf(buf2, sizeof(buf2), _("Modem Preset: %s"), buf1);
-    lv_label_set_text(objects.basic_settings_modem_preset_label, buf2);
-
-    uint32_t numChannels = LoRaPresets::getNumChannels(cfg.region, cfg.modem_preset);
-    lv_slider_set_range(objects.frequency_slot_slider, 1, numChannels);
-    lv_slider_set_value(objects.frequency_slot_slider, db.config.lora.channel_num, LV_ANIM_OFF);
-
-    if (db.config.lora.region != meshtastic_Config_LoRaConfig_RegionCode_UNSET) {
-        // update channel names again now that region is known
-        for (int i = 0; i < c_max_channels; i++) {
-            if (db.channel[i].has_settings && db.channel[i].role != meshtastic_Channel_Role_DISABLED) {
-                setChannelName(db.channel[i]);
-            }
-        }
+    if (!db.config.lora.channel_num)
+        db.config.lora.channel_num = LoRaPresets::getDefaultSlot(cfg.region, cfg.modem_preset, db.channel[0].settings.name);
+    if (cfg.region != meshtastic_Config_LoRaConfig_RegionCode_UNSET) {
+        float frequency =
+            LoRaPresets::getRadioFreq(cfg.region, cfg.modem_preset, db.config.lora.channel_num) + cfg.frequency_offset;
+        model.loraText.setf("LoRa %g MHz\n[%s kHz]", frequency, LoRaPresets::getBandwidthString(cfg.modem_preset));
     } else {
-        requestSetup();
+        model.loraText.set(_("region unset"));
     }
-#endif
-}
-
-/**
- * update signal strength text and image for home screen
- */
-void PluggableView::updateSignalStrength(int32_t rssi, float snr)
-{
-    // remember time we last heard a node
-    time(&lastHeard);
-    if (dashboard)
-        dashboard->updateSignalStrength(rssi, snr);
-}
-
-/**
- * calculate percentage value from rssi and snr
- * Note: ranges are based on the axis values of the signal scanner
- */
-int32_t PluggableView::signalStrength2Percent(int32_t rx_rssi, float rx_snr)
-{
-#if defined(USE_SX127x)
-    int p_snr = ((std::max<int32_t>(rx_snr, -19.0f) + 19.0f) / 33.0f) * 100.0f; // range -19..14
-    int p_rssi = ((std::max<int32_t>(rx_rssi, -145L) + 145) * 100) / 90;        // range -145..-55
-#else
-    int p_snr = ((std::max<int32_t>(rx_snr, -18.0f) + 18.0f) / 26.0f) * 100.0f; // range -18..8
-    int p_rssi = ((std::max<int32_t>(rx_rssi, -125) + 125) * 100) / 100;        // range -125..-25
-#endif
-    return std::min<int32_t>((p_snr + p_rssi * 2) / 3, 100);
+    if (db.channel[0].role == meshtastic_Channel_Role_PRIMARY && !db.channel[0].settings.name[0])
+        model.channelName[0].set(LoRaPresets::modemPresetToString(cfg.modem_preset));
 }
 
 void PluggableView::updatePositionConfig(const meshtastic_Config_PositionConfig &cfg)
 {
     db.config.position = cfg;
     db.config.has_position = true;
-    if (cfg.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT) {
-        if (cfg.fixed_position && db.uiConfig.map_data.has_home) {
-            updatePosition(ownNode, db.uiConfig.map_data.home.latitude, db.uiConfig.map_data.home.longitude, 0, 0, 0);
-        }
-        // grey out text to indicate it's a fixed position vs. actual GPS position
-        // Themes::recolorText(objects.home_location_label, !cfg.fixed_position);
+    if (cfg.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT && cfg.fixed_position &&
+        db.uiConfig.map_data.has_home) {
+        updatePosition(ownNode, db.uiConfig.map_data.home.latitude, db.uiConfig.map_data.home.longitude, 0, 0, 0);
     }
-    // Themes::recolorButton(objects.home_location_button, cfg.gps_mode == meshtastic_Config_PositionConfig_GpsMode_ENABLED);
-}
-
-void PluggableView::updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status)
-{
-    db.connectionStatus = status;
-    if (status.has_wifi) {
-        if (db.config.network.wifi_enabled || db.config.network.eth_enabled) {
-            if (status.wifi.has_status) {
-                char buf[20];
-                uint32_t ip = status.wifi.status.ip_address;
-                sprintf(buf, "%d.%d.%d.%d", ip & 0xff, (ip & 0xff00) >> 8, (ip & 0xff0000) >> 16, (ip & 0xff000000) >> 24);
-                lv_label_set_text(objects.home_wlan_label, buf);
-                // Themes::recolorButton(objects.home_wlan_button, true);
-                // Themes::recolorText(objects.home_wlan_label, true);
-                if (status.wifi.status.is_connected) {
-                    lv_obj_set_style_bg_img_src(objects.home_wlan_button, &img_home_wlan_icon, LV_PART_MAIN | LV_STATE_DEFAULT);
-                } else {
-                    lv_obj_set_style_bg_img_src(objects.home_wlan_button, &img_home_wlan_off_icon,
-                                                LV_PART_MAIN | LV_STATE_DEFAULT);
-                }
-
-                if (status.wifi.status.is_mqtt_connected) {
-                    // Themes::recolorButton(objects.home_mqtt_button, true, 255);
-                    // Themes::recolorText(objects.home_mqtt_label, true);
-                } else {
-                    // Themes::recolorButton(objects.home_mqtt_button, db.module_config.mqtt.enabled);
-                    // Themes::recolorText(objects.home_mqtt_label, false);
-                }
-            }
-        } else {
-            // Themes::recolorButton(objects.home_wlan_button, false);
-            // Themes::recolorText(objects.home_wlan_label, false);
-            if (status.wifi.status.is_mqtt_connected) {
-                // Themes::recolorButton(objects.home_mqtt_button, true, 255);
-                // Themes::recolorText(objects.home_mqtt_label, true);
-            } else {
-                // Themes::recolorButton(objects.home_mqtt_button, db.module_config.mqtt.enabled, 100);
-                // Themes::recolorText(objects.home_mqtt_label, false);
-            }
-            lv_obj_set_style_bg_img_src(objects.home_wlan_button, &img_home_wlan_off_icon, LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
-    } else {
-        lv_obj_add_flag(objects.home_wlan_label, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(objects.home_wlan_button, LV_OBJ_FLAG_HIDDEN);
-    }
-#if 0
-    if (status.has_bluetooth) {
-        if (db.config.bluetooth.enabled) {
-            if (status.bluetooth.is_connected) {
-                char buf[20];
-                uint32_t mac = ownNode;
-                lv_obj_set_style_text_color(objects.home_bluetooth_label, colorLightGray, LV_PART_MAIN | LV_STATE_DEFAULT);
-                sprintf(buf, "??:??:%02x:%02x:%02x:%02x", mac & 0xff, (mac & 0xff00) >> 8, (mac & 0xff0000) >> 16,
-                        (mac & 0xff000000) >> 24);
-                lv_label_set_text(objects.home_bluetooth_label, buf);
-                lv_obj_set_style_bg_opa(objects.home_bluetooth_button, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-                lv_obj_set_style_bg_img_src(objects.home_bluetooth_button, &img_home_bluetooth_on_button_image,
-                                            LV_PART_MAIN | LV_STATE_DEFAULT);
-            } else {
-                lv_obj_set_style_text_color(objects.home_bluetooth_label, colorMidGray, LV_PART_MAIN | LV_STATE_DEFAULT);
-                lv_obj_set_style_bg_img_src(objects.home_bluetooth_button, &img_home_bluetooth_on_button_image,
-                                            LV_PART_MAIN | LV_STATE_DEFAULT);
-                lv_obj_set_style_bg_img_recolor_opa(objects.home_bluetooth_button, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-            }
-        } else {
-            lv_obj_set_style_text_color(objects.home_bluetooth_label, colorMidGray, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_img_src(objects.home_bluetooth_button, &img_home_bluetooth_off_button_image,
-                                        LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_img_recolor_opa(objects.home_bluetooth_button, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
-    } else {
-        lv_obj_add_flag(objects.home_bluetooth_label, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(objects.home_bluetooth_button, LV_OBJ_FLAG_HIDDEN);
-    }
-
-    if (status.has_ethernet) {
-        if (status.ethernet.status.is_connected) {
-            char buf[20];
-            uint32_t mac = ownNode;
-            sprintf(buf, "??:??:%02x:%02x:%02x:%02x", mac & 0xff000000, mac & 0xff0000, mac & 0xff00, mac & 0xff);
-            lv_label_set_text(objects.home_ethernet_label, buf);
-            lv_obj_set_style_text_color(objects.home_ethernet_label, colorLightGray, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_bg_opa(objects.home_ethernet_button, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-        } else {
-            lv_obj_set_style_bg_img_recolor_opa(objects.home_ethernet_button, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_color(objects.home_ethernet_label, colorMidGray, LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
-    } else {
-        lv_obj_add_flag(objects.home_ethernet_label, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(objects.home_ethernet_button, LV_OBJ_FLAG_HIDDEN);
-    }
-#endif
 }
 
 void PluggableView::updateDisplayConfig(const meshtastic_Config_DisplayConfig &cfg)
@@ -692,268 +469,170 @@ void PluggableView::updateDisplayConfig(const meshtastic_Config_DisplayConfig &c
     db.config.display = cfg;
     db.config.has_display = true;
     if (cfg.displaymode != meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
-        meshtastic_Config_DisplayConfig &display = db.config.display;
-        display.displaymode = meshtastic_Config_DisplayConfig_DisplayMode_COLOR;
-        THIS->controller->sendConfig(meshtastic_Config_DisplayConfig{display}, THIS->ownNode);
+        db.config.display.displaymode = meshtastic_Config_DisplayConfig_DisplayMode_COLOR;
+        controller->sendConfig(meshtastic_Config_DisplayConfig{db.config.display}, ownNode);
     }
 }
 
-void PluggableView::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)
+void PluggableView::updateNetworkConfig(const meshtastic_Config_NetworkConfig &cfg)
 {
-    if (nodeNum == ownNode) {
-        if (dashboard)
-            dashboard->updatePosition(lat, lon, alt, sats, precision,
-                                      db.config.display.units == meshtastic_Config_DisplayConfig_DisplayUnits_METRIC);
+    db.config.network = cfg;
+    db.config.has_network = true;
+}
 
-        if (lat != 0 && lon != 0) {
-            hasPosition = true;
-            myLatitude = lat;
-            myLongitude = lon;
-#if 0
-            // go through existing node list and update distance
-            // TODO: need incremental update!?
-            for (auto &it : nodes) {
-                if (it.first != ownNode) {
-                    int32_t nlat = (long)it.second->LV_OBJ_IDX(node_pos1_idx)->user_data;
-                    int32_t nlon = (long)it.second->LV_OBJ_IDX(node_pos2_idx)->user_data;
-                    if (nlat != 0 && nlon != 0) {
-                        updateDistance(it.first, nlat, nlon);
-                    }
-                }
-            }
-#endif
-            // update own location on map
-            if (map)
-                map->setGpsPosition(lat * 1e-7, lon * 1e-7);
-        }
+void PluggableView::updateMQTTModule(const meshtastic_ModuleConfig_MQTTConfig &cfg)
+{
+    db.module_config.mqtt = cfg;
+    db.module_config.has_mqtt = true;
+    model.mqttText.set(cfg.enabled ? _("MQTT enabled") : _("MQTT disabled"));
+}
+
+void PluggableView::updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status)
+{
+    if (status.has_wifi && status.wifi.has_status && (db.config.network.wifi_enabled || db.config.network.eth_enabled)) {
+        uint32_t ip = status.wifi.status.ip_address;
+        if (status.wifi.status.is_connected)
+            model.wlanText.setf("%u.%u.%u.%u", (unsigned)(ip & 0xff), (unsigned)((ip >> 8) & 0xff), (unsigned)((ip >> 16) & 0xff),
+                                (unsigned)(ip >> 24));
+        else
+            model.wlanText.set(_("WLAN offline"));
+        model.mqttText.set(status.wifi.status.is_mqtt_connected ? _("MQTT online") : _("MQTT offline"));
     } else {
-        if (lat != 0 && lon != 0) {
-            if (hasPosition) {
-                // updateDistance(nodeNum, lat, lon);
-            }
-            addOrUpdateMap(nodeNum, lat, lon);
-        }
+        model.wlanText.set(status.has_wifi ? _("WLAN disabled") : "");
     }
-#if 0
-    if (lat != 0 && lon != 0) {
-        int32_t altU = abs(alt) < 10000 ? alt : 0;
-        char units[3] = {};
-        if (db.config.display.units == meshtastic_Config_DisplayConfig_DisplayUnits_METRIC) {
-            units[0] = 'm';
-        } else {
-            units[0] = 'f';
-            units[1] = 't';
-            altU = int32_t(float(altU) * 3.28084);
-        }
-        char buf[32];
-        sprintf(buf, "%.5f %.5f", lat * 1e-7, lon * 1e-7);
-        lv_obj_t *panel = nodes[nodeNum];
-        lv_label_set_text(panel->LV_OBJ_IDX(node_pos1_idx), buf);
-        if (sats)
-            sprintf(buf, "%d%s MSL  %u sats", altU, units, sats);
-        sprintf(buf, "%d%s MSL", altU, units);
-        lv_label_set_text(panel->LV_OBJ_IDX(node_pos2_idx), buf);
-        // store lat/lon in user_data, because we need these values later to calculate the distance to us
-        panel->LV_OBJ_IDX(node_pos1_idx)->user_data = (void *)lat;
-        panel->LV_OBJ_IDX(node_pos2_idx)->user_data = (void *)lon;
-    }
-
-    applyNodesFilter(nodeNum);
-#endif
 }
 
-// TODO: move into NodesPlugin
-void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &nodei,
-                                    const meshtastic_User &cfg)
+// ---------------------------------------------------------------- messages
+
+void PluggableView::newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgtime, bool restore)
 {
-    auto it = nodes.find(nodeNum);
-    if (it == nodes.end()) {
-        addNode(nodeNum, channel, cfg.short_name, cfg.long_name, nodei.last_heard, (MeshtasticView::eRole)cfg.role,
-                cfg.public_key.size != 0, nodei.is_favorite, nodei.is_ignored, cfg.has_is_unmessagable && cfg.is_unmessagable);
+    if (!msgtime) {
+        time_t now;
+        time(&now);
+        msgtime = (uint32_t)now;
+    }
+    ChatMessage m;
+    m.from = from;
+    m.to = to;
+    m.channel = ch;
+    m.time = msgtime;
+    m.status = from == ownNode ? ChatMessage::Status::Acked : ChatMessage::Status::Received;
+    m.text = msg ? msg : "";
+    uint32_t key = chatStore.addMessage(m, ownNode, !restore);
+    (void)key;
+    int32_t unread = lv_subject_get_int(model.unreadMessages);
+    model.mailText.setf(_("%d new message(s)"), (int)unread);
+}
+
+void PluggableView::restoreMessage(const LogMessage &msg)
+{
+    uint32_t time = msg.time;
+    newMessage(msg.from, msg.to, msg.ch, (const char *)msg.bytes, time, true);
+}
+
+// ---------------------------------------------------------------- misc state
+
+void PluggableView::updateTime(uint32_t timeVal)
+{
+    time_t localtime;
+    time(&localtime);
+    if (VALID_TIME(localtime)) {
+        actTime = localtime;
+    } else if (timeVal > (uint32_t)actTime) {
+        actTime = timeVal;
+    }
+}
+
+void PluggableView::updateClock(void)
+{
+    time_t t;
+#ifdef ARCH_PORTDUINO
+    time(&t);
+#else
+    t = actTime;
+#endif
+    char hm[16], sec[8], date[32], tz[40];
+    if (VALID_TIME(t)) {
+        tm local{};
+        localtime_r(&t, &local);
+        strftime(hm, sizeof(hm), db.config.display.use_12h_clock ? "%I:%M" : "%H:%M", &local);
+        strftime(sec, sizeof(sec), "%S", &local);
+        strftime(date, sizeof(date), "%a %d-%b-%y", &local);
+        strftime(tz, sizeof(tz), "Timezone: %Z%z", &local);
     } else {
-        if (it->first == ownNode) {
-            if (node)
-                node->updateName(cfg.short_name, cfg.long_name);
-        }
+        uint32_t up = lv_tick_get() / 1000;
+        snprintf(hm, sizeof(hm), "%02u:%02u", (unsigned)(up / 3600), (unsigned)((up / 60) % 60));
+        snprintf(sec, sizeof(sec), "%02u", (unsigned)(up % 60));
+        snprintf(date, sizeof(date), "%s", _("uptime"));
+        snprintf(tz, sizeof(tz), "%s", _("Uptime"));
     }
+    model.timeText.set(hm);
+    model.clockTime.set(hm);
+    model.clockSeconds.set(sec);
+    model.dateText.set(date);
+    model.timezoneText.set(tz);
+    model.dateTimeText.setf("%s:%s\n%s", hm, sec, date);
 }
 
-// TODO: move into NodesPlugin
-void PluggableView::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort, const char *userLong, uint32_t lastHeard,
-                            eRole role, bool hasKey, bool isFav, bool isIgnored, bool unmessagable)
+void PluggableView::updateFreeMem(void)
 {
-    ILOG_DEBUG("addNode(%d): num=0x%08x, lastseen=%d, name=%s(%s), role=%d", nodeCount, nodeNum, lastHeard, userLong, userShort,
-               role);
-
-    lv_group_t *oldGroup = lv_group_get_default();
-    lv_group_set_default(nodesGroup);
-
-    // NodeButton
-    lv_obj_t *obj = lv_button_create(objects.nodes_panel);
-    lv_obj_set_pos(obj, 0, 0);
-    lv_obj_set_size(obj, LV_PCT(100), 20);
-    lv_obj_set_style_bg_color(obj, lv_color_hex(0xff444444), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_radius(obj, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_color(obj, lv_color_hex(0xfff0f0f0), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_bg_color(obj, lv_color_hex(0xff707070), LV_PART_MAIN | LV_STATE_PRESSED);
-    lv_obj_set_style_border_color(obj, lv_color_hex(0xff24fb00), LV_PART_MAIN | LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(obj, 1, LV_PART_MAIN | LV_STATE_PRESSED);
-    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffffff), LV_PART_MAIN | LV_STATE_PRESSED);
-    {
-        lv_obj_t *parent_obj = obj;
-        {
-            lv_obj_t *obj = lv_image_create(parent_obj);
-            lv_obj_set_pos(obj, -14, 0);
-            lv_obj_set_size(obj, 20, 20);
-            if (isFav)
-                lv_image_set_src(obj, &img_heart_image);
-            lv_obj_set_style_align(obj, LV_ALIGN_LEFT_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-        }
-        {
-            // NodeShortName
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.node_short_name = obj;
-            lv_obj_set_pos(obj, 10, 0);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_label_set_long_mode(obj, LV_LABEL_LONG_CLIP);
-            lv_obj_set_style_align(obj, LV_ALIGN_LEFT_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_fmt(obj, "%d %s", (int)ch, userShort);
-        }
-        {
-            // NodeLongName
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.node_long_name = obj;
-            lv_obj_set_pos(obj, 70, 0);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_align(obj, LV_ALIGN_LEFT_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, userLong);
-        }
-    }
-    lv_obj_set_user_data(obj, (void *)(uint32_t)ch);
-    nodes[nodeNum] = obj;
-    nodeCount++;
-    updateNodesStatus();
-    lv_group_set_default(oldGroup);
-}
-
-void PluggableView::updateNode(uint32_t nodeNum, uint8_t ch, const meshtastic_User &cfg)
-{
-#if 0 // TODO: interface for nodePlugin to pass index
-    auto it = nodes.find(nodeNum);
-    if (it != nodes.end() && it->second) {
-        if (it->first == ownNode) {
-            if (node)
-                node->updateName(cfg.short_name, cfg.long_name);
-        }
+    uint32_t freeHeap = 0, freeHeapPct = 0;
+    lv_mem_monitor_t mon;
+    lv_mem_monitor(&mon);
+#ifdef ARDUINO_ARCH_ESP32
+    freeHeap = ESP.getFreeHeap();
+    freeHeapPct = 100 * freeHeap / ESP.getHeapSize();
+#elif defined(ARCH_PORTDUINO)
+    static uint32_t totalMem = LinuxHelper::getTotalMem();
+    if (totalMem != 0) {
+        freeHeap = LinuxHelper::getAvailableMem();
+        freeHeapPct = 100 * freeHeap / totalMem;
     }
 #endif
-}
-
-void PluggableView::updateChannelConfig(const meshtastic_Channel &ch)
-{
-    db.channel[ch.index] = ch;
-
-    if (groups) {
-        if (ch.role != meshtastic_Channel_Role_DISABLED) {
-            groups->updateName(ch.index, ch.settings.name);
-        } else {
-            // ?
-        }
-    }
-}
-
-/**
- * update signal strength for direct neighbors
- */
-void PluggableView::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)
-{
-#if 0
-    if (nodeNum != ownNode) {
-        auto it = nodes.find(nodeNum);
-        if (it != nodes.end()) {
-            char buf[32];
-            if (rssi == 0 && snr == 0.0) {
-                buf[0] = '\0';
-            } else {
-                sprintf(buf, "rssi: %d snr: %.1f", rssi, snr);
-            }
-            lv_label_set_text(it->second->LV_OBJ_IDX(node_sig_idx), buf);
-            it->second->LV_OBJ_IDX(node_sig_idx)->user_data = 0;
-        }
-    }
-#endif
+    model.memText.setf("Heap: %u (%u%%)\nLVGL: %u", (unsigned)freeHeap, (unsigned)freeHeapPct, (unsigned)mon.free_size);
 }
 
 bool PluggableView::updateSDCard(void)
 {
-    formatSD = false;
-    sdStatsPolls = 0; // a fresh detection gets a fresh poll budget
-    mapStylesScanned = false;
+    sdStatsPolls = 0;
     if (!storage)
         storage = createStorage().release();
-
-    ILOG_DEBUG("init SDCard");
     IStorage::Status status = storage->mount();
     cardDetected = status == IStorage::Status::Ok;
-
+    if (mapPlugin)
+        mapPlugin->rescan();
     if (!storage->hasSlot()) {
-        //lv_obj_set_hidden(objects.home_sd_card_button, true);
-        //lv_obj_set_hidden(objects.home_sd_card_label, true);
+        model.sdText.set("");
+        lv_subject_set_int(model.hasSdCard, 0);
         return cardDetected;
     }
-
-    char buf[64];
+    char buf[96];
     StorageInfo info;
     if (cardDetected && storage->info(info)) {
-        ILOG_DEBUG("SdCard init successful, card type: %d", info.card);
         formatSDCardLabel(info, buf, sizeof(buf));
-        if (!info.statsValid) {
-            // used/free are still being computed in the background on the
-            // co-processor; the label shows a placeholder until they arrive
+        if (!info.statsValid)
             armSDCardStatsPoll();
-        }
-        //Themes::recolorButton(objects.home_sd_card_button, true);
-        //Themes::recolorText(objects.home_sd_card_label, true);
-        //lv_obj_remove_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
     } else {
-        cardDetected = false; // a poll must not paint stats over the error
-        switch (status) {
-        case IStorage::Status::SlotEmpty:
-            ILOG_ERROR("SD card slot empty");
-            lv_snprintf(buf, sizeof(buf), _("SD slot empty"));
-            break;
-        case IStorage::Status::NoFilesystem:
-            ILOG_ERROR("SD invalid format");
-            lv_snprintf(buf, sizeof(buf), _("SD invalid format"));
-            formatSD = true;
-            break;
-        default:
-            ILOG_ERROR("SD card error");
-            lv_snprintf(buf, sizeof(buf), _("SD card error"));
-            break;
-        }
-        //Themes::recolorButton(objects.home_sd_card_button, false);
-        //Themes::recolorText(objects.home_sd_card_label, false);
-        // allow backup/restore only if there is an SD card detected
-        //lv_obj_add_state(objects.basic_settings_backup_restore_button, LV_STATE_DISABLED);
+        cardDetected = false;
+        snprintf(buf, sizeof(buf), "%s",
+                 status == IStorage::Status::SlotEmpty      ? _("SD slot empty")
+                 : status == IStorage::Status::NoFilesystem ? _("SD invalid format")
+                                                            : _("SD card error"));
     }
-    //lv_label_set_text(objects.home_sd_card_label, buf);
+    model.sdText.set(buf);
+    lv_subject_set_int(model.hasSdCard, cardDetected ? 1 : 0);
     return cardDetected;
 }
 
 void PluggableView::armSDCardStatsPoll(void)
 {
     static bool pollPending = false;
-    if (pollPending)
+    if (pollPending || ++sdStatsPolls > 30)
         return;
-    if (++sdStatsPolls > 30) {
-        ILOG_WARN("SD card statistics never became available");
-        return;
-    }
     lv_timer_t *poll = lv_timer_create(
         [](lv_timer_t *) {
             pollPending = false;
-            THIS->refreshSDCardStats();
+            gui->refreshSDCardStats();
         },
         10 * 1000, NULL);
     if (!poll)
@@ -975,9 +654,9 @@ void PluggableView::refreshSDCardStats(void)
         armSDCardStatsPoll();
         return;
     }
-    char buf[64];
+    char buf[96];
     formatSDCardLabel(info, buf, sizeof(buf));
-    ILOG_DEBUG("%s", buf);
+    model.sdText.set(buf);
 }
 
 void PluggableView::formatSDCardLabel(const StorageInfo &info, char *buf, size_t len)
@@ -985,523 +664,89 @@ void PluggableView::formatSDCardLabel(const StorageInfo &info, char *buf, size_t
     uint32_t usedSpace = info.used / (1024 * 1024);
     uint32_t totalSpace = info.size / (1024 * 1024);
     uint32_t totalSpaceGB = (info.size + 500000000ULL) / (1000ULL * 1000ULL * 1000ULL);
-    const char *cardTypeStr = info.card == StorageInfo::eMMC    ? "MMC"
-                              : info.card == StorageInfo::eSD   ? "SDSC"
-                              : info.card == StorageInfo::eSDHC ? "SDHC"
-                              : info.card == StorageInfo::eSDXC ? "SDXC"
-                                                                : "UNKN";
-    const char *fatTypeStr = info.fat == StorageInfo::eExFat   ? "exFAT"
-                             : info.fat == StorageInfo::eFat32 ? "FAT32"
-                             : info.fat == StorageInfo::eFat16 ? "FAT16"
-                                                               : "???";
-    if (info.statsValid) {
-        // snprintf, not lv_snprintf: the LVGL one may lack %f support
-        snprintf(buf, len, _("%s: %d GB (%s)\nUsed: %0.2f GB (%d%%)"), cardTypeStr, totalSpaceGB, fatTypeStr,
+    const char *cardType = info.card == StorageInfo::eMMC    ? "MMC"
+                           : info.card == StorageInfo::eSD   ? "SDSC"
+                           : info.card == StorageInfo::eSDHC ? "SDHC"
+                           : info.card == StorageInfo::eSDXC ? "SDXC"
+                                                             : "UNKN";
+    const char *fatType = info.fat == StorageInfo::eExFat   ? "exFAT"
+                          : info.fat == StorageInfo::eFat32 ? "FAT32"
+                          : info.fat == StorageInfo::eFat16 ? "FAT16"
+                                                            : "???";
+    if (info.statsValid)
+        snprintf(buf, len, _("%s: %d GB (%s)\nUsed: %0.2f GB (%d%%)"), cardType, (int)totalSpaceGB, fatType,
                  float(info.used) / 1024.0f / 1024.0f / 1024.0f,
-                 totalSpace ? ((usedSpace * 100) + totalSpace / 2) / totalSpace : 0);
-    } else {
-        lv_snprintf(buf, len, "%s: %d GB (%s)\n%s", cardTypeStr, totalSpaceGB, fatTypeStr, _("Used: ..."));
-    }
-}
-
-void PluggableView::loadMap(void)
-{
-    if (!map) {
-        lv_group_set_default(mapGroup);
-        if (!storage)
-            storage = createStorage().release();
-        auto tileService = new StorageTileService(*storage);
-        map = new MapPanel(objects.map_panel, new PMTileService(*storage, tileService));
-        auto saveTile = [tileService](const char *name, void *img, size_t len) { return tileService->save(name, img, len); };
-#if defined(ARCH_PORTDUINO)
-        map->setBackupService(new AsyncTileService(new CURLService(saveTile)));
-#elif defined(ARDUINO_ARCH_ESP32) && !defined(CONFIG_IDF_TARGET_ESP32P4)
-        map->setBackupService(new AsyncTileService(new URLService(saveTile)));
-#endif
-        MapTileSettings::setDebug(true);
-#if 0
-        if (!nodeObjects.empty()) {
-            for (auto it : nodeObjects) {
-                lv_obj_t *p = nodes[it.first];
-                float lat = 1e-7 * (long)p->LV_OBJ_IDX(node_pos1_idx)->user_data;
-                float lon = 1e-7 * (long)p->LV_OBJ_IDX(node_pos2_idx)->user_data;
-                map->add(it.first, lat, lon, drawObjectCB);
-                lv_obj_add_flag(it.second, LV_OBJ_FLAG_CLICKABLE);
-                lv_obj_add_event_cb(it.second, ui_event_mapNodeButton, LV_EVENT_CLICKED, (void *)it.first);
-            }
-        }
-#endif
-    }
-
-    if (storage) {
-        if (!mapStylesScanned) {
-            mapStylesScanned = true;
-            map->setNoTileImage(&img_no_tile_image);
-            MapTileSettings::setPrefix("/maps");
-            std::set<std::string> mapStyles = MapStorage::loadMapStyles(*storage, MapTileSettings::getPrefix());
-            if (mapStyles.find("/map") != mapStyles.end()) {
-                // no styles found, but the /map directory, so use it
-                MapTileSettings::setPrefix("/map");
-                MapTileSettings::setTileStyle("");
-                // lv_obj_add_flag(objects.map_style_dropdown, LV_OBJ_FLAG_HIDDEN);
-            }
-#if 0
-            else if (!mapStyles.empty()) {
-                // populate dropdown
-                uint16_t pos = 0;
-                bool savedStyleOK = false;
-                lv_dropdown_set_options(objects.map_style_dropdown, "");
-                for (auto it : mapStyles) {
-                    lv_dropdown_add_option(objects.map_style_dropdown, it.c_str(), pos);
-                    if (it == db.uiConfig.map_data.style) {
-                        lv_dropdown_set_selected(objects.map_style_dropdown, pos);
-                        MapTileSettings::setTileStyle(db.uiConfig.map_data.style);
-                        savedStyleOK = true;
-                    }
-                    pos++;
-                }
-                if (!savedStyleOK) {
-                    // no such style on SD, pick first one we found
-                    char style[20];
-                    lv_dropdown_set_selected(objects.map_style_dropdown, 0);
-                    lv_dropdown_get_selected_str(objects.map_style_dropdown, style, sizeof(style));
-                    MapTileSettings::setTileStyle(style);
-                }
-                MapTileSettings::setPrefix("/maps");
-            }
-#endif
-            else {
-                // messageAlert(_("No map tiles found on SDCard!"), true);
-                map->setNoTileImage(&img_no_tile_image);
-            }
-            map->forceRedraw();
-        }
-    } else {
-        // lv_dropdown_set_options(objects.map_style_dropdown, "");
-    }
-
-    lv_obj_clear_flag(objects.map_panel, LV_OBJ_FLAG_HIDDEN);
-}
-
-void PluggableView::updateLocationMap(uint32_t num)
-{
-    lv_label_set_text_fmt(objects.top_map_label, _("Locations Map (%d/%d)"), num, nodeCount);
-}
-
-/**
- * add node location image for display on map
- */
-void PluggableView::addOrUpdateMap(uint32_t nodeNum, int32_t lat, int32_t lon)
-{
-    auto it = nodeObjects.find(nodeNum);
-#if 0
-    if (it == nodeObjects.end()) {
-        uint32_t bgColor, fgColor;
-        std::tie(bgColor, fgColor) = nodeColor(nodeNum);
-        lv_obj_t *img = lv_image_create(objects.raw_map_panel);
-        lv_obj_set_size(img, 40, 35);
-        lv_img_set_src(img, &img_circle_image);
-        lv_image_set_inner_align(img, LV_IMAGE_ALIGN_TOP_MID);
-        lv_obj_set_style_opa(img, 180, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_image_recolor(img, lv_color_hex(bgColor), LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_image_recolor_opa(img, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_top(img, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_bottom(img, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_left(img, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_pad_right(img, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-        lv_obj_t *lbl = lv_label_create(img);
-        lv_obj_set_pos(lbl, 0, 0);
-        lv_obj_set_size(lbl, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-        lv_obj_set_style_text_color(lbl, lv_color_black(), LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_opa(img, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_image_recolor_opa(img, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_10, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_align(lbl, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-        lv_obj_set_style_align(lbl, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
-
-        lv_obj_t *p = nodes[nodeNum];
-        lv_label_set_text_fmt(lbl, "%s", lv_label_get_text(p->LV_OBJ_IDX(node_lbs_idx)));
-
-        // position label callback
-        lv_obj_add_flag(p->LV_OBJ_IDX(node_pos1_idx), LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(p->LV_OBJ_IDX(node_pos1_idx), ui_event_positionButton, LV_EVENT_CLICKED, (void *)p);
-
-        nodeObjects[nodeNum] = img;
-        if (map) {
-            map->add(nodeNum, lat * 1e-7, lon * 1e-7, drawObjectCB);
-            lv_obj_add_flag(img, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(img, ui_event_mapNodeButton, LV_EVENT_CLICKED, (void *)nodeNum);
-            updateLocationMap(map->getObjectsOnMap());
-        }
-    }
-    else {
-        if (map) {
-            map->update(it->first, lat * 1e-7, lon * 1e-7);
-        }
-    }
-#endif
-}
-
-void PluggableView::removeFromMap(uint32_t nodeNum)
-{
-    auto it = nodeObjects.find(nodeNum);
-    if (it == nodeObjects.end())
-        return;
-#if 0
-    lv_obj_t *img = it->second;
-    if (map) {
-        map->remove(it->first);
-        updateLocationMap(map->getObjectsOnMap());
-    }
-    nodeObjects.erase(nodeNum);
-    lv_obj_remove_event_cb(img, ui_event_mapNodeButton);
-    lv_obj_delete(img);
-#endif
-}
-
-#if 0
-void PluggableView::ui_screen_event_cb(lv_event_t *e)
-{
-    if (THIS->activePanel == objects.map_panel) {
-        lv_dir_t dir = lv_indev_get_gesture_dir(lv_indev_active());
-        switch (dir) {
-        case LV_DIR_LEFT:
-            e->user_data = (void *)scrollRight;
-            break;
-        case LV_DIR_RIGHT:
-            e->user_data = (void *)scrollLeft;
-            break;
-        case LV_DIR_TOP:
-            e->user_data = (void *)scrollDown;
-            break;
-        case LV_DIR_BOTTOM:
-            e->user_data = (void *)scrollUp;
-            break;
-        default:
-            break;
-        }
-        ILOG_DEBUG("gesture: %d", (uint16_t)dir);
-        THIS->ui_event_arrow(e);
-    }
-}
-
-void PluggableView::ui_event_arrow(lv_event_t *e)
-{
-    if (THIS->map && THIS->map->redrawComplete()) {
-        uint16_t deltaX = 0;
-        uint16_t deltaY = 0;
-        ScrollDirection direction = (ScrollDirection)(unsigned long)e->user_data;
-        switch (direction) {
-        case scrollDownLeft:
-            deltaX = 1;
-            deltaY = -1;
-            break;
-        case scrollDown:
-            deltaX = 0;
-            deltaY = -1;
-            break;
-        case scrollDownRight:
-            deltaX = -1;
-            deltaY = -1;
-            break;
-        case scrollLeft:
-            deltaX = 1;
-            deltaY = 0;
-            break;
-        case scrollRight:
-            deltaX = -1;
-            deltaY = 0;
-            break;
-        case scrollUpLeft:
-            deltaX = 1;
-            deltaY = 1;
-            break;
-        case scrollUp:
-            deltaX = 0;
-            deltaY = 1;
-            break;
-        case scrollUpRight:
-            deltaX = -1;
-            deltaY = 1;
-            break;
-        default:
-            break;
-        };
-        if (!THIS->map->scroll(deltaX, deltaY))
-            THIS->map->forceRedraw();
-    }
-    THIS->updateLocationMap(THIS->map->getObjectsOnMap());
-}
-#endif
-
-void PluggableView::updateTime(void)
-{
-    time_t curr_time;
-#ifdef ARCH_PORTDUINO
-    time(&curr_time);
-#else
-    curr_time = actTime;
-#endif
-
-    if (dashboard)
-        dashboard->updateTime((uint32_t)curr_time, db.config.display.use_12h_clock);
-
-    if (clock)
-        clock->updateTime((uint32_t)curr_time, db.config.display.use_12h_clock);
-}
-
-void PluggableView::updateTime(uint32_t timeVal)
-{
-    time_t localtime;
-    time(&localtime);
-
-    if (VALID_TIME(localtime)) {
-        if (actTime != localtime) {
-            ILOG_DEBUG("update (local)time: %d -> %d", actTime, localtime);
-            actTime = localtime;
-        }
-        if (clock)
-            clock->updateTimezone(actTime);
-    } else {
-        if (timeVal > actTime) {
-            ILOG_DEBUG("update (act)time: %d -> %d", actTime, timeVal);
-            actTime = timeVal;
-        }
-    }
-}
-
-void PluggableView::updateNodesStatus(void)
-{
-    if (dashboard)
-        dashboard->updateNodesStatus(nodesOnline, nodeCount);
-    if (node)
-        node->updateNodesOnline(nodesOnline, nodeCount);
-}
-
-void PluggableView::updateFreeMem(void)
-{
-    // only update if HomePanel is active (since this seems some critical code that did crash sporadically)
-    //    if (activePanel == objects.home_panel && (unsigned long)objects.home_memory_button->user_data) {
-    uint32_t freeHeap = 0;
-    uint32_t freeHeap_pct = 0;
-    lv_mem_monitor_t mon;
-    lv_mem_monitor(&mon);
-#ifdef ARDUINO_ARCH_ESP32
-    freeHeap = ESP.getFreeHeap();
-    freeHeap_pct = 100 * freeHeap / ESP.getHeapSize();
-#elif defined(ARCH_PORTDUINO)
-    static uint32_t totalMem = LinuxHelper::getTotalMem();
-    if (totalMem != 0) {
-        freeHeap = LinuxHelper::getAvailableMem();
-        freeHeap_pct = 100 * freeHeap / totalMem;
-    }
-#endif
-    if (dashboard)
-        dashboard->updateFreeMem(freeHeap, mon.free_size);
-    //    }
-}
-
-void PluggableView::restoreMessage(const LogMessage &msg)
-{
-    if (messages) {
-        messages->restoreMessage(msg.from, msg.to, msg.ch, (const char *)msg.bytes, msg.time, msg.trashFlag);
-    }
-}
-
-void PluggableView::newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgtime, bool restore)
-{
-    if (messages) {
-        messages->newMessage(from, to, ch, msg, msgtime); // TODO: add eventId
-#if 0
-            // display msg popup if not already viewing the messages
-            if (container != activeMsgContainer || activePanel != objects.messages_panel) {
-                unreadMessages++;
-                updateUnreadMessages();
-                if (activePanel != objects.messages_panel && db.uiConfig.alert_enabled) {
-                    showMessagePopup(from, to, ch, lv_label_get_text(nodes[from]->LV_OBJ_IDX(node_lbl_idx)));
-                }
-                lv_obj_add_flag(container, LV_OBJ_FLAG_HIDDEN);
-            }
-            if (container != activeMsgContainer)
-                highlightChat(from, to, ch);
-#endif
-    }
+                 totalSpace ? (int)(((usedSpace * 100) + totalSpace / 2) / totalSpace) : 0);
+    else
+        snprintf(buf, len, "%s: %d GB (%s)\n%s", cardType, (int)totalSpaceGB, fatType, _("Used: ..."));
 }
 
 void PluggableView::packetReceived(const meshtastic_MeshPacket &p)
 {
     MeshtasticView::packetReceived(p);
-
-    // try update time from packet
     if (!VALID_TIME(actTime)) {
 #ifdef ARCH_PORTDUINO
-        updateTime(0); // read from local time
+        updateTime(0);
 #endif
         if (VALID_TIME(p.rx_time))
             updateTime(p.rx_time);
     }
-    if (p.from != ownNode) {
-        updateSignalStrength(p.rx_rssi, p.rx_snr);
-    }
+    if (p.from != ownNode)
+        updateOwnSignal(p.rx_rssi, p.rx_snr);
 }
 
-/**
- * handle response from routing
- */
-void PluggableView::handleResponse(uint32_t from, const uint32_t id, const meshtastic_Routing &routing,
-                                   const meshtastic_MeshPacket &p)
+void PluggableView::notifyConnected(const char *info)
 {
-    ResponseHandler::Request req{};
-    bool ack = false;
-    if (from == ownNode) {
-        req = requests.findRequest(id);
-    } else {
-        req = requests.removeRequest(id);
-        ack = true;
+    (void)info;
+    if (state != eBooting) {
+        if (state == eDisconnected)
+            controller->setConfigRequested(true);
+        state = eRunning;
     }
-
-    if (req.type == ResponseHandler::noRequest) {
-        ILOG_WARN("request id 0x%08x not valid (anymore)", id);
-    } else {
-        ILOG_DEBUG("handleResponse request id 0x%08x", id);
-    }
-    ILOG_DEBUG("routing tag variant: %d, error: %d", routing.which_variant, routing.error_reason);
-    switch (routing.which_variant) {
-    case meshtastic_Routing_error_reason_tag: {
-        if (routing.error_reason == meshtastic_Routing_Error_NONE) {
-            if (req.type == ResponseHandler::TraceRouteRequest) {
-                // handleTraceRouteResponse(routing);
-            } else if (req.type == ResponseHandler::TextMessageRequest) {
-                messages->handleResponse((unsigned long)req.cookie, id, ack, false);
-            } else if (req.type == ResponseHandler::PositionRequest) {
-                // handlePositionResponse(from, id, p.rx_rssi, p.rx_snr, p.hop_limit == p.hop_start);
-            }
-        } else if (routing.error_reason == meshtastic_Routing_Error_MAX_RETRANSMIT) {
-            ResponseHandler::Request req = requests.removeRequest(id);
-            if (req.type == ResponseHandler::TraceRouteRequest) {
-                // handleTraceRouteResponse(routing);
-            } else if (req.type == ResponseHandler::TextMessageRequest) {
-                messages->handleResponse((unsigned long)req.cookie, id, ack, true);
-            }
-        } else if (routing.error_reason == meshtastic_Routing_Error_NO_RESPONSE) {
-            if (req.type == ResponseHandler::PositionRequest) {
-                // handlePositionResponse(from, id, p.rx_rssi, p.rx_snr, p.hop_limit == p.hop_start);
-            }
-        } else if (routing.error_reason == meshtastic_Routing_Error_NO_CHANNEL ||
-                   routing.error_reason == meshtastic_Routing_Error_PKI_UNKNOWN_PUBKEY ||
-                   routing.error_reason == meshtastic_Routing_Error_PKI_FAILED ||
-                   routing.error_reason == meshtastic_Routing_Error_NO_INTERFACE) {
-            if (req.type == ResponseHandler::TextMessageRequest) {
-                messages->handleResponse((unsigned long)req.cookie, id, ack, true);
-                // TODO: mark node key as wrong or not usable
-            }
-        } else {
-            ILOG_DEBUG("got Routing_Error %d", routing.error_reason);
-        }
-        break;
-    }
-    case meshtastic_Routing_route_request_tag: {
-        ILOG_ERROR("got meshtastic_Routing_route_request_tag");
-        break;
-    }
-    case meshtastic_Routing_route_reply_tag: {
-        ILOG_DEBUG("got meshtastic_Routing_route_reply_tag");
-        // handleResponse(from, id, routing.route_reply);
-        break;
-    }
-    default:
-        ILOG_ERROR("unhandled meshtastic_Routing tag");
-        break;
-    }
+    lv_subject_set_int(model.connected, 1);
 }
 
-#if 0 // trace route response
-void PluggableView::handleResponse(uint32_t from, uint32_t id, const meshtastic_RouteDiscovery &route)
+void PluggableView::notifyDisconnected(const char *info)
 {
-    ILOG_DEBUG("handleResponse: trace route has %d / %d hops", route.route_count, route.route_back_count);
-    lv_obj_add_flag(objects.start_button_panel, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(objects.hop_routes_panel, LV_OBJ_FLAG_HIDDEN);
-
-    if (id && requests.findRequest(id).type == ResponseHandler::TraceRouteRequest) {
-        requests.removeRequest(id);
-    }
-
-    for (int i = route.route_count; i > 0; i--) {
-        addNodeToTraceRoute(route.route[i - 1], objects.route_towards_panel);
-    }
-
-    for (int i = 0; i < route.route_back_count; i++) {
-        addNodeToTraceRoute(route.route_back[i], objects.route_back_panel);
-    }
-
-    // route contains only intermediate nodes, so add our node
-    addNodeToTraceRoute(ownNode, objects.trace_route_panel);
-}
-#endif
-
-void PluggableView::onTextMessageCallback(const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t result)
-{
-    ILOG_DEBUG("onTextMessageCallback: %d %d", evt, result);
-    if (evt == ResponseHandler::found) {
-        // handleTextMessageResponse((unsigned long)req.cookie, req.id, false, result);
-    } else if (evt == ResponseHandler::removed) {
-        // handleTextMessageResponse((unsigned long)req.cookie, req.id, true, result);
-    } else {
-        ILOG_DEBUG("onTextMessageCallback: timeout!");
-        messages->handleResponse((unsigned long)req.cookie, req.id, false, true);
-    }
+    (void)info;
+    if (state != eBooting)
+        state = eDisconnected;
+    lv_subject_set_int(model.connected, 0);
 }
 
 void PluggableView::task_handler(void)
 {
     MeshtasticView::task_handler();
+    if (!screensInitialised)
+        return;
 
-    if (screensInitialised) {
-        if (map) {
-            lv_group_t *current = lv_group_get_default();
-            lv_group_set_default(mapGroup); // TODO: add MapPanel::setGroup() interface
-            map->task_handler();
-            lv_group_set_default(current);
-        }
-
-        if (curtime - lastrun1 >= 1) { // call every 1s
-            pluginRegistry.task_handler(curtime);
-            if (map) {
-                lv_group_t *current = lv_group_get_default();
-                lv_group_set_default(mapGroup);
-                updateLocationMap(THIS->map->getObjectsOnMap());
-                lv_group_set_default(current);
-            }
-
-            lastrun1 = curtime;
-            actTime++;
-            updateTime();
-        }
+    if (curtime - lastrun1 >= 1) {
+        lastrun1 = curtime;
+        actTime++;
+        updateClock();
+        navigator.task_handler(curtime);
     }
 
-    if (curtime - lastrun10 >= 10) { // call every 10s
+    if (curtime - lastrun10 >= 10) {
         lastrun10 = curtime;
         updateFreeMem();
-
-        if ((db.config.network.wifi_enabled || db.module_config.mqtt.enabled) && !displaydriver->isPowersaving()) {
+        if ((db.config.network.wifi_enabled || db.module_config.mqtt.enabled) && !displaydriver->isPowersaving())
             controller->requestDeviceConnectionStatus();
-        }
     }
 
-    if (curtime - lastrun60 >= 60) { // call every 60s
+    if (curtime - lastrun60 >= 60) {
         lastrun60 = curtime;
-        // updateAllLastHeard();
-
-        // if (detectorRunning) {
-        //     controller->sendPing();
-        // }
-
-        // if we didn't hear any node for 1h assume we have no signal
+        uint32_t online = 0;
+        nodeStore.forEach([&](const NodeSummary &e) {
+            if (e.num == ownNode || (e.lastHeard && (uint32_t)curtime - e.lastHeard < secs_until_offline))
+                online++;
+        });
+        nodesOnline = online;
+        updateNodesStatus();
         if (curtime - lastHeard > secs_until_offline) {
-            lv_obj_set_style_bg_image_src(objects.home_signal_button, &img_home_no_signal_icon, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(objects.home_signal_label, _("no signal"));
-            lv_label_set_text(objects.home_signal_pct_label, "");
+            model.signalText.set(_("no signal"));
+            model.signalPctText.set("");
+            lv_subject_set_int(model.signalPct, 0);
         }
     }
 }

@@ -1,0 +1,15 @@
+<!-- Settings: colour scheme selection. The tile of the active scheme is checked by the settings plugin. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Settings"/>
+    <lv_label text="Colour scheme" style_text_color="#text_muted" style_pad_left="#pad" style_pad_top="#pad"/>
+    <lv_obj width="100%" height="content" flex_flow="row_wrap"
+            style_pad_all="#pad" style_pad_column="#gap" style_pad_row="#gap">
+      <style name="plain"/>
+      <menu_tile name="scheme_dark" icon="svg:scheme-dark@96" title="Dark"/>
+      <menu_tile name="scheme_light" icon="svg:scheme-light@96" title="Light"/>
+      <menu_tile name="scheme_red" icon="svg:scheme-red@96" title="Night (red)"/>
+    </lv_obj>
+  </view>
+</component>

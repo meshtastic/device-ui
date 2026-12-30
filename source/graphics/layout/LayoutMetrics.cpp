@@ -1,0 +1,13 @@
+#include "graphics/layout/LayoutMetrics.h"
+
+static const LayoutMetrics metrics[] = {
+    {SizeClass::XS, 2, 2, 4, 16, 24, 12, 10, 12, 16, 24},
+    {SizeClass::S, 4, 4, 6, 24, 40, 16, 12, 14, 20, 40},
+    {SizeClass::M, 8, 8, 10, 36, 64, 24, 14, 18, 28, 64},
+    {SizeClass::L, 16, 16, 16, 56, 96, 32, 18, 24, 32, 96},
+};
+
+const LayoutMetrics &LayoutMetrics::forClass(SizeClass c)
+{
+    return metrics[static_cast<uint8_t>(c)];
+}

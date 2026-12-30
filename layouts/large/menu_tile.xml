@@ -1,0 +1,17 @@
+<!-- One entry of the main menu grid: icon above title. Instances are named menu_<route>. -->
+<component>
+  <api>
+    <prop name="icon" type="image" default=""/>
+    <prop name="title" type="string" default=""/>
+  </api>
+  <view extends="lv_button" width="152" height="236" flex_flow="column"
+        style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="tile"/>
+    <style name="tile_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <style name="tile_disabled" selector="disabled"/>
+    <style name="tile_checked" selector="checked"/>
+    <lv_image src="$icon"><style name="icon"/></lv_image>
+    <lv_label text="$title" style_text_font="font_normal"/>
+  </view>
+</component>

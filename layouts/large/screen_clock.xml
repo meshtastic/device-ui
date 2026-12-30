@@ -1,0 +1,15 @@
+<!-- Clock: large TrueType digits bound to the clock subjects. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Clock"/>
+    <lv_obj width="100%" flex_grow="1" flex_flow="row"
+            style_flex_main_place="center" style_flex_cross_place="end" style_flex_track_place="center">
+      <style name="plain"/>
+      <lv_label name="clock_time" bind_text="clock_time" style_text_font="font_huge" style_text_color="#accent"/>
+      <lv_label name="clock_seconds" bind_text="clock_seconds" style_text_font="font_large" style_pad_bottom="24"/>
+    </lv_obj>
+    <lv_label name="timezone_label" bind_text="timezone_text" width="100%" style_text_align="center"
+              style_text_color="#text_muted" style_pad_bottom="#pad"/>
+  </view>
+</component>

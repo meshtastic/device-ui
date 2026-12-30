@@ -1,0 +1,22 @@
+<!-- Top bar: optional back button, title, and live status (nodes online, unread messages, time). -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="back_hidden" type="bool" default="false"/>
+  </api>
+  <view extends="lv_obj" width="100%" height="#status_h" scrollable="false"
+        flex_flow="row" style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="bar"/>
+    <lv_button name="back_button" height="100%" hidden="$back_hidden">
+      <style name="flat_button"/>
+      <lv_image src="svg:angle-left@32" align="center"><style name="icon"/></lv_image>
+    </lv_button>
+    <lv_label name="title_label" text="$title" style_text_font="font_large"/>
+    <lv_obj width="1" height="1" flex_grow="1"><style name="plain"/></lv_obj>
+    <lv_image src="svg:sitemap@32"><style name="icon_dim"/></lv_image>
+    <lv_label bind_text="nodes_online" bind_text-fmt="%d" style_text_color="#text_muted"/>
+    <lv_image src="svg:envelope@32"><style name="icon_dim"/></lv_image>
+    <lv_label bind_text="unread_messages" bind_text-fmt="%d" style_text_color="#text_muted"/>
+    <lv_label bind_text="time_text" style_text_font="font_large"/>
+  </view>
+</component>

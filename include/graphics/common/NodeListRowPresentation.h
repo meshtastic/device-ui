@@ -1,6 +1,8 @@
 #pragma once
 
+#if __has_include("fonts.h") // EEZ export; the ui_font_* used here are also declared by lv_conf.h
 #include "fonts.h"
+#endif
 #include "graphics/common/NodeStore.h"
 #include "lvgl.h"
 #include "meshtastic/mesh.pb.h"

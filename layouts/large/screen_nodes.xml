@@ -1,0 +1,11 @@
+<!-- Node list: rows are node_entry instances created by the nodes plugin from the node store. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Nodes"/>
+    <lv_label name="nodes_online_label" bind_text="nodes_text" style_text_color="#text_muted"
+              style_pad_left="#pad" style_pad_top="8"/>
+    <lv_obj name="nodes_panel" width="100%" flex_grow="1" flex_flow="column"
+            style_pad_all="#pad" style_pad_row="8"><style name="plain"/></lv_obj>
+  </view>
+</component>

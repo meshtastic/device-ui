@@ -1,7 +1,10 @@
 #include "graphics/map/MapPanel.h"
 #include "graphics/map/MapTileSettings.h"
 #include "graphics/map/TileService.h"
+#if __has_include("screens.h") // EEZ export of the selected view, absent for declarative layouts
 #include "screens.h"
+#define HAS_EEZ_OBJECTS 1
+#endif
 #include "util/ILog.h"
 #include <assert.h>
 
@@ -177,12 +180,14 @@ void MapPanel::drawLocation(void)
             lv_obj_set_hidden(homeLocationImage, true);
         }
     }
+#if HAS_EEZ_OBJECTS
     if (objects.map_location_label) {
         char buf[40];
         sprintf(buf, "%0.4f %0.4f", scrolled.latitude, scrolled.longitude);
         lv_label_set_text(objects.map_location_label, buf);
         lv_obj_move_foreground(objects.map_location_label);
     }
+#endif
 }
 
 /**

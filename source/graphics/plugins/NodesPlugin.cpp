@@ -1,97 +1,74 @@
-#include "graphics/plugin/Plugins.h"
-
-#ifdef MUI_NODES_PLUGIN
-
-#include "Arduino.h"
 #include "graphics/plugin/NodesPlugin.h"
-#include "images.h"
-#include "lv_i18n.h"
-#include "lvgl.h"
-#include <cstdio>
-#include <ctime>
+#include "graphics/model/UIModel.h"
+#include <stdio.h>
 
-#ifndef NODES_PLUGIN_CUSTOM_WIDGET_NAMES
-#include "screens.h"
-#endif
-
-static NodesPlugin *p = nullptr;
-
-NodesPlugin::NodesPlugin() : GfxPlugin("Nodes") {}
-
-NodesPlugin::~NodesPlugin() = default;
-
-void NodesPlugin::init(lv_obj_t *parent, WidgetResolver resolver, std::size_t widgetCount, lv_group_t *group, lv_indev_t *indev,
-                       GfxPlugin::RegisterWidget registerWidget)
+static void setChildText(lv_obj_t *root, const char *name, const char *text)
 {
-    p = this;
-    GfxPlugin::init(parent, resolver, widgetCount, group, indev, registerWidget);
+    if (lv_obj_t *lbl = root ? lv_obj_find_by_name(root, name) : nullptr)
+        lv_label_set_text(lbl, text);
 }
 
-void NodesPlugin::registerStandardWidgets(void)
+enum class NodesSlot : size_t { Back = 0, Online, Panel, OwnRow, Count };
+static const char *const nodesSlots[] = {"back_button|top_nodes_back_button", "nodes_online_label|top_nodes_online_label",
+                                         "nodes_panel", "node_button"};
+static_assert(sizeof(nodesSlots) / sizeof(nodesSlots[0]) == static_cast<size_t>(NodesSlot::Count), "slot table");
+
+const char *const *NodesPlugin::slotNames(size_t &count) const
 {
-#ifndef NODES_PLUGIN_CUSTOM_WIDGET_NAMES
-    // register widgets that were created by the generated UI
-    setWidget(static_cast<GfxPlugin::WidgetIndex>(NodesPlugin::Widget::NodesOnlineLabel), objects.top_nodes_online_label);
-    setWidget(static_cast<GfxPlugin::WidgetIndex>(NodesPlugin::Widget::NodeButton), objects.node_button);
-    setWidget(static_cast<GfxPlugin::WidgetIndex>(NodesPlugin::Widget::ShortNameLabel), objects.node_short_name);
-    setWidget(static_cast<GfxPlugin::WidgetIndex>(NodesPlugin::Widget::LongNameLabel), objects.node_long_name);
-#endif
+    count = static_cast<size_t>(NodesSlot::Count);
+    return nodesSlots;
 }
 
-void NodesPlugin::registerStandardWidgetActions(void)
+void NodesPlugin::onAttach(void)
 {
-    // registerWidgetAction(static_cast<WidgetIndex>(Widget::NodeButton), static_cast<GfxPlugin::Action>(Action::OpenSomething));
-}
-
-void NodesPlugin::registerStandardEventCallbacks(void)
-{
-    lv_obj_t *node_button = p->getWidget(static_cast<WidgetIndex>(Widget::NodeButton));
-    if (node_button)
-        lv_obj_add_event_cb(node_button, this->ui_event_button, LV_EVENT_ALL, (void *)&onOpenNode);
-}
-
-void NodesPlugin::ui_event_button(lv_event_t *e)
-{
-    lv_event_code_t event_code = lv_event_get_code(e);
-    if (event_code == LV_EVENT_PRESSED) {
-        // TODO
-    } else if (event_code == LV_EVENT_LONG_PRESSED) {
-        if (p->onNodeButton) {
-            p->onNodeButton(e);
+    onActivate(slot(NodesSlot::Back), Intent::back());
+    if (model)
+        bindText(slot(NodesSlot::Online), model->nodesText.subject());
+    // EEZ layouts carry a static template row; all rows are generated from the store instead
+    if (lv_obj_t *tmpl = slot(NodesSlot::OwnRow))
+        lv_obj_set_hidden(tmpl, true);
+    if (!slot(NodesSlot::Panel))
+        return;
+    store.forEach([this](const NodeSummary &e) { addOrUpdateRow(e); });
+    observe(store.changes(), [this](const ModelChange &c) {
+        if (c.kind == ModelChange::Kind::Removed) {
+            removeRow(c.key);
+        } else if (const NodeSummary *e = store.get(c.key)) {
+            addOrUpdateRow(*e);
         }
-    } else if (event_code == LV_EVENT_RELEASED) {
-        lv_obj_t *target = lv_event_get_target_obj(e);
-        lv_obj_remove_state(target, lv_state_t(LV_STATE_CHECKED | LV_STATE_PRESSED));
-    }
+    });
 }
 
-void NodesPlugin::handleAction(Action actionId, WidgetIndex /*idx*/, int /*event_code*/)
+void NodesPlugin::onDetach(void)
 {
-    switch (actionId) {
-    default:
-        invokeActionCallback(static_cast<GfxPlugin::Action>(actionId), nullptr);
-        break;
-    }
+    rows.clear();
 }
 
-void NodesPlugin::updateNodesOnline(uint32_t online, uint32_t nodeCount)
+void NodesPlugin::addOrUpdateRow(const NodeSummary &e)
 {
-    lv_obj_t *nodesOnlineLbl = getWidget(static_cast<WidgetIndex>(Widget::NodesOnlineLabel));
-    if (nodesOnlineLbl) {
-        lv_label_set_text_fmt(nodesOnlineLbl, _("%d of %d nodes online"), online, nodeCount);
+    lv_obj_t *row;
+    auto it = rows.find(e.num);
+    if (it == rows.end()) {
+        GroupScope scope(group);
+        row = layout->createWidget("node_entry", slot(NodesSlot::Panel));
+        if (!row)
+            return;
+        rows[e.num] = row;
+        onActivate(row, Intent::openChat(e.num, e.channel));
+    } else {
+        row = it->second;
     }
+    char shortName[16];
+    snprintf(shortName, sizeof(shortName), "%d %s", (int)e.channel, e.shortName);
+    setChildText(row, "short_name", shortName);
+    setChildText(row, "long_name", e.longName);
 }
 
-void NodesPlugin::updateName(const char *shortName, const char *longName)
+void NodesPlugin::removeRow(uint32_t num)
 {
-    lv_obj_t *shortNameLbl = getWidget(static_cast<WidgetIndex>(Widget::ShortNameLabel));
-    if (shortNameLbl) {
-        lv_label_set_text(shortNameLbl, shortName);
-    }
-    lv_obj_t *longNameLbl = getWidget(static_cast<WidgetIndex>(Widget::LongNameLabel));
-    if (longNameLbl) {
-        lv_label_set_text(longNameLbl, longName);
-    }
+    auto it = rows.find(num);
+    if (it == rows.end())
+        return;
+    lv_obj_delete(it->second);
+    rows.erase(it);
 }
-
-#endif

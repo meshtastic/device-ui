@@ -1,0 +1,11 @@
+<!-- One row of the node list. Children are filled in by the nodes plugin. -->
+<component>
+  <view extends="lv_button" width="100%" height="64" flex_flow="row"
+        style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="row"/>
+    <style name="tile_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <lv_label name="short_name" width="120" style_text_font="font_large" style_text_color="#accent"/>
+    <lv_label name="long_name" flex_grow="1"/>
+  </view>
+</component>

@@ -1,0 +1,23 @@
+<!-- Shared styles of the large (L size class) layout. Consts registered by XmlLayout:
+     colours of the active ColorPalette: #ground #surface #raised #selected #inset #border #border_strong
+     #text #text_secondary #text_muted #accent #accent_hover #on_accent #accent_tint #focus #signal_good
+     #signal_fair #signal_bad #signal_none #bubble_sent #bubble_pending #bubble_failed #on_bubble #warning
+     #danger #online #offline; LayoutMetrics: #pad #gap #radius #status_h;
+     fonts: font_small font_normal font_large font_huge. -->
+<globals>
+  <styles>
+    <style name="screen" bg_color="#ground" bg_opa="255" text_color="#text" text_font="font_normal" pad_all="0" border_width="0"/>
+    <style name="bar" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="0" pad_left="#pad" pad_right="#pad" pad_column="#gap"/>
+    <style name="tile" bg_color="#raised" bg_opa="255" radius="#radius" border_width="0" shadow_width="0" pad_all="8" pad_row="12" text_color="#text"/>
+    <style name="tile_pressed" bg_color="#selected"/>
+    <style name="tile_focused" outline_width="3" outline_color="#focus" outline_pad="2"/>
+    <style name="tile_disabled" bg_opa="120" text_color="#text_muted"/>
+    <style name="icon" image_recolor="#accent" image_recolor_opa="255"/>
+    <style name="icon_dim" image_recolor="#text_muted" image_recolor_opa="255"/>
+    <style name="tile_checked" bg_color="#accent_tint" border_width="2" border_color="#accent" text_color="#text"/>
+    <!-- containers: LVGL's default theme gives every lv_obj its own text colour, so restate it -->
+    <style name="plain" bg_opa="0" border_width="0" text_color="#text"/>
+    <style name="flat_button" bg_opa="0" border_width="0" shadow_width="0" pad_all="4"/>
+    <style name="row" bg_color="#raised" bg_opa="255" text_color="#text" radius="#radius" border_width="0" shadow_width="0" pad_left="#pad" pad_right="#pad" pad_column="#gap"/>
+  </styles>
+</globals>

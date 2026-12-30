@@ -1,75 +1,132 @@
 #include "graphics/plugin/GfxPlugin.h"
-#include "graphics/plugin/PluginRegistry.h"
-#include "lvgl.h"
+#include <string.h>
 
-PluginRegistry pluginRegistry;
-
-GfxPlugin::GfxPlugin(const std::string &name)
+namespace
 {
-    pluginRegistry.registerPlugin(name, this);
-}
+struct ActivateBinding {
+    GfxPlugin *plugin;
+    Intent intent;
+};
+} // namespace
+
+GfxPlugin::GfxPlugin(Route route, const char *name) : route(route), name(name) {}
 
 GfxPlugin::~GfxPlugin()
 {
-    pluginRegistry.deregisterPlugin(this);
+    detach();
 }
 
-void GfxPlugin::init(lv_obj_t *parent, WidgetResolver resolver, std::size_t widgetCount, lv_group_t *group, lv_indev_t *indev,
-                     GfxPlugin::RegisterWidget registerWidget)
+void GfxPlugin::setContext(IIntentSink *s, LayoutProvider *l, UIModel *m)
 {
-    this->parent = parent;
-    this->resolver = std::move(resolver);
-    this->group = group;
-    this->indev = indev;
-    this->widgetCount = (widgetCount <= MAX_WIDGETS) ? widgetCount : MAX_WIDGETS;
-    widgets.fill(nullptr);
-    widgetActions.fill(Action::None);
-
-    if (int8_t(registerWidget) & int8_t(GfxPlugin::RegisterWidget::Standard))
-        this->registerStandardWidgets();
-    if (int8_t(registerWidget) & int8_t(GfxPlugin::RegisterWidget::Events))
-        this->registerStandardEventCallbacks();
-    if (int8_t(registerWidget) & int8_t(GfxPlugin::RegisterWidget::Actions))
-        this->registerStandardWidgetActions();
+    sink = s;
+    layout = l;
+    model = m;
 }
 
-void GfxPlugin::deinit()
+lv_obj_t *GfxPlugin::findByName(lv_obj_t *root, const char *names)
 {
-    widgets.fill(nullptr);
-    widgetActions.fill(Action::None);
-    resolver = nullptr;
-    parent = nullptr;
-    group = nullptr;
-    indev = nullptr;
-    widgetCount = 0;
-    actionCallback = nullptr;
-    lvEventCb = nullptr;
+    if (!root || !names)
+        return nullptr;
+    char name[64];
+    const char *p = names;
+    while (*p) {
+        const char *end = strchr(p, '|');
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        if (len > 0 && len < sizeof(name)) {
+            memcpy(name, p, len);
+            name[len] = '\0';
+            lv_obj_t *obj = lv_obj_find_by_name(root, name);
+            if (obj)
+                return obj;
+        }
+        if (!end)
+            break;
+        p = end + 1;
+    }
+    return nullptr;
 }
 
-void GfxPlugin::loadScreen(lv_screen_load_anim_t anim, uint32_t time)
+void GfxPlugin::attach(lv_obj_t *scr, lv_group_t *grp)
 {
-    if (parent)
-        lv_screen_load_anim(parent, anim, time, 0, false);
-    if (indev && group)
-        lv_indev_set_group(indev, group);
+    screen = scr;
+    group = grp;
+    size_t count = 0;
+    const char *const *names = slotNames(count);
+    slots.assign(count, nullptr);
+    for (size_t i = 0; i < count; i++)
+        slots[i] = findByName(screen, names[i]);
+    onAttach();
 }
 
-void GfxPlugin::setWidget(WidgetIndex idx, lv_obj_t *obj, bool onEvent)
+void GfxPlugin::detach(void)
 {
-    if (idx >= widgetCount)
+    if (!screen)
         return;
-    widgets[idx] = obj;
+    onDetach();
+    for (Observer *o : observers) {
+        lv_observer_delete(o->handle);
+        delete o;
+    }
+    observers.clear();
+    slots.clear();
+    screen = nullptr;
+    group = nullptr;
+}
+
+lv_obj_t *GfxPlugin::defaultFocus(void)
+{
+    if (!group)
+        return nullptr;
+    for (lv_obj_t *obj : slots) {
+        if (obj && lv_obj_get_group(obj) == group)
+            return obj;
+    }
+    return nullptr;
+}
+
+void GfxPlugin::emit(const Intent &intent)
+{
+    if (sink)
+        sink->onIntent(intent);
+}
+
+void GfxPlugin::onActivate(lv_obj_t *obj, const Intent &intent)
+{
     if (!obj)
         return;
-    lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-    if (onEvent) {
-        // attach an event callback that forwards to plugin->onEvent()
-        lv_obj_add_event_cb(
-            obj,
-            [](lv_event_t *e) {
-                GfxPlugin *p = reinterpret_cast<GfxPlugin *>(lv_event_get_user_data(e));
-                p->onEvent(lv_event_get_target_obj(e), lv_event_get_code(e));
-            },
-            LV_EVENT_ALL, this);
-    }
+    auto *binding = new ActivateBinding{this, intent};
+    lv_obj_add_event_cb(
+        obj,
+        [](lv_event_t *e) {
+            auto *b = static_cast<ActivateBinding *>(lv_event_get_user_data(e));
+            if (lv_event_get_code(e) == LV_EVENT_DELETE) {
+                delete b;
+            } else if (lv_event_get_code(e) == ActivateEvent) {
+                b->plugin->emit(b->intent);
+            }
+        },
+        LV_EVENT_ALL, binding);
+}
+
+void GfxPlugin::observe(ChangePublisher &publisher, std::function<void(const ModelChange &)> fn)
+{
+    auto *o = new Observer{this, publisher.seq(), std::move(fn), nullptr};
+    o->handle = lv_subject_add_observer(
+        publisher.subject(),
+        [](lv_observer_t *observer, lv_subject_t *subject) {
+            auto *self = static_cast<Observer *>(lv_observer_get_user_data(observer));
+            const ModelChange *change = ChangePublisher::get(subject);
+            if (!change || change->seq <= self->seenSeq)
+                return;
+            self->seenSeq = change->seq;
+            self->fn(*change);
+        },
+        o);
+    observers.push_back(o);
+}
+
+void GfxPlugin::bindText(lv_obj_t *label, lv_subject_t *subject, const char *fmt)
+{
+    if (label && subject)
+        lv_label_bind_text(label, subject, fmt);
 }

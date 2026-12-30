@@ -1,4 +1,4 @@
-#if HAS_TFT // VIEW_128x64
+#if HAS_TFT && __has_include("ui.h") // VIEW_128x64, needs an EEZ export
 
 #include "graphics/view/OLED/OLEDView_128x64.h"
 #include "graphics/driver/DisplayDriverFactory.h"

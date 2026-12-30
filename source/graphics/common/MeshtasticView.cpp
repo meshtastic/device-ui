@@ -3,7 +3,10 @@
 #include "graphics/common/ViewController.h"
 #include "graphics/driver/DisplayDriver.h"
 #include "lv_i18n.h"
+#if __has_include("ui.h") // EEZ export of the selected view, absent for declarative layouts
 #include "ui.h"
+#define HAS_EEZ_OBJECTS 1
+#endif
 #include "util/ILog.h"
 #include <cstdio>
 

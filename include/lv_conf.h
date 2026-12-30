@@ -22,6 +22,25 @@
 #include "my_include.h"
 #endif
 
+/* Feature profile of the pluggable views: plugins find widgets by name; the large view adds runtime
+ * XML layouts (helix-xml), SVG icons and TrueType fonts. The guarded defaults below honour these. */
+#if defined(VIEW_480x222) || defined(VIEW_LARGE)
+#define LV_USE_OBJ_NAME 1
+#endif
+#if defined(VIEW_LARGE)
+#define LV_USE_XML 1
+#define LV_USE_MATRIX 1
+#define LV_USE_VECTOR_GRAPHIC 1
+#define LV_USE_THORVG 1
+#define LV_USE_THORVG_INTERNAL 1
+#define LV_USE_SVG 1
+#define LV_USE_TINY_TTF 1
+#endif
+/* LVGL 9.6's bundled ThorVG uses memcpy/strchr without including <string.h> (breaks ESP32 toolchains) */
+#if !defined(__ASSEMBLY__) && defined(LV_USE_THORVG) && LV_USE_THORVG
+#include <string.h>
+#endif
+
 /*============================================================================
  * MEMORY AND STANDARD LIBRARY
  *============================================================================*/
@@ -200,7 +219,9 @@
  *
  *  Enable: LV_USE_FLOAT
  */
+#ifndef LV_USE_MATRIX
 #define LV_USE_MATRIX 0
+#endif
 
 #if LV_USE_MATRIX
 /** The rendering engine must support 3x3 matrix transformations. */
@@ -222,7 +243,11 @@
 
 #if LV_USE_OS != LV_OS_NONE
 /** If FreeType or ThorVG is enabled, it is recommended to set it to 32KB or more. */
+#if defined(LV_USE_THORVG) && LV_USE_THORVG
+#define LV_DRAW_THREAD_STACK_SIZE (32 * 1024)
+#else
 #define LV_DRAW_THREAD_STACK_SIZE 8192
+#endif
 
 /** Thread priority controls the relative importance of the drawing threads.
  *  Values correspond to lv_thread_prio_t enum in lv_os.h:
@@ -244,17 +269,23 @@
  *
  *  Enable: LV_USE_MATRIX
  */
+#ifndef LV_USE_VECTOR_GRAPHIC
 #define LV_USE_VECTOR_GRAPHIC 0
+#endif
 
 /** Render a widget and its children into an image buffer with lv_snapshot_take(). */
 #define LV_USE_SNAPSHOT 0
 
 /** Backend that gives the SW renderer vector graphics support. */
+#ifndef LV_USE_THORVG
 #define LV_USE_THORVG 0
+#endif
 
 #if LV_USE_THORVG
 /** Build the ThorVG copy shipped with LVGL instead of linking an external one. */
+#ifndef LV_USE_THORVG_INTERNAL
 #define LV_USE_THORVG_INTERNAL 0
+#endif
 
 #endif /*LV_USE_THORVG*/
 
@@ -798,7 +829,9 @@ static inline size_t esp_cache_get_line_size_by_addr(const void *addr)
 #define LV_OBJ_STYLE_CACHE 0
 
 /** Widget names (lv_obj_set_name) */
+#ifndef LV_USE_OBJ_NAME
 #define LV_USE_OBJ_NAME 0
+#endif
 
 /** Widget id (lv_obj_set_id) */
 #define LV_USE_OBJ_ID 0
@@ -1001,7 +1034,9 @@ static inline size_t esp_cache_get_line_size_by_addr(const void *addr)
  *
  *  Enable: LV_USE_VECTOR_GRAPHIC
  */
+#ifndef LV_USE_SVG
 #define LV_USE_SVG 0
+#endif
 
 #if LV_USE_SVG
 /** SVG animation */
@@ -1267,14 +1302,20 @@ static inline size_t esp_cache_get_line_size_by_addr(const void *addr)
 #endif /*LV_USE_FREETYPE*/
 
 /** Built-in TTF decoder */
+#ifndef LV_USE_TINY_TTF
 #define LV_USE_TINY_TTF 0
+#endif
 
 #if LV_USE_TINY_TTF
 /** Load TTF data from files */
+#ifndef LV_TINY_TTF_FILE_SUPPORT
 #define LV_TINY_TTF_FILE_SUPPORT 0
+#endif
 
 /** Glyph cache size (glyphs) */
+#ifndef LV_TINY_TTF_CACHE_GLYPH_CNT
 #define LV_TINY_TTF_CACHE_GLYPH_CNT 128
+#endif
 
 /** Kerning cache size (entries) */
 #define LV_TINY_TTF_CACHE_KERNING_CNT 256

@@ -1,5 +1,4 @@
 #include "graphics/map/MapTileSettings.h"
-#include "lv_conf.h"
 #include "lvgl.h"
 
 uint8_t MapTileSettings::zoomLevel = 13;   // current zoomLevel
