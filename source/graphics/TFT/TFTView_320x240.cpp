@@ -593,6 +593,10 @@ bool TFTView_320x240::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         dispatcher.registerHandler(input_policy::UICommand::GoHome, [this](const input_policy::CommandPayload &) {
             if (screenLocked)
                 return;
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+            if (volumeRequest)
+                return;
+#endif
             cleanupAllOverlays();
             ui_set_active(objects.home_button, objects.home_panel, objects.top_panel);
         });
