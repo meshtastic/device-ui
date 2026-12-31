@@ -15,6 +15,9 @@ class UIModel;
  * child names: "node_entry"        : short_name, long_name "chat_entry" :
  * chat_id, chat_name "message_container" : (root only) "sent_message"      :
  * time_label, text_label "received_message"  : time_label, text_label
+ *
+ * Optional (see hasWidget()): "message_separator" : date_label "reaction_chip" : (root label)
+ * "tapback_menu" : tapback_bar, tapback_0..5 with emoji "virtual_keyboard" : (root keyboard)
  */
 class LayoutProvider
 {
@@ -34,6 +37,8 @@ class LayoutProvider
     // build the screen of a route; focusable widgets join the current default group
     virtual lv_obj_t *createScreen(Route route) = 0;
     virtual lv_obj_t *createWidget(const char *component, lv_obj_t *parent) = 0;
+    // whether createWidget() can build the component; layouts without it fall back to simpler UI
+    virtual bool hasWidget(const char *component) const = 0;
     virtual const lv_font_t *font(FontRole role) const;
     // re-colour the given live screens after colors::select(); layouts with baked-in colours ignore it
     virtual void applyPalette(lv_obj_t *const *roots, size_t count)

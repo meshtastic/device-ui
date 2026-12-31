@@ -15,6 +15,8 @@
 LV_FONT_DECLARE(ui_font_montserrat_12)
 LV_FONT_DECLARE(ui_font_montserrat_16)
 LV_FONT_DECLARE(ui_font_montserrat_20)
+LV_FONT_DECLARE(ui_font_emoji_20)
+LV_FONT_DECLARE(ui_font_tapback_32)
 
 XmlLayout::XmlLayout(SizeClass c, AssetSource &assets, const char *xmlDir, std::vector<std::string> fontFiles)
     : LayoutProvider(c), assets(assets), xmlDir(xmlDir), fontFiles(std::move(fontFiles))
@@ -114,7 +116,8 @@ void XmlLayout::registerFonts(void)
         ttfData = FileAssets::loadFile(path.c_str(), &size);
         if (ttfData) {
             ILOG_INFO("XmlLayout: TrueType font %s (%u bytes)", path.c_str(), (unsigned)size);
-            ttf = new TtfFontProvider(ttfData, size, 256, &ui_font_montserrat_16);
+            // emojis and LVGL symbols, which the TrueType font lacks, come from the emoji font and its fallback
+            ttf = new TtfFontProvider(ttfData, size, 256, &ui_font_emoji_20);
             break;
         }
     }
@@ -125,10 +128,13 @@ void XmlLayout::registerFonts(void)
     if (!ttf)
         ILOG_WARN("XmlLayout: no TrueType font found, using bitmap fonts");
     for (int i = 0; i < 4; i++) {
-        fonts[i] = ttf ? ttf->get(px[i]) : fallback[i];
+        bitmapFonts[i] = *fallback[i];
+        bitmapFonts[i].fallback = &ui_font_emoji_20;
+        fonts[i] = ttf ? ttf->get(px[i]) : &bitmapFonts[i];
         lv_xml_register_font(NULL, names[i], fonts[i]);
     }
     lv_xml_register_font(NULL, "font_display", ttf ? ttf->get(tokens.fontDisplayPx) : &ui_font_montserrat_20);
+    lv_xml_register_font(NULL, "font_tapback", &ui_font_tapback_32);
 }
 
 void XmlLayout::registerIcons(const char *xml)
@@ -154,6 +160,11 @@ void XmlLayout::registerIcons(const char *xml)
 bool XmlLayout::hasComponent(const char *name) const
 {
     return lv_xml_component_get_scope(name) != nullptr;
+}
+
+bool XmlLayout::hasWidget(const char *component) const
+{
+    return hasComponent(component);
 }
 
 lv_obj_t *XmlLayout::createBootScreen(void)
@@ -213,6 +224,10 @@ lv_obj_t *XmlLayout::createScreen(Route)
 lv_obj_t *XmlLayout::createWidget(const char *, lv_obj_t *)
 {
     return nullptr;
+}
+bool XmlLayout::hasWidget(const char *) const
+{
+    return false;
 }
 const lv_font_t *XmlLayout::font(FontRole role) const
 {

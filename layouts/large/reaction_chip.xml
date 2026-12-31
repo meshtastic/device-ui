@@ -1,0 +1,7 @@
+<!-- Tapback shown below a message; state user_2 marks a tapback that could not be sent. -->
+<component>
+  <view extends="lv_label">
+    <style name="reaction"/>
+    <style name="reaction_failed" selector="user_2"/>
+  </view>
+</component>

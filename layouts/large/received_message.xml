@@ -1,0 +1,24 @@
+<!-- Message from somebody else, left aligned; a long press on "bubble" offers tapbacks. -->
+<component>
+  <view extends="lv_obj" width="100%" height="content" flex_flow="column" scrollable="false" clickable="false">
+    <style name="box"/>
+    <lv_button name="bubble" width="content" height="content" flex_flow="column" scrollable="false" click_focusable="false">
+      <style name="bubble"/>
+      <style name="bubble_received"/>
+      <style name="bubble_pressed" selector="pressed"/>
+      <style name="tile_focused" selector="focus_key"/>
+      <lv_label name="sender_label" hidden="true" style_text_font="font_small" style_radius="6" style_pad_left="6"
+                style_pad_right="6"/>
+      <lv_label name="text_label" width="content" style_max_width="520"/>
+      <lv_obj name="footer" width="content" height="content" flex_flow="row" scrollable="false" clickable="false"
+              style_flex_main_place="end">
+        <style name="box"/>
+        <lv_label name="time_label"><style name="meta"/></lv_label>
+      </lv_obj>
+    </lv_button>
+    <lv_obj name="reactions" width="content" height="content" flex_flow="row" hidden="true" scrollable="false"
+            clickable="false" style_pad_column="4" style_pad_left="12">
+      <style name="box"/>
+    </lv_obj>
+  </view>
+</component>

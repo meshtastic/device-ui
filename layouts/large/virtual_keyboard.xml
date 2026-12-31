@@ -1,0 +1,9 @@
+<!-- On-screen keyboard; its fixed height lets "keyboard_panel" slide it in from below. -->
+<component>
+  <view extends="lv_keyboard" width="100%" height="270" align="top_mid">
+    <style name="keyboard"/>
+    <style name="keyboard_key" selector="items"/>
+    <style name="keyboard_key_pressed" selector="items|pressed"/>
+    <style name="keyboard_key_special" selector="items|checked"/>
+  </view>
+</component>

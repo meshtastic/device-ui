@@ -92,6 +92,7 @@ Rules:
     - `chat_entry`: `chat_id`, `chat_name`
     - `message_container`: no children
     - `sent_message` / `received_message`: `time_label`, `text_label`
+  - Components a layout may leave out (check `layout->hasWidget()`), listed in `LayoutProvider.h`: `message_separator`, `reaction_chip`, `tapback_menu`, `virtual_keyboard`.
   - A new component needs an entry in every layout (step 5).
 - **Lifetime**: `onDetach()` clears every cached `lv_obj_t *`; the widgets are already being deleted. Keep no state in widgets (`user_data`, label text read back), because it is gone after the next visit. `keepAlive()` returning true is for expensive screens only (MapPlugin).
 - **Focus**: override `defaultFocus()` if the first focusable slot is the wrong one (encoder/keypad devices).
@@ -114,7 +115,7 @@ Rules:
 - **Binding.** Bind directly with `bind_text="<UIModel subject name>"`, plus `bind_text-fmt="%d ..."` for ints.
 - **Colour constants**: one per `ColorPalette` role, e.g. `#ground #surface #raised #selected #text #text_secondary #text_muted #accent #accent_tint #on_accent #focus #signal_good #danger` (full list in the `globals.xml` header). Never write a literal colour in a layout; see section 6.
 - **Metric constants** (from `LayoutMetrics`): `#pad #gap #radius #status_h`.
-- **Fonts:** `font_small font_normal font_large font_huge font_display` (TrueType sizes from `LayoutMetrics`, bitmap fallback).
+- **Fonts:** `font_small font_normal font_large font_huge font_display` (TrueType sizes from `LayoutMetrics`, bitmap fallback; both draw emojis through the monochrome emoji font `generated/ui_large/ui_font_emoji_20.c`), and `font_tapback` (32 px, only the six tapbacks).
 - **Cards.** `dash_card` (focusable, `lv_button`) and `dash_panel` (read-only) with `card_header title icon` (children go to the right end), `info_row title value=<subject>` and `status_dot subject=<int 0/1/2>`. Containers inside a card need `clickable="false" scrollable="false"`, or they swallow the card's click.
 - **Shared styles** in `globals.xml`: `screen`, `bar`, `tile`, `tile_pressed`, `tile_focused`, `tile_disabled`, `tile_checked`, `icon`, `icon_dim`, `plain`, `flat_button`, `row`. Apply state variants with `selector="pressed|focus_key|disabled|checked"`.
 - **Transparent containers** take `<style name="plain"/>`, not inline `style_bg_opa="0"`: LVGL's default theme gives every `lv_obj` its own text colour, and `plain` restates `#text` so the palette switch reaches the children.

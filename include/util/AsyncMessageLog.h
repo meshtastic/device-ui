@@ -29,7 +29,7 @@ class AsyncMessageLog
     ~AsyncMessageLog();
     bool start();
     bool append(std::unique_ptr<LogMessageEnv> entry, uint32_t requestId = 0, uint32_t timeoutMs = 0);
-    void setStatus(uint32_t requestId, LogMessage::MsgStatus status, bool final);
+    void setStatus(uint32_t requestId, LogMessage::MsgStatus status, bool final, int16_t rssi = 0, uint8_t error = 0);
     bool remove(uint32_t from, uint32_t to, uint8_t channel);
     void suspend(void);
     void resume(void);

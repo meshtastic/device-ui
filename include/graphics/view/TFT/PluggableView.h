@@ -59,13 +59,15 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void updateMQTTModule(const meshtastic_ModuleConfig_MQTTConfig &cfg) override;
 
     void newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgtime, bool restore = false) override;
+    void receiveMessage(const meshtastic_MeshPacket &p, uint32_t &msgtime) override;
     void restoreMessage(const LogMessage &msg) override;
     void updateTime(uint32_t time) override;
     void packetReceived(const meshtastic_MeshPacket &p) override;
     void notifyConnected(const char *info) override;
     void notifyDisconnected(const char *info) override;
-    void handleResponse(uint32_t from, const uint32_t id, const meshtastic_Routing &routing,
-                        const meshtastic_MeshPacket &p) override;
+    void textMessageStatus(uint32_t requestId, LogMessage::MsgStatus status) override;
+    void textMessageDelivery(uint32_t requestId, LogMessage::MsgStatus status, meshtastic_Routing_Error error,
+                             int32_t rssi) override;
 
     void onIntent(const Intent &intent) override;
 
@@ -77,7 +79,10 @@ class PluggableView : public MeshtasticView, public IIntentSink
     virtual void createPlugins(void);
 
     void initScreens(void);
-    void sendText(uint32_t to, uint8_t channel, const char *text);
+    // replyId: the message answered; reaction: text is a tapback to it
+    void sendText(uint32_t to, uint8_t channel, const char *text, uint32_t replyId = 0, bool reaction = false);
+    // add a message or tapback to the store
+    void storeMessage(const ChatMessage &msg, bool reaction, bool restore);
     // select a colors::Scheme and re-colour every live screen
     void applyColorScheme(uint8_t scheme);
     void updateClock(void);

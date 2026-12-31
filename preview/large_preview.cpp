@@ -13,12 +13,14 @@
 #include "graphics/model/UIModel.h"
 #include "graphics/plugin/BasicPlugins.h"
 #include "graphics/plugin/DashboardPlugin.h"
+#include "graphics/plugin/MessagesPlugin.h"
 #include "graphics/plugin/Navigator.h"
 #include "graphics/plugin/NodesPlugin.h"
 #include "lvgl.h"
 #include <memory>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
 #include <time.h>
 #include <vector>
 
@@ -52,9 +54,10 @@ class PreviewApp : public IIntentSink
         plugins.emplace_back(new NodesPlugin(nodes));
         plugins.emplace_back(new ClockPlugin());
         plugins.emplace_back(new GroupsPlugin());
+        plugins.emplace_back(new MessagesPlugin(chats, nodes)); // no physical keyboard: shows the virtual one
         plugins.emplace_back(new DashboardPlugin(&history));
         plugins.emplace_back(new SettingsPlugin());
-        for (Route r : {Route::Chats, Route::Map, Route::Music, Route::Statistics, Route::Tools, Route::Apps})
+        for (Route r : {Route::Map, Route::Music, Route::Statistics, Route::Tools, Route::Apps})
             plugins.emplace_back(new ScreenPlugin(r));
         for (auto &p : plugins) {
             p->setContext(this, &layout, &model);
@@ -89,6 +92,12 @@ class PreviewApp : public IIntentSink
             layout.applyPalette(roots, navigator.liveScreens(roots, sizeof(roots) / sizeof(roots[0])));
             break;
         }
+        case Intent::Kind::SendText:
+            send(intent.arg0, (uint8_t)intent.arg1, intent.text);
+            break;
+        case Intent::Kind::SendReaction:
+            chats.addReaction(intent.replyId, {nodes.ownNode, 0, false, intent.text});
+            break;
         default:
             printf("preview: intent %d ignored\n", (int)intent.kind);
             break;
@@ -96,6 +105,87 @@ class PreviewApp : public IIntentSink
     }
 
   private:
+    struct Delivery {
+        PreviewApp *app;
+        uint32_t id;
+        ChatMessage::Status status;
+        int16_t rssi;
+    };
+
+    // answer like the mesh would: heard, then confirmed; a text containing "fail" fails
+    void send(uint32_t to, uint8_t channel, const char *text)
+    {
+        ChatMessage m = message(nodes.ownNode, to, channel, (uint32_t)time(nullptr), text, ChatMessage::Status::Pending);
+        chats.addMessage(m, nodes.ownNode, false);
+        if (m.text.find("fail") != std::string::npos) {
+            deliver(m.id, ChatMessage::Status::Failed, 0, 2500);
+            return;
+        }
+        deliver(m.id, ChatMessage::Status::Heard, -88, 900);
+        if (to != UINT32_MAX)
+            deliver(m.id, ChatMessage::Status::Acked, -94, 2400);
+    }
+
+    void deliver(uint32_t id, ChatMessage::Status status, int16_t rssi, uint32_t delay)
+    {
+        lv_timer_t *timer = lv_timer_create(
+            [](lv_timer_t *t) {
+                auto *d = static_cast<Delivery *>(lv_timer_get_user_data(t));
+                d->app->chats.setDelivery(d->id, d->status, d->status == ChatMessage::Status::Failed ? 5 : 0, d->rssi);
+                delete d;
+            },
+            delay, new Delivery{this, id, status, rssi});
+        lv_timer_set_repeat_count(timer, 1);
+    }
+
+    ChatMessage message(uint32_t from, uint32_t to, uint8_t channel, uint32_t time, const char *text, ChatMessage::Status status)
+    {
+        ChatMessage m;
+        m.from = from;
+        m.to = to;
+        m.channel = channel;
+        m.time = time;
+        m.id = ++lastId;
+        m.status = status;
+        m.text = text;
+        return m;
+    }
+
+    void demoChats(void)
+    {
+        using Status = ChatMessage::Status;
+        const uint32_t now = (uint32_t)time(nullptr), day = 86400, own = nodes.ownNode, all = UINT32_MAX;
+        auto add = [this](ChatMessage m, bool unread = false) {
+            chats.addMessage(m, nodes.ownNode, unread);
+            return m.id;
+        };
+        add(message(0x1003, all, 0, now - day - 3600, "Good morning mesh! Base station is up again.", Status::Received));
+        uint32_t ok = add(message(own, all, 0, now - day - 3500, "Nice, I can hear you from the hill.", Status::Heard));
+        chats.setDelivery(ok, Status::Heard, 0, -101);
+        chats.addReaction(ok, {0x1003, 0, false, "\xF0\x9F\x91\x8D"});
+        chats.addReaction(ok, {0x1004, 0, false, "\xF0\x9F\x91\x8D"});
+        chats.addReaction(ok, {0x1005, 0, false, "\xE2\x9D\xA4\xEF\xB8\x8F"});
+        add(message(0x1005, all, 0, now - 1800, "Anyone up for a range test this afternoon? \xF0\x9F\x9A\xB6", Status::Received),
+            true);
+        add(message(0x1004, all, 0, now - 900, "Count me in \xF0\x9F\x98\x82", Status::Received), true);
+        add(message(0x1002, all, 1, now - 3 * day, "Admin channel test", Status::Received));
+
+        add(message(0x1002, own, 0, now - day - 7200, "Are you there?", Status::Received));
+        uint32_t a = add(message(own, 0x1002, 0, now - day - 7100, "Yes, just got back.", Status::Pending));
+        chats.setDelivery(a, Status::Acked, 0, -92);
+        add(message(0x1002, own, 0, now - 1200,
+                    "I'll bring the spare antenna and a power bank. Meet at the parking lot "
+                    "below the tower at 3 pm, ok?",
+                    Status::Received));
+        uint32_t b = add(message(own, 0x1002, 0, now - 1100, "Perfect \xF0\x9F\x91\x8D", Status::Pending));
+        chats.setDelivery(b, Status::Heard, 0, -110);
+        uint32_t c = add(message(own, 0x1002, 0, now - 600, "Leaving now", Status::Pending));
+        chats.setDelivery(c, Status::Failed, 5, 0);
+        add(message(own, 0x1002, 0, now - 60, "Still there?", Status::Pending));
+
+        add(message(0x1004, own, 0, now - 2 * day, "Tracker battery at 80%", Status::Received));
+    }
+
     void demoData(void)
     {
         const char *names[][2] = {{"MX1", "ThinkNode MX"},
@@ -109,6 +199,8 @@ class PreviewApp : public IIntentSink
             n.num = 0x1001 + i;
             snprintf(n.shortName, sizeof(n.shortName), "%s", names[i][0]);
             snprintf(n.longName, sizeof(n.longName), "%s", names[i][1]);
+            n.lastHeard = (uint32_t)time(nullptr) - 120 * i;
+            n.hasKey = i != 3;
             nodes.upsert(n);
         }
         lv_subject_set_int(model.nodesOnline, 3);
@@ -116,7 +208,7 @@ class PreviewApp : public IIntentSink
         model.nodesText.setf("3 of %u nodes online", (unsigned)nodes.size());
         model.channelName[0].set("LongFast");
         model.channelName[1].set("Admin");
-        lv_subject_set_int(model.unreadMessages, 2);
+        demoChats();
         demoDashboard();
         tick();
     }
@@ -227,6 +319,7 @@ class PreviewApp : public IIntentSink
     SignalHistory history;
     Navigator navigator;
     std::vector<std::unique_ptr<GfxPlugin>> plugins;
+    uint32_t lastId = 0x1000;
 };
 } // namespace
 

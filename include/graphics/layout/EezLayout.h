@@ -16,5 +16,6 @@ class EezLayout : public LayoutProvider
     bool supports(Route route) const override;
     lv_obj_t *createScreen(Route route) override;
     lv_obj_t *createWidget(const char *component, lv_obj_t *parent) override;
+    bool hasWidget(const char *component) const override;
     const void *image(const char *name) const override;
 };

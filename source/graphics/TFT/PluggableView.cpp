@@ -18,6 +18,7 @@
 #include "graphics/plugin/MessagesPlugin.h"
 #include "graphics/plugin/NodesPlugin.h"
 #include "graphics/view/TFT/PluggableView.h"
+#include "input/InputDriver.h"
 #include "lv_i18n.h"
 #include "mesh-pb-constants.h"
 #include "meshtastic/admin.pb.h"
@@ -143,7 +144,9 @@ void PluggableView::createPlugins(void)
     plugins.emplace_back(new DashboardPlugin(&signalHistory));
     plugins.emplace_back(new NodesPlugin(nodeStore));
     plugins.emplace_back(new GroupsPlugin());
-    plugins.emplace_back(new MessagesPlugin(chatStore, nodeStore));
+    auto messages = new MessagesPlugin(chatStore, nodeStore);
+    messages->setPhysicalKeyboard([] { return InputDriver::instance()->hasKeyboardDevice(); });
+    plugins.emplace_back(messages);
     plugins.emplace_back(new ClockPlugin());
     mapPlugin = new MapPlugin(storage);
     plugins.emplace_back(mapPlugin);
@@ -280,6 +283,9 @@ void PluggableView::onIntent(const Intent &intent)
     case Intent::Kind::SendText:
         sendText(intent.arg0, (uint8_t)intent.arg1, intent.text);
         break;
+    case Intent::Kind::SendReaction:
+        sendText(intent.arg0, (uint8_t)intent.arg1, intent.text, intent.replyId, true);
+        break;
     case Intent::Kind::Toggle:
         if (intent.route == Route::Dashboard)
             onDashboardToggle(intent.arg0);
@@ -365,59 +371,79 @@ void PluggableView::applyColorScheme(uint8_t scheme)
     layout->applyPalette(roots, count);
 }
 
-void PluggableView::sendText(uint32_t to, uint8_t ch, const char *text)
+void PluggableView::sendText(uint32_t to, uint8_t ch, const char *text, uint32_t replyId, bool reaction)
 {
     if (!text || !*text)
         return;
-    bool pki = to != UINT32_MAX;
+    bool direct = to != UINT32_MAX;
+    bool pki = false;
     auto callback = [this](const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t pass) {
         onTextMessageCallback(req, evt, pass);
     };
     uint32_t requestId;
-    if (pki) {
-        if (const NodeSummary *n = nodeStore.get(to))
+    if (direct) {
+        if (const NodeSummary *n = nodeStore.get(to)) {
             ch = n->channel;
+            pki = n->hasKey;
+        }
         requestId = requests.addRequest(to, ResponseHandler::TextMessageRequest, (void *)(uintptr_t)to, callback);
     } else {
         requestId = requests.addRequest(ch, ResponseHandler::TextMessageRequest, (void *)(uintptr_t)ch, callback);
     }
     time_t now;
     time(&now);
-    controller->sendTextMessage(to, ch, db.config.lora.hop_limit, (uint32_t)now, requestId, pki, text);
 
     ChatMessage msg;
     msg.from = ownNode;
     msg.to = to;
     msg.channel = ch;
     msg.time = (uint32_t)now;
-    msg.requestId = requestId;
+    msg.id = requestId;
+    msg.replyId = replyId;
     msg.status = ChatMessage::Status::Pending;
     msg.text = text;
-    chatStore.addMessage(msg, ownNode, false);
+    // add before sending: an immediate failure is reported from within sendTextMessage
+    storeMessage(msg, reaction, false);
+    controller->sendTextMessage(to, ch, db.config.lora.hop_limit, (uint32_t)now, requestId, pki, text, replyId, reaction);
+}
+
+void PluggableView::storeMessage(const ChatMessage &msg, bool reaction, bool restore)
+{
+    if (reaction && chatStore.addReaction(msg.replyId, {msg.from, msg.id, msg.status == ChatMessage::Status::Failed, msg.text}))
+        return;
+    chatStore.addMessage(msg, ownNode, !restore && msg.from != ownNode);
 }
 
 void PluggableView::onTextMessageCallback(const ResponseHandler::Request &req, ResponseHandler::EventType evt, int32_t result)
 {
     (void)result;
-    if (evt != ResponseHandler::found && evt != ResponseHandler::removed)
-        chatStore.setStatus(req.id, ChatMessage::Status::Failed);
+    if (evt == ResponseHandler::timeout)
+        chatStore.expire(req.packetId, meshtastic_Routing_Error_TIMEOUT);
 }
 
-void PluggableView::handleResponse(uint32_t from, const uint32_t id, const meshtastic_Routing &routing,
-                                   const meshtastic_MeshPacket &p)
+void PluggableView::textMessageStatus(uint32_t requestId, LogMessage::MsgStatus status)
 {
-    (void)p;
-    ResponseHandler::Request req = from == ownNode ? requests.findRequest(id) : requests.removeRequest(id);
-    if (req.type != ResponseHandler::TextMessageRequest || routing.which_variant != meshtastic_Routing_error_reason_tag)
-        return;
-    bool group = (uintptr_t)req.cookie < c_max_channels;
-    if (routing.error_reason == meshtastic_Routing_Error_NONE) {
-        // a group message is acknowledged by any rebroadcast, a direct message only by its recipient
-        if (from != ownNode || group)
-            chatStore.setStatus(id, ChatMessage::Status::Acked);
-    } else {
-        requests.removeRequest(id);
-        chatStore.setStatus(id, ChatMessage::Status::Failed);
+    textMessageDelivery(requestId, status, meshtastic_Routing_Error_NONE, 0);
+}
+
+void PluggableView::textMessageDelivery(uint32_t requestId, LogMessage::MsgStatus status, meshtastic_Routing_Error error,
+                                        int32_t rssi)
+{
+    switch (status) {
+    case LogMessage::eHeard:
+        chatStore.setDelivery(requestId, ChatMessage::Status::Heard, 0, (int16_t)rssi);
+        break;
+    case LogMessage::eAcked:
+        chatStore.setDelivery(requestId, ChatMessage::Status::Acked, 0, (int16_t)rssi);
+        requests.removeRequest(requestId);
+        break;
+    case LogMessage::eFailed:
+    case LogMessage::eNoResponse:
+        chatStore.setDelivery(requestId, ChatMessage::Status::Failed, (uint8_t)error, (int16_t)rssi);
+        requests.removeRequest(requestId);
+        break;
+    default:
+        break;
     }
 }
 
@@ -498,7 +524,7 @@ void PluggableView::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort,
 {
     NodeSummary e;
     e.num = nodeNum;
-    e.channel = ch;
+    e.channel = ch < c_max_channels ? ch : 0;
     snprintf(e.shortName, sizeof(e.shortName), "%s", userShort ? userShort : "");
     snprintf(e.longName, sizeof(e.longName), "%s", userLong ? userLong : "");
     e.lastHeard = lastHeard;
@@ -520,7 +546,9 @@ void PluggableView::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort,
 void PluggableView::updateNode(uint32_t nodeNum, uint8_t ch, const meshtastic_User &cfg)
 {
     nodeStore.update(nodeNum, [&](NodeSummary &e) {
-        e.channel = ch;
+        // NodeInfo packets carry no channel index (-1): keep the known one
+        if (ch < c_max_channels)
+            e.channel = ch;
         snprintf(e.shortName, sizeof(e.shortName), "%s", cfg.short_name);
         snprintf(e.longName, sizeof(e.longName), "%s", cfg.long_name);
         e.role = (uint8_t)cfg.role;
@@ -785,6 +813,7 @@ void PluggableView::updateDisplayConfig(const meshtastic_Config_DisplayConfig &c
 {
     db.config.display = cfg;
     db.config.has_display = true;
+    model.use12hClock = cfg.use_12h_clock;
     if (cfg.displaymode != meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
         db.config.display.displaymode = meshtastic_Config_DisplayConfig_DisplayMode_COLOR;
         controller->sendConfig(meshtastic_Config_DisplayConfig{db.config.display}, ownNode);
@@ -885,12 +914,32 @@ void PluggableView::newMessage(uint32_t from, uint32_t to, uint8_t ch, const cha
     m.to = to;
     m.channel = ch;
     m.time = msgtime;
-    m.status = from == ownNode ? ChatMessage::Status::Acked : ChatMessage::Status::Received;
+    m.status = from == ownNode ? ChatMessage::Status::Sent : ChatMessage::Status::Received;
     m.text = msg ? msg : "";
-    uint32_t key = chatStore.addMessage(m, ownNode, !restore);
-    (void)key;
+    storeMessage(m, false, restore);
     int32_t unread = lv_subject_get_int(model.unreadMessages);
     model.mailText.setf(_("%d new message(s)"), (int)unread);
+    updateMessageStats();
+}
+
+void PluggableView::receiveMessage(const meshtastic_MeshPacket &p, uint32_t &msgtime)
+{
+    if (!msgtime) {
+        time_t now;
+        time(&now);
+        msgtime = (uint32_t)now;
+    }
+    ChatMessage m;
+    m.from = p.from;
+    m.to = p.to;
+    m.channel = p.channel;
+    m.time = msgtime;
+    m.id = p.id;
+    m.replyId = p.decoded.reply_id;
+    m.status = p.from == ownNode ? ChatMessage::Status::Sent : ChatMessage::Status::Received;
+    m.text.assign((const char *)p.decoded.payload.bytes, strnlen((const char *)p.decoded.payload.bytes, p.decoded.payload.size));
+    storeMessage(m, p.decoded.emoji != 0, false);
+    model.mailText.setf(_("%d new message(s)"), (int)lv_subject_get_int(model.unreadMessages));
     updateMessageStats();
 }
 
@@ -909,8 +958,49 @@ void PluggableView::updateMessageStats(void)
 
 void PluggableView::restoreMessage(const LogMessage &msg)
 {
-    uint32_t time = msg.time;
-    newMessage(msg.from, msg.to, msg.ch, (const char *)msg.bytes, time, true);
+    if (msg.trashFlag) {
+        uint32_t peer = msg.from == ownNode ? msg.to : msg.from;
+        chatStore.remove(msg.to == UINT32_MAX ? msg.ch : peer);
+        updateMessageStats();
+        return;
+    }
+    ChatMessage m;
+    m.from = msg.from;
+    m.to = msg.to;
+    m.channel = msg.ch;
+    m.time = (uint32_t)msg.time;
+    m.text.assign((const char *)msg.bytes, msg.textLength());
+    LogMessageMeta meta;
+    bool reaction = false;
+    if (msg.getMeta(meta)) {
+        m.id = meta.packetId;
+        m.replyId = meta.replyId;
+        m.ackRssi = meta.rssi;
+        reaction = meta.reaction;
+    }
+    if (m.from == ownNode) {
+        switch (msg.status) {
+        case LogMessage::eHeard:
+            m.status = ChatMessage::Status::Heard;
+            break;
+        case LogMessage::eAcked:
+            m.status = ChatMessage::Status::Acked;
+            break;
+        case LogMessage::eFailed:
+            m.status = ChatMessage::Status::Failed;
+            m.error = meta.error;
+            break;
+        case LogMessage::eNoResponse:
+            m.status = ChatMessage::Status::Failed;
+            m.error = meta.error ? meta.error : (uint8_t)meshtastic_Routing_Error_TIMEOUT;
+            break;
+        default:
+            m.status = ChatMessage::Status::Sent;
+            break;
+        }
+    }
+    storeMessage(m, reaction, true);
+    updateMessageStats();
 }
 
 // ---------------------------------------------------------------- misc state

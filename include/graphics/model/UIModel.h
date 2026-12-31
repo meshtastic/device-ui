@@ -105,6 +105,8 @@ class UIModel
     // bound where a component has no subject of its own
     StringSubject blankText{4};
 
+    bool use12hClock = false; // set before the screens are built from the display config
+
     void init(void);
     bool isInitialised(void) const { return nodesOnline != nullptr; }
 

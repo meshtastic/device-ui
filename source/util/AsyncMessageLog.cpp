@@ -92,15 +92,23 @@ bool AsyncMessageLog::append(std::unique_ptr<LogMessageEnv> entry, uint32_t requ
     return true;
 }
 
-void AsyncMessageLog::setStatus(uint32_t requestId, LogMessage::MsgStatus status, bool final)
+void AsyncMessageLog::setStatus(uint32_t requestId, LogMessage::MsgStatus status, bool final, int16_t rssi, uint8_t error)
 {
     if (!requestId)
         return;
     std::lock_guard<Mutex> guard(mutex);
     for (auto &item : pending) {
         if (item.requestId == requestId) {
-            if (status != LogMessage::eNoResponse || item.entry->status == LogMessage::eDefault)
+            if (status != LogMessage::eNoResponse || item.entry->status == LogMessage::eDefault) {
                 item.entry->status = status;
+                LogMessageMeta meta;
+                if ((rssi || error) && item.entry->getMeta(meta)) {
+                    if (rssi)
+                        meta.rssi = rssi;
+                    meta.error = error;
+                    item.entry->setMeta(meta);
+                }
+            }
             if (item.entry->to == UINT32_MAX && status == LogMessage::eHeard) {
                 item.entry->status = LogMessage::eAcked;
                 final = true;

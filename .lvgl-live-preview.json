@@ -17,7 +17,9 @@
     "source/graphics/plugins/BasicPlugins.cpp",
     "source/graphics/plugins/DashboardPlugin.cpp",
     "source/graphics/plugins/NodesPlugin.cpp",
-    "generated/ui_large/ui_font_montserrat_*.c",
+    "source/graphics/plugins/MessagesPlugin.cpp",
+    "source/input/lv_t9_keyboard.c",
+    "generated/ui_large/ui_font_*.c",
     "locale/lv_i18n.c"
   ],
   "includePaths": [
@@ -43,6 +45,8 @@
     "LV_USE_CHART": 1,
     "LV_USE_QRCODE": 1,
     "LV_USE_OBSERVER": 1,
+    "LV_FONT_MONTSERRAT_16": 1,
+    "LV_FONT_CUSTOM_DECLARE": "LV_FONT_DECLARE(ui_font_montserrat_12) LV_FONT_DECLARE(ui_font_montserrat_14)",
     "LV_MEM_SIZE": "(1024U * 1024U)"
   },
   "watch": [

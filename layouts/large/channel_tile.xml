@@ -1,0 +1,16 @@
+<!-- One channel of the groups screen; the groups plugin binds "label" and hides unused channels. -->
+<component>
+  <api>
+    <prop name="label" type="string" default=""/>
+    <prop name="number" type="string" default=""/>
+  </api>
+  <view extends="lv_button" width="228" height="180" flex_flow="column"
+        style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="tile"/>
+    <style name="tile_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <lv_image src="svg:people@64"><style name="icon"/></lv_image>
+    <lv_label name="$label" style_text_font="font_large"/>
+    <lv_label text="$number" style_text_font="font_small" style_text_color="#text_muted"/>
+  </view>
+</component>

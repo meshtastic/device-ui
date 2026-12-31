@@ -1,0 +1,20 @@
+<!-- Group channels: a tile per active channel, opening its chat. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Groups"/>
+    <lv_obj width="100%" flex_grow="1" flex_flow="row_wrap" style_pad_all="#pad" style_pad_row="#gap"
+            style_pad_column="#gap" style_flex_main_place="center" style_flex_cross_place="center"
+            style_flex_track_place="center">
+      <style name="plain"/>
+      <channel_tile name="group_button_0" label="group_name_0" number="Channel 0"/>
+      <channel_tile name="group_button_1" label="group_name_1" number="Channel 1"/>
+      <channel_tile name="group_button_2" label="group_name_2" number="Channel 2"/>
+      <channel_tile name="group_button_3" label="group_name_3" number="Channel 3"/>
+      <channel_tile name="group_button_4" label="group_name_4" number="Channel 4"/>
+      <channel_tile name="group_button_5" label="group_name_5" number="Channel 5"/>
+      <channel_tile name="group_button_6" label="group_name_6" number="Channel 6"/>
+      <channel_tile name="group_button_7" label="group_name_7" number="Channel 7"/>
+    </lv_obj>
+  </view>
+</component>

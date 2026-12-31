@@ -17,8 +17,8 @@ class TtfFontProvider;
  *   A8 icons (SvgIconCache) and registered under that name.
  * - Colour roles of the active ColorPalette (#ground, #accent, ...) and LayoutMetrics (#pad, #gap, #radius,
  *   #status_h) are registered as consts, fonts as font_small/normal/large/huge/display
- *   (TrueType from the first readable `fontFiles` entry, else the built-in bitmap fonts), and all model subjects
- *   under their UIModel names.
+ *   (TrueType from the first readable `fontFiles` entry, else the built-in bitmap fonts, both with the
+ *   monochrome emoji font as fallback) and font_tapback, and all model subjects under their UIModel names.
  */
 class XmlLayout : public LayoutProvider
 {
@@ -32,6 +32,7 @@ class XmlLayout : public LayoutProvider
     bool supports(Route route) const override;
     lv_obj_t *createScreen(Route route) override;
     lv_obj_t *createWidget(const char *component, lv_obj_t *parent) override;
+    bool hasWidget(const char *component) const override;
     const lv_font_t *font(FontRole role) const override;
     void applyPalette(lv_obj_t *const *roots, size_t count) override;
 
@@ -49,5 +50,6 @@ class XmlLayout : public LayoutProvider
     TtfFontProvider *ttf = nullptr;
     char *ttfData = nullptr;
     const lv_font_t *fonts[4] = {};
+    lv_font_t bitmapFonts[4] = {}; // fallbacks without TrueType, extended by the emoji font
     bool initialised = false;
 };

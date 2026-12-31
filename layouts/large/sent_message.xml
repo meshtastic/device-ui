@@ -1,0 +1,31 @@
+<!-- Own message, right aligned. State user_1 = not acknowledged yet, user_2 = failed (set on "bubble").
+     The plugin shows one status_* icon and widens "footer" to the bubble. -->
+<component>
+  <view extends="lv_obj" width="100%" height="content" flex_flow="column" scrollable="false" clickable="false"
+        style_flex_cross_place="end" style_flex_track_place="end">
+    <style name="box"/>
+    <lv_obj name="bubble" width="content" height="content" flex_flow="column" scrollable="false">
+      <style name="bubble"/>
+      <style name="bubble_sent"/>
+      <style name="bubble_pending" selector="user_1"/>
+      <style name="bubble_failed" selector="user_2"/>
+      <lv_label name="text_label" width="content" style_max_width="520"/>
+      <lv_obj name="footer" width="content" height="content" flex_flow="row" scrollable="false" clickable="false"
+              style_flex_main_place="end" style_flex_cross_place="center" style_flex_track_place="center"
+              style_pad_column="6">
+        <style name="box"/>
+        <lv_label name="time_label"><style name="meta"/></lv_label>
+        <lv_image name="status_pending" src="svg:clock@16" hidden="true"><style name="icon_dim"/></lv_image>
+        <lv_image name="status_heard" src="svg:check@18" hidden="true"><style name="icon_dim"/></lv_image>
+        <lv_image name="status_acked" src="svg:check-double@18" hidden="true"><style name="icon"/></lv_image>
+        <lv_label name="rssi_label" hidden="true"><style name="meta"/></lv_label>
+        <lv_image name="status_failed" src="svg:alert@18" hidden="true"><style name="icon_error"/></lv_image>
+        <lv_label name="error_label" hidden="true"><style name="meta_error"/></lv_label>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="reactions" width="content" height="content" flex_flow="row" hidden="true" scrollable="false"
+            clickable="false" style_pad_column="4" style_pad_right="12">
+      <style name="box"/>
+    </lv_obj>
+  </view>
+</component>

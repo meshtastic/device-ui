@@ -402,6 +402,59 @@ TEST_CASE("shutdown waits for a write already in progress and its deadline only 
     CHECK(log.prepareShutdown(1000));
 }
 
+TEST_CASE("message metadata survives the log and stays behind the text")
+{
+    auto entry = message();
+    LogMessageMeta meta;
+    meta.packetId = 0x12345678;
+    meta.replyId = 7;
+    meta.reaction = true;
+    entry->setMeta(meta);
+    auto restored = roundTrip(*entry);
+    LogMessageMeta read;
+    REQUIRE(restored->getMeta(read));
+    CHECK(read.packetId == 0x12345678);
+    CHECK(read.replyId == 7);
+    CHECK(read.reaction == 1);
+    CHECK(restored->textLength() == 4);
+    CHECK(std::strcmp(reinterpret_cast<const char *>(restored->bytes), "text") == 0);
+    CHECK_FALSE(message()->getMeta(read)); // entries of older firmware
+}
+
+TEST_CASE("the longest text keeps its metadata")
+{
+    std::vector<uint8_t> text(messagePayloadSize, 'x');
+    auto entry = std::make_unique<LogMessageEnv>(1, 2, 0, 123, LogMessage::eDefault, false, text.size(), text.data());
+    LogMessageMeta meta;
+    meta.packetId = 5;
+    entry->setMeta(meta);
+    auto restored = roundTrip(*entry);
+    LogMessageMeta read;
+    REQUIRE(restored->getMeta(read));
+    CHECK(read.packetId == 5);
+    CHECK(restored->textLength() == messagePayloadSize);
+}
+
+TEST_CASE("an outgoing tapback is stored with its packet ids and delivery report")
+{
+    Recorder recorder;
+    SleepClient client;
+    SleepController controller(&client, recorder);
+    controller.sendTextMessage(2, 0, 3, 1000, 42, true, "ok", 7, true);
+    controller.messageLog.setStatus(42, LogMessage::eFailed, true, -97, 5);
+    REQUIRE(controller.messageLog.start());
+    REQUIRE(recorder.waitFor(1));
+    REQUIRE(controller.messageLog.prepareShutdown(1000));
+    LogMessageMeta meta;
+    REQUIRE(recorder.entries[0]->getMeta(meta));
+    CHECK(recorder.entries[0]->status == LogMessage::eFailed);
+    CHECK(meta.packetId == 42);
+    CHECK(meta.replyId == 7);
+    CHECK(meta.reaction == 1);
+    CHECK(meta.rssi == -97);
+    CHECK(meta.error == 5);
+}
+
 TEST_CASE("response timeout callbacks identify the packet rather than its destination")
 {
     ResponseHandler requests(0);

@@ -1,0 +1,45 @@
+<!-- Tapback popup over the whole screen; touching outside of "tapback_bar" closes it. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="scrim"/>
+    <lv_obj name="tapback_bar" width="content" height="content" flex_flow="row" scrollable="false">
+      <style name="tapback_bar"/>
+      <lv_button name="tapback_0" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+      <lv_button name="tapback_1" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+      <lv_button name="tapback_2" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+      <lv_button name="tapback_3" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+      <lv_button name="tapback_4" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+      <lv_button name="tapback_5" width="60" height="60">
+        <style name="tapback"/>
+        <style name="tapback_pressed" selector="pressed"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+      </lv_button>
+    </lv_obj>
+  </view>
+</component>

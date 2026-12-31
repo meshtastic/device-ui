@@ -107,6 +107,15 @@ lv_obj_t *EezLayout::createWidget(const char *component, lv_obj_t *parent)
     return nullptr;
 }
 
+bool EezLayout::hasWidget(const char *component) const
+{
+    for (const WidgetEntry &w : widgets) {
+        if (strcmp(w.component, component) == 0)
+            return true;
+    }
+    return false;
+}
+
 const void *EezLayout::image(const char *name) const
 {
     if (strcmp(name, "no_tile_image") == 0)
@@ -131,6 +140,10 @@ lv_obj_t *EezLayout::createScreen(Route)
 lv_obj_t *EezLayout::createWidget(const char *, lv_obj_t *)
 {
     return nullptr;
+}
+bool EezLayout::hasWidget(const char *) const
+{
+    return false;
 }
 const void *EezLayout::image(const char *) const
 {

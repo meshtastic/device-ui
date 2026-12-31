@@ -138,10 +138,21 @@ class MeshtasticView : public DeviceGUI
 
     virtual void handleResponse(uint32_t from, uint32_t id, const meshtastic_Routing &routing, const meshtastic_MeshPacket &p) {}
     virtual void textMessageStatus(uint32_t requestId, LogMessage::MsgStatus status) {}
+    // routing report for a text message; rssi is that of the acknowledging packet, 0 if unknown
+    virtual void textMessageDelivery(uint32_t requestId, LogMessage::MsgStatus status, meshtastic_Routing_Error error,
+                                     int32_t rssi)
+    {
+        textMessageStatus(requestId, status);
+    }
     virtual void handleResponse(uint32_t from, uint32_t id, const meshtastic_RouteDiscovery &route) {}
     virtual void handlePositionResponse(uint32_t from, uint32_t request_id, int32_t rx_rssi, float rx_snr, bool isNeighbor) {}
     virtual void packetReceived(const meshtastic_MeshPacket &p);
     virtual void newMessage(uint32_t from, uint32_t to, uint8_t ch, const char *msg, uint32_t &msgtime, bool restore = false) {}
+    // a received text message with its packet, for views that use id, reply_id or emoji
+    virtual void receiveMessage(const meshtastic_MeshPacket &p, uint32_t &msgtime)
+    {
+        newMessage(p.from, p.to, p.channel, (const char *)p.decoded.payload.bytes, msgtime);
+    }
     virtual void restoreMessage(const LogMessage &msg) {}
 
     virtual void notifyRestoreMessages(int32_t percentage) {}

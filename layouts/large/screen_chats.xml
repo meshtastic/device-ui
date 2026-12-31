@@ -1,0 +1,111 @@
+<!-- Messages: entry window (group channels / direct messages), or conversation list and conversation side
+     by side. The virtual keyboard slides in below the composer. Filled by the messages plugin. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+    <style name="screen"/>
+    <status_bar title="Messages"/>
+    <lv_obj width="100%" flex_grow="1" scrollable="false">
+      <style name="box"/>
+
+      <lv_obj name="home_view" width="100%" height="100%" flex_flow="row" scrollable="false" hidden="true"
+              style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center"
+              style_pad_column="32">
+        <style name="box"/>
+        <lv_button name="home_channels" width="360" height="280" flex_flow="column"
+                   style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+          <style name="home_card"/>
+          <style name="tile_pressed" selector="pressed"/>
+          <style name="tile_focused" selector="focus_key"/>
+          <lv_image src="svg:people@96"><style name="icon"/></lv_image>
+          <lv_label text="Group Channels" style_text_font="font_large"/>
+          <lv_label name="home_channels_info" style_text_color="#text_muted"/>
+        </lv_button>
+        <lv_button name="home_direct" width="360" height="280" flex_flow="column"
+                   style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+          <style name="home_card"/>
+          <style name="tile_pressed" selector="pressed"/>
+          <style name="tile_focused" selector="focus_key"/>
+          <lv_image src="svg:comment-dots@96"><style name="icon"/></lv_image>
+          <lv_label text="Direct Messages" style_text_font="font_large"/>
+          <lv_label name="home_direct_info" style_text_color="#text_muted"/>
+        </lv_button>
+      </lv_obj>
+
+      <lv_obj name="split_view" width="100%" height="100%" flex_flow="row" scrollable="false">
+        <style name="box"/>
+
+        <lv_obj name="list_pane" width="320" height="100%" flex_flow="column" scrollable="false">
+          <style name="pane"/>
+          <lv_obj width="100%" height="content" scrollable="false" style_pad_all="8">
+            <style name="box"/>
+            <lv_obj width="100%" height="content" flex_flow="row" scrollable="false">
+              <style name="segment"/>
+              <lv_button name="tab_channels" flex_grow="1" height="36">
+                <style name="tab"/>
+                <style name="tab_checked" selector="checked"/>
+                <style name="tile_focused" selector="focus_key"/>
+                <lv_label text="Channels" align="center"/>
+              </lv_button>
+              <lv_button name="tab_direct" flex_grow="1" height="36">
+                <style name="tab"/>
+                <style name="tab_checked" selector="checked"/>
+                <style name="tile_focused" selector="focus_key"/>
+                <lv_label text="Direct" align="center"/>
+              </lv_button>
+            </lv_obj>
+          </lv_obj>
+          <lv_label name="list_empty" width="100%" hidden="true" text="No conversations yet. Select a node in Nodes to start one."
+                    style_text_color="#text_muted" style_pad_all="16" style_text_align="center"/>
+          <lv_obj name="chats_panel" width="100%" flex_grow="1" flex_flow="column" style_pad_all="8" style_pad_row="4">
+            <style name="plain"/>
+          </lv_obj>
+        </lv_obj>
+
+        <lv_obj name="chat_placeholder" flex_grow="1" height="100%" scrollable="false" flex_flow="column"
+                style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center"
+                style_pad_row="12">
+          <style name="box"/>
+          <lv_image src="svg:comments@96"><style name="icon_dim"/></lv_image>
+          <lv_label text="Select a conversation" style_text_color="#text_muted" style_text_font="font_large"/>
+        </lv_obj>
+
+        <lv_obj name="chat_panel" flex_grow="1" height="100%" flex_flow="column" scrollable="false" hidden="true">
+          <style name="box"/>
+          <lv_obj name="chat_header" width="100%" height="64" flex_flow="row" scrollable="false"
+                  style_flex_cross_place="center" style_flex_track_place="center">
+            <style name="header"/>
+            <lv_obj width="56" height="34" scrollable="false">
+              <style name="avatar"/>
+              <lv_label name="chat_avatar" align="center" style_text_font="font_small"/>
+            </lv_obj>
+            <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" style_pad_row="0">
+              <style name="box"/>
+              <lv_label name="chat_title" width="100%" long_mode="dots" style_text_font="font_large"/>
+              <lv_label name="chat_subtitle" width="100%" long_mode="dots"><style name="meta"/></lv_label>
+            </lv_obj>
+            <lv_image name="chat_lock" src="svg:lock@24" hidden="true"><style name="icon"/></lv_image>
+          </lv_obj>
+          <lv_obj name="message_list" width="100%" flex_grow="1" flex_flow="column" style_pad_all="12" style_pad_row="8">
+            <style name="plain"/>
+          </lv_obj>
+          <lv_obj width="100%" height="content" flex_flow="row" scrollable="false"
+                  style_flex_cross_place="center" style_flex_track_place="center">
+            <style name="composer"/>
+            <lv_textarea name="message_input_area" flex_grow="1" one_line="true" placeholder_text="Type a message">
+              <style name="input"/>
+              <style name="input_focused" selector="focused"/>
+            </lv_textarea>
+            <lv_button name="send_button" width="50" height="50" click_focusable="false">
+              <style name="send"/>
+              <style name="tile_focused" selector="focus_key"/>
+              <lv_image src="svg:send@26" align="center"><style name="icon_on_accent"/></lv_image>
+            </lv_button>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="keyboard_panel" width="100%" height="0" scrollable="false" hidden="true">
+      <style name="box"/>
+    </lv_obj>
+  </view>
+</component>

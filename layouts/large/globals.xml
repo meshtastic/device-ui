@@ -37,5 +37,42 @@
     <style name="overlay" bg_color="#ground" bg_opa="245" text_color="#text" radius="0" border_width="0" shadow_width="0" pad_row="#gap"/>
     <style name="dash_grid" layout="grid" grid_column_dsc_array="fr(11) fr(14) fr(10)" grid_row_dsc_array="fr(1)" pad_all="12" pad_column="12"/>
     <style name="dash_column" bg_opa="0" border_width="0" radius="0" pad_all="0" pad_row="12" text_color="#text"/>
+    <!-- messages: entry window, conversation list, header, bubbles, composer and keyboard -->
+    <style name="home_card" bg_color="#raised" bg_opa="255" text_color="#text" radius="24" border_width="1" border_color="#border_strong" shadow_width="0" pad_all="24" pad_row="14"/>
+    <style name="pane" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="1" border_color="#border" border_side="right" pad_all="0" pad_row="0"/>
+    <style name="segment" bg_color="#inset" bg_opa="255" text_color="#text" radius="32767" border_width="0" pad_all="4" pad_column="4"/>
+    <style name="tab" bg_opa="0" text_color="#text_muted" radius="32767" border_width="0" shadow_width="0" pad_all="6"/>
+    <style name="tab_checked" bg_color="#accent_tint" bg_opa="255" text_color="#accent"/>
+    <style name="chat_item" bg_opa="0" text_color="#text" radius="#radius" border_width="0" shadow_width="0" pad_all="10" pad_column="12"/>
+    <style name="chat_item_checked" bg_color="#raised" bg_opa="255" text_color="#text"/>
+    <style name="avatar" bg_color="#accent_tint" bg_opa="255" text_color="#accent" radius="10" border_width="0" pad_all="0"/>
+    <style name="badge" bg_color="#accent" bg_opa="255" text_color="#on_accent" radius="32767" pad_left="8" pad_right="8" pad_top="1" pad_bottom="1"/>
+    <style name="header" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="1" border_color="#border" border_side="bottom" pad_left="16" pad_right="16" pad_top="0" pad_bottom="0" pad_column="12"/>
+    <style name="line" bg_color="#border_strong" bg_opa="255" border_width="0" radius="0"/>
+    <style name="date_pill" bg_color="#raised" bg_opa="255" text_color="#text_secondary" text_font="font_small" radius="32767" pad_left="14" pad_right="14" pad_top="3" pad_bottom="3"/>
+    <style name="bubble" bg_opa="255" radius="18" border_width="0" shadow_width="0" pad_left="14" pad_right="14" pad_top="8" pad_bottom="8" pad_row="4" pad_column="8"/>
+    <style name="bubble_received" bg_color="#raised" text_color="#text"/>
+    <style name="bubble_sent" bg_color="#bubble_sent" text_color="#on_bubble"/>
+    <style name="bubble_pending" bg_color="#bubble_pending"/>
+    <style name="bubble_failed" bg_color="#bubble_failed" border_width="1" border_color="#danger"/>
+    <style name="bubble_pressed" bg_color="#selected" text_color="#text"/>
+    <style name="meta" text_color="#text_muted" text_font="font_small"/>
+    <style name="meta_error" text_color="#danger" text_font="font_small"/>
+    <style name="reaction" bg_color="#raised" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" pad_left="8" pad_right="8" pad_top="2" pad_bottom="2"/>
+    <style name="reaction_failed" border_color="#danger"/>
+    <style name="icon_error" image_recolor="#danger" image_recolor_opa="255"/>
+    <style name="icon_on_accent" image_recolor="#on_accent" image_recolor_opa="255"/>
+    <style name="composer" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="0" pad_all="10" pad_column="10"/>
+    <style name="input" bg_color="#inset" bg_opa="255" text_color="#text" radius="26" border_width="2" border_color="#border_strong" pad_left="20" pad_right="20" pad_top="12" pad_bottom="12"/>
+    <style name="input_focused" border_color="#accent"/>
+    <style name="send" bg_color="#accent" bg_opa="255" radius="32767" border_width="0" shadow_width="0" pad_all="0"/>
+    <style name="scrim" bg_color="#ground" bg_opa="140" text_color="#text" radius="0" border_width="0" pad_all="0"/>
+    <style name="tapback_bar" bg_color="#surface" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" shadow_width="24" shadow_opa="120" pad_all="6" pad_column="4"/>
+    <style name="tapback" bg_opa="0" text_color="#text" radius="32767" border_width="0" shadow_width="0" pad_all="0"/>
+    <style name="tapback_pressed" bg_color="#accent_tint" bg_opa="255"/>
+    <style name="keyboard" bg_color="#surface" bg_opa="255" border_width="1" border_color="#border" border_side="top" radius="0" pad_all="8" pad_row="6" pad_column="6"/>
+    <style name="keyboard_key" bg_color="#raised" bg_opa="255" text_color="#text" radius="10" border_width="0" shadow_width="0" text_font="font_large"/>
+    <style name="keyboard_key_pressed" bg_color="#selected"/>
+    <style name="keyboard_key_special" bg_color="#accent_tint" text_color="#accent"/>
   </styles>
 </globals>
