@@ -41,6 +41,7 @@ class ViewController
     virtual bool requestReset(bool factoryReset, uint32_t nodeId = 0);
 
     virtual bool storeUIConfig(const meshtastic_DeviceUIConfig &config);
+    bool storeUIConfig(const meshtastic_DeviceUIConfig &config, uint32_t requestId);
     virtual bool sendConfig(const meshtastic_User &user, uint32_t nodeId = 0);
     virtual bool sendConfig(meshtastic_Config_DeviceConfig &&device, uint32_t nodeId = 0);
     virtual bool sendConfig(meshtastic_Config_PositionConfig &&position, uint32_t nodeId = 0);

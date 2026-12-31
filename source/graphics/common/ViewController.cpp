@@ -246,9 +246,31 @@ bool ViewController::requestReset(bool factoryReset, uint32_t nodeId)
 
 bool ViewController::storeUIConfig(const meshtastic_DeviceUIConfig &config)
 {
-    return sendAdminMessage(
-        meshtastic_AdminMessage{.which_payload_variant = meshtastic_AdminMessage_store_ui_config_tag, .store_ui_config = config},
-        myNodeNum);
+    meshtastic_AdminMessage admin{.which_payload_variant = meshtastic_AdminMessage_store_ui_config_tag,
+                                  .store_ui_config = config};
+#ifdef meshtastic_DeviceUIConfig_speaker_volume_tag
+    // An earlier volume change may have succeeded even if its reply was lost.
+    admin.store_ui_config.speaker_volume = meshtastic_DeviceUIConfig_SpeakerVolume_VOLUME_UNSPECIFIED;
+#endif
+    return sendAdminMessage(admin, myNodeNum);
+}
+
+// Request the admin result only. A transport ACK cannot confirm persistence.
+bool ViewController::storeUIConfig(const meshtastic_DeviceUIConfig &config, uint32_t requestId)
+{
+    meshtastic_AdminMessage admin{.which_payload_variant = meshtastic_AdminMessage_store_ui_config_tag,
+                                  .store_ui_config = config};
+    meshtastic_Data_payload_t payload{};
+    payload.size = pb_encode_to_bytes(payload.bytes, DATA_PAYLOAD_LEN, &meshtastic_AdminMessage_msg, &admin);
+    if (!payload.size || !requestId || !myNodeNum)
+        return false;
+    return client->send(
+        meshtastic_ToRadio{.which_payload_variant = meshtastic_ToRadio_packet_tag,
+                           .packet{.to = myNodeNum,
+                                   .which_payload_variant = meshtastic_MeshPacket_decoded_tag,
+                                   .decoded{.portnum = meshtastic_PortNum_ADMIN_APP, .payload{payload}, .want_response = true},
+                                   .id = requestId,
+                                   .want_ack = false}});
 }
 
 bool ViewController::sendConfig(const meshtastic_User &user, uint32_t nodeId)
@@ -1096,6 +1118,7 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
                 messageLog.setStatus(p.decoded.request_id, status, failed || acknowledged);
                 switch (routing.error_reason) {
                 case meshtastic_Routing_Error_NONE:
+                case meshtastic_Routing_Error_BAD_REQUEST:
                 case meshtastic_Routing_Error_MAX_RETRANSMIT:
                     view->handleResponse(p.from, p.decoded.request_id, routing, p);
                     break;

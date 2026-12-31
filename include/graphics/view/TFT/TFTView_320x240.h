@@ -554,6 +554,22 @@ class TFTView_320x240 : public MeshtasticView, private NodeListActionSink
     lv_obj_t *activeTextInput = nullptr;
     lv_group_t *defaultPanelGroup = nullptr; // The default LVGL group for panel content widgets
 
+#if defined(USE_I2S_BUZZER) && defined(meshtastic_DeviceUIConfig_speaker_volume_tag)
+    meshtastic_DeviceUIConfig_SpeakerVolume pendingVolume{};
+    uint32_t pendingRingtone = 0;
+    bool pendingAlertEnabled = false;
+    bool volumeUnconfirmed = false;
+    uint32_t volumeRequest = 0;
+    lv_timer_t *volumeTimer = nullptr;
+    void finishVolumeSave(bool saved);
+    lv_obj_t *speakerVolumeDropdown = nullptr;
+    bool initialAlertEnabled = false;
+    uint32_t initialRingtone = 0;
+    meshtastic_DeviceUIConfig_SpeakerVolume initialVolume = meshtastic_DeviceUIConfig_SpeakerVolume_VOLUME_MAX;
+#endif
+
+    bool saveAlertSettings(bool confirmed);
+    void closeSettings();
     enum BasicSettings activeSettings = eNone; // active settings menu (used to disable other button presses)
 
     static TFTView_320x240 *gui; // singleton pattern

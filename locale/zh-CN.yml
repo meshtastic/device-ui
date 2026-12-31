@@ -57,6 +57,9 @@ zh-CN:
   Screen Lock: 屏幕锁定
   Lock PIN: 锁定PIN码
   Ringtone: 铃声
+  Volume: 音量
+  "Mute\nLow\nMedium\nHigh\nMax": "静音\n低\n中\n高\n最大"
+  Volume save not confirmed: 未能确认音量已保存
   Zone: 区域
   City: 城市
   'Theme: %s': '主题：%s'
