@@ -1,0 +1,65 @@
+<!-- What the mesh map shows. Touching outside of "filter_card" closes it. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="scrim"/>
+    <lv_obj name="filter_card" width="600" height="content" style_max_height="560" flex_flow="column"
+            align="center">
+      <style name="dialog"/>
+      <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+              style_flex_track_place="center">
+        <style name="box"/>
+        <lv_label text="Filter map" flex_grow="1" style_text_font="font_large"/>
+        <lv_button name="filter_close" width="40" height="40">
+          <style name="icon_button"/>
+          <style name="tile_focused" selector="focus_key"/>
+          <lv_image src="svg:times@18" align="center"><style name="icon_text"/></lv_image>
+        </lv_button>
+      </lv_obj>
+
+      <lv_label text="Display"><style name="section_title"/></lv_label>
+      <map_check name="filter_favorites" title="Only Favorites" icon="svg:star@20"/>
+      <map_check name="filter_waypoints" title="Show Waypoints" icon="svg:map-pin@20"/>
+      <map_check name="filter_precision" title="Show Precision Circles" icon="svg:precision@20"/>
+      <map_check name="filter_geofences" title="Show Geofences" icon="svg:geofence@20"/>
+      <lv_label name="filter_heard_label" text="Filter by Last Heard time: Any"/>
+      <lv_obj width="100%" height="28" scrollable="false">
+        <style name="box"/>
+        <lv_slider name="filter_heard" width="96%" height="10" align="center" min_value="0" max_value="4">
+          <style name="slider_track"/>
+          <style name="slider_fill" selector="indicator"/>
+          <style name="slider_knob" selector="knob"/>
+          <style name="tile_focused" selector="focus_key"/>
+        </lv_slider>
+      </lv_obj>
+      <lv_obj width="100%" height="1" scrollable="false"><style name="line"/></lv_obj>
+
+      <lv_label text="Node roles"><style name="section_title"/></lv_label>
+      <lv_obj width="100%" height="content" flex_flow="row_wrap" scrollable="false" style_pad_row="8"
+              style_pad_column="8">
+        <style name="box"/>
+        <map_role_chip name="role_all" title="All" icon="svg:apps@18"/>
+        <map_role_chip name="role_0" title="Client" icon="svg:user@18"/>
+        <map_role_chip name="role_1" title="Client Mute" icon="svg:user-slash@18"/>
+        <map_role_chip name="role_2" title="Router" icon="svg:router@18"/>
+        <map_role_chip name="role_3" title="Router Client" icon="svg:briefcase@18"/>
+        <map_role_chip name="role_4" title="Repeater" icon="svg:repeat@18"/>
+        <map_role_chip name="role_5" title="Tracker" icon="svg:location-crosshairs@18"/>
+        <map_role_chip name="role_6" title="Sensor" icon="svg:tower-broadcast@18"/>
+        <map_role_chip name="role_7" title="TAK" icon="svg:badge@18"/>
+        <map_role_chip name="role_8" title="Client Hidden" icon="svg:eye-off@18"/>
+        <map_role_chip name="role_9" title="Lost and Found" icon="svg:search@18"/>
+        <map_role_chip name="role_10" title="TAK Tracker" icon="svg:location-crosshairs@18"/>
+        <map_role_chip name="role_11" title="Router Late" icon="svg:router@18"/>
+        <map_role_chip name="role_12" title="Client Base" icon="svg:home@18"/>
+      </lv_obj>
+      <lv_obj width="100%" height="1" scrollable="false"><style name="line"/></lv_obj>
+
+      <lv_label text="Nodes"><style name="section_title"/></lv_label>
+      <map_check name="filter_offline" title="Hide offline nodes" icon="svg:clock@20"/>
+      <map_check name="filter_direct" title="Only show direct nodes" icon="svg:signal@20"/>
+      <map_check name="filter_signed" title="Signed only" icon="svg:check-double@20"/>
+      <map_check name="filter_encrypted" title="Encrypted only" icon="svg:lock@20"/>
+      <map_check name="filter_mqtt" title="Exclude MQTT" icon="svg:cloud@20"/>
+    </lv_obj>
+  </view>
+</component>

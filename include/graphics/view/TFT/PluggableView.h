@@ -3,10 +3,12 @@
 #include "graphics/common/MeshtasticView.h"
 #include "graphics/layout/LayoutConfig.h"
 #include "graphics/model/ChatStore.h"
+#include "graphics/model/MapSettings.h"
 #include "graphics/model/NodeDirectory.h"
 #include "graphics/model/SignalHistory.h"
 #include "graphics/model/TraceRouteModel.h"
 #include "graphics/model/UIModel.h"
+#include "graphics/model/WaypointDirectory.h"
 #include "graphics/plugin/Navigator.h"
 #include "meshtastic/clientonly.pb.h"
 #include <memory>
@@ -56,6 +58,7 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void handleResponse(uint32_t from, uint32_t id, const meshtastic_Routing &routing, const meshtastic_MeshPacket &p) override;
     void handleResponse(uint32_t from, uint32_t id, const meshtastic_RouteDiscovery &route) override;
     void updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status) override;
+    void updateWaypoint(uint32_t from, const meshtastic_Waypoint &waypoint) override;
 
     void updateChannelConfig(const meshtastic_Channel &ch) override;
     void updateDeviceConfig(const meshtastic_Config_DeviceConfig &cfg) override;
@@ -121,6 +124,8 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void storeAlertSettings(void);
     void updateMessageStats(void);
     void updateUptime(void);
+    // persist the map home; a fixed position moves with it
+    void setMapHome(int32_t lat, int32_t lon, uint8_t zoom);
     // fill every dashboard subject from what is known so far
     void refreshDashboard(void);
 
@@ -130,6 +135,8 @@ class PluggableView : public MeshtasticView, public IIntentSink
     NodeDirectory nodeStore;
     ChatStore chatStore;
     TraceRouteModel traceRouteModel;
+    WaypointDirectory waypointDirectory;
+    MapSettings mapSettings;
     Navigator navigator;
     std::unique_ptr<AssetSource> assets;
     std::unique_ptr<LayoutProvider> layout;

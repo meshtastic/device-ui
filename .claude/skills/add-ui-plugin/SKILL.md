@@ -24,8 +24,8 @@ Only `VIEW_480x222` (EEZ) and `VIEW_LARGE` (XML) use this framework (`MUI_PLUGGA
 | Routes, Intents | `include/graphics/plugin/Intent.h`; ids/titles in `source/graphics/layout/LayoutProvider.cpp` (`routeId`, `routeTitle`) |
 | Plugin base | `include/graphics/plugin/GfxPlugin.h`, `source/graphics/plugins/GfxPlugin.cpp` |
 | Screen stack | `include/graphics/plugin/Navigator.h` |
-| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Clock, Groups, Screen), `DashboardPlugin` (card dashboard: chart, QR, overlay), `NodesPlugin` (virtualized list, details pane, popup menus and dialogs), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`) |
-| Models | `include/graphics/model/` - `UIModel` (named scalar subjects), `NodeDirectory` (with local display names), `NodeListQuery` (sort/filter), `ChatStore`, `TraceRouteModel`, `Subjects.h` (`StringSubject`, `ChangePublisher`) |
+| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Clock, Groups, Screen), `DashboardPlugin` (card dashboard: chart, QR, overlay), `NodesPlugin` (virtualized list, details pane, popup menus and dialogs), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`; tiles by `MapPanel`, objects placed with `MapPanel::project()`, drag with `panBy()` since LVGL scrolls one axis only) |
+| Models | `include/graphics/model/` - `UIModel` (named scalar subjects), `NodeDirectory` (with local display names), `NodeListQuery` (sort/filter), `ChatStore`, `TraceRouteModel`, `WaypointDirectory`, `MapFilter`, `MapSettings`, `Subjects.h` (`StringSubject`, `ChangePublisher`) |
 | Presenter | `source/graphics/TFT/PluggableView.cpp` - `createPlugins()`, `onIntent()`, all `MeshtasticView` overrides |
 | Layouts | `source/graphics/layout/XmlLayout.cpp` + `layouts/large/*.xml`; `source/graphics/layout/EezLayout.cpp` + `generated/ui_480x222/` |
 | Generators | `tools/gen_ui_bundle.py` (XML+SVG -> `generated/ui_large/ui_bundle.c`), `tools/eez_names.py` (EEZ widget names); both run from `extra_script.py` |

@@ -12,7 +12,7 @@ LV_IMAGE_DECLARE(img_no_tile_image);
 OSMTiles<lv_obj_t> *osm = nullptr;
 
 MapTile::MapTile(uint32_t xTile, uint32_t yTile)
-    : OSMTiles<lv_obj_t>::Tile(xTile, yTile, MapTileSettings::getZoomLevel()), img(nullptr), lbl(nullptr)
+    : OSMTiles<lv_obj_t>::Tile(xTile, yTile, MapTileSettings::getZoomLevel()), x(0), y(0), img(nullptr), lbl(nullptr)
 {
     // singleton should be already created
     assert(osm != nullptr);
@@ -69,10 +69,16 @@ bool MapTile::move(int16_t posx, int16_t posy)
     y += posy;
     if (img)
         lv_obj_set_pos(img, x, y);
-    if (MapTileSettings::getDebug()) {
+    if (MapTileSettings::getDebug() && img && lbl) {
         lv_label_set_text_fmt(lbl, "(%d/%d/%d) -> %d,%d", MapTileSettings::getZoomLevel(), xTile, yTile, x, y);
     }
     return true;
+}
+
+void MapTile::toBackground(void)
+{
+    if (img)
+        lv_obj_move_to_index(img, 0);
 }
 
 void MapTile::applyImage(lv_image_dsc_t *img_dsc)

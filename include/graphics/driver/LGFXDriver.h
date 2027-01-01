@@ -369,7 +369,7 @@ template <class LGFX> void LGFXDriver<LGFX>::rounder_cb(lv_event_t *e)
     area->x2 |= 1;
     area->y2 |= 1;
 #else
-#error "LGFX_AMOLED_AMOLED requires implementation!"
+#error "LGFX_AMOLED_ROUNDER requires implementation!"
 #endif
 }
 #endif

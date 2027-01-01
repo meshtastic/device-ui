@@ -1,0 +1,15 @@
+<!-- Node role of the map filter, checked while shown. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="icon" type="image" default=""/>
+  </api>
+  <view extends="lv_button" width="content" height="36" flex_flow="row" scrollable="false"
+        style_flex_cross_place="center" style_flex_track_place="center" style_pad_column="6">
+    <style name="chip_button"/>
+    <style name="chip_button_checked" selector="checked"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <lv_image src="$icon"><style name="icon_text"/></lv_image>
+    <lv_label text="$title"/>
+  </view>
+</component>

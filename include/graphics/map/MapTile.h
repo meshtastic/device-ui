@@ -17,6 +17,9 @@ class MapTile : public OSMTiles<lv_obj_t>::Tile
 
     int16_t getX(void) const { return x; }
     int16_t getY(void) const { return y; }
+    bool isLoaded(void) const { return img != nullptr; }
+    // draw below the other children of the panel
+    void toBackground(void);
 
     void removeImage(void);
     ~MapTile();

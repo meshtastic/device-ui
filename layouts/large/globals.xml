@@ -102,5 +102,20 @@
     <style name="switch_track" bg_color="#inset" bg_opa="255" border_width="1" border_color="#border_strong"/>
     <style name="switch_on" bg_color="#accent" bg_opa="255"/>
     <style name="switch_knob" bg_color="#text" bg_opa="255"/>
+    <!-- mesh map -->
+    <style name="map_panel" bg_color="#inset" bg_opa="255" radius="0" border_width="0" pad_all="0"/>
+    <style name="map_pill" bg_color="#surface" bg_opa="235" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" shadow_width="16" shadow_opa="100" pad_all="6" pad_row="10" pad_column="10"/>
+    <style name="map_button" bg_color="#accent" bg_opa="255" text_color="#on_accent" radius="32767" border_width="0" shadow_width="0" pad_all="0"/>
+    <style name="map_button_pressed" bg_color="#accent_hover"/>
+    <style name="map_button_checked" bg_color="#accent_hover" border_width="3" border_color="#text" text_color="#on_accent"/>
+    <style name="map_dpad" bg_color="#surface" bg_opa="200" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" pad_all="4"/>
+    <style name="map_label" bg_color="#surface" bg_opa="200" text_color="#text_secondary" text_font="font_small" radius="6" pad_left="6" pad_right="6" pad_top="2" pad_bottom="2"/>
+    <style name="marker" bg_color="#accent_tint" bg_opa="255" text_color="#text" text_font="font_small" radius="10" border_width="2" border_color="#ground" shadow_width="0" pad_left="8" pad_right="8" pad_top="3" pad_bottom="3"/>
+    <style name="marker_pin" bg_color="#surface" bg_opa="255" text_color="#text" radius="32767" border_width="2" border_color="#accent" pad_all="0"/>
+    <style name="chip_button" bg_color="#raised" bg_opa="255" text_color="#text" radius="10" border_width="1" border_color="#border_strong" shadow_width="0" pad_left="10" pad_right="12" pad_top="0" pad_bottom="0"/>
+    <style name="chip_button_checked" bg_color="#accent_tint" text_color="#accent" border_color="#accent"/>
+    <style name="slider_track" bg_color="#inset" bg_opa="255" radius="32767"/>
+    <style name="slider_fill" bg_color="#accent" bg_opa="255" radius="32767"/>
+    <style name="slider_knob" bg_color="#accent" bg_opa="255" radius="32767" pad_all="6"/>
   </styles>
 </globals>

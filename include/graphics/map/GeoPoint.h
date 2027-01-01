@@ -89,14 +89,14 @@ class GeoPoint
     }
 
     // geographical coordinate
-    float latitude;
-    float longitude;
+    float latitude = 0;
+    float longitude = 0;
     // relative pixel position in tile
-    int16_t xPos;
-    int16_t yPos;
+    int16_t xPos = 0;
+    int16_t yPos = 0;
     // OSMtile raster index (inverse mercator projection)
-    uint32_t xTile;
-    uint32_t yTile;
+    uint32_t xTile = 0;
+    uint32_t yTile = 0;
     // level 0 (course) .. 18 (detail)
     uint8_t zoomLevel;
     bool isFiltered = false;

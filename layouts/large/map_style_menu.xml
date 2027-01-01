@@ -1,0 +1,11 @@
+<!-- Tile styles found on the SD card. Touching outside of "style_card" closes it. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="box"/>
+    <lv_obj name="style_card" width="300" height="content" style_max_height="440" flex_flow="column">
+      <style name="popup"/>
+      <lv_label name="style_empty" width="100%" long_mode="wrap" text="No map styles found in /maps on the SD card."
+                hidden="true" style_text_color="#text_muted" style_pad_all="8"/>
+    </lv_obj>
+  </view>
+</component>

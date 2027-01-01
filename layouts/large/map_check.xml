@@ -1,0 +1,17 @@
+<!-- One switch of the map filter: "mark_on" or "mark_off" is shown by the plugin. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="icon" type="image" default=""/>
+  </api>
+  <view extends="lv_button" width="100%" height="44" flex_flow="row" scrollable="false"
+        style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="menu_entry"/>
+    <style name="menu_entry_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <lv_image src="$icon"><style name="icon_text"/></lv_image>
+    <lv_label text="$title" flex_grow="1"/>
+    <lv_image name="mark_off" src="svg:checkbox-off@22"><style name="icon_dim"/></lv_image>
+    <lv_image name="mark_on" src="svg:checkbox-on@22" hidden="true"><style name="icon"/></lv_image>
+  </view>
+</component>

@@ -4065,6 +4065,7 @@ void TFTView_320x240::loadMap(void)
         map->setBackupService(new AsyncTileService(new URLService(saveTile)));
 #endif
         mapFilterPublicationValid = false;
+        map->setLocationLabel(objects.map_location_label);
         map->setHomeLocationImage(objects.home_location_image);
         lv_obj_set_clickable(objects.home_location_image, true);
         lv_obj_add_event_cb(objects.home_location_image, ui_event_mapNodeButton, LV_EVENT_CLICKED, (void *)ownNode);

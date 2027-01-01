@@ -1,0 +1,7 @@
+<!-- Node on the map: its short name in the node's colour, a small dot when zoomed out. -->
+<component>
+  <view extends="lv_obj" width="content" height="content" scrollable="false" event_bubble="true">
+    <style name="marker"/>
+    <lv_label name="marker_label" align="center"/>
+  </view>
+</component>

@@ -50,7 +50,10 @@ struct Intent {
         Shutdown,
         SetColorScheme, // arg0 = colors::Scheme
         NodeAction,     // arg0 = node number, arg1 = NodeAction
-        SetNodeAlias    // arg0 = node number, text = local display name, empty restores the node's own
+        SetNodeAlias,   // arg0 = node number, text = local display name, empty restores the node's own
+        SetMapHome,     // arg0/arg1 = latitude/longitude in 1e-7 degrees, replyId = zoom
+        SetMapStyle,    // text = tile style directory
+        SetMapFollow    // arg0 = follow the GPS position
     };
 
     Kind kind = Kind::Navigate;
@@ -82,6 +85,12 @@ struct Intent {
         return {Kind::NodeAction, Route::Nodes, node, static_cast<uint32_t>(action), nullptr};
     }
     static Intent setNodeAlias(uint32_t node, const char *name) { return {Kind::SetNodeAlias, Route::Nodes, node, 0, name}; }
+    static Intent setMapHome(int32_t lat, int32_t lon, uint8_t zoom)
+    {
+        return {Kind::SetMapHome, Route::Map, static_cast<uint32_t>(lat), static_cast<uint32_t>(lon), nullptr, zoom};
+    }
+    static Intent setMapStyle(const char *style) { return {Kind::SetMapStyle, Route::Map, 0, 0, style}; }
+    static Intent setMapFollow(bool follow) { return {Kind::SetMapFollow, Route::Map, follow, 0, nullptr}; }
 };
 
 class IIntentSink

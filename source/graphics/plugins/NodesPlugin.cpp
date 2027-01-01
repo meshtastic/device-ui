@@ -6,6 +6,7 @@
 #include "graphics/common/RoutingErrors.h"
 #include "graphics/layout/ColorPalette.h"
 #include "graphics/model/UIModel.h"
+#include "graphics/plugin/NodeText.h"
 #include "lv_i18n.h"
 #include "util/macaron_Base64.h"
 #include <algorithm>
@@ -13,6 +14,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <string>
+
+using namespace nodetext;
 
 namespace
 {
@@ -82,50 +85,10 @@ void onClick(lv_obj_t *obj, lv_event_cb_t cb, void *user)
         lv_obj_add_event_cb(obj, cb, GfxPlugin::ActivateEvent, user);
 }
 
-std::string format(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
-std::string format(const char *fmt, ...)
-{
-    char buf[128];
-    va_list args;
-    va_start(args, fmt);
-    vsnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-    return buf;
-}
-
-std::string nodeIdText(uint32_t num)
-{
-    return format("!%08x", (unsigned)num);
-}
-
-std::string shortNameOf(const NodeSummary &n)
-{
-    return n.shortName[0] ? std::string(n.shortName) : format("%04x", (unsigned)(n.num & 0xffff));
-}
-
-std::string nameOf(const NodeSummary &n)
-{
-    return n.displayName()[0] ? std::string(n.displayName()) : nodeIdText(n.num);
-}
-
 std::string hardwareText(uint16_t model)
 {
     const char *name = hardwareModelName(model);
     return name ? std::string(name) : format("HW %u", model);
-}
-
-std::string ageText(uint32_t lastHeard, uint32_t now)
-{
-    if (lastHeard < 1000000)
-        return _("never heard");
-    uint32_t age = now > lastHeard ? now - lastHeard : 0;
-    if (age < 60)
-        return _("Now");
-    if (age < 3600)
-        return format(_("%u min ago"), (unsigned)(age / 60));
-    if (age < 86400)
-        return format(_("%u h ago"), (unsigned)(age / 3600));
-    return format(_("%u d ago"), (unsigned)(age / 86400));
 }
 
 // empty if unknown; levels above 100% mean external power
@@ -145,17 +108,6 @@ std::string altitudeText(const NodeSummary &n, bool metric)
     return metric ? format("%d m MSL", (int)n.altitude) : format("%d ft MSL", (int)(n.altitude * 3.28084f));
 }
 
-// empty unless both positions are known
-std::string distanceText(const NodeSummary *from, const NodeSummary &to, bool metric)
-{
-    if (!from || from->num == to.num || !from->hasPosition() || !to.hasPosition())
-        return "";
-    float m = nodeDistance(from->latitude, from->longitude, to.latitude, to.longitude);
-    if (metric)
-        return m < 1000 ? format("%d m", (int)m) : format("%.1f km", m / 1000);
-    return m < 304.8f ? format("%d ft", (int)(m * 3.28084f)) : format("%.1f mi", m / 1609.344f);
-}
-
 std::string signalText(const NodeSummary &n)
 {
     if (n.viaMqtt || n.hopsAway < 0)
@@ -165,22 +117,6 @@ std::string signalText(const NodeSummary &n)
     if (n.hopsAway > 1)
         return format(_("%d hops away"), n.hopsAway);
     return n.rssi ? format(_("direct, SNR %.1f dB, RSSI %d dBm"), n.snr, (int)n.rssi) : std::string(_("direct"));
-}
-
-// node colours as in the chats; the night vision scheme keeps the palette's colours
-void tintChip(lv_obj_t *chip, uint32_t num)
-{
-    if (!chip)
-        return;
-    if (colors::scheme() == colors::Scheme::Red) {
-        lv_obj_remove_local_style_prop(chip, LV_STYLE_BG_COLOR, 0);
-        lv_obj_remove_local_style_prop(chip, LV_STYLE_TEXT_COLOR, 0);
-        return;
-    }
-    uint32_t bg, fg;
-    std::tie(bg, fg) = NodeListRowPresentation::nodeColors(num);
-    lv_obj_set_style_bg_color(chip, lv_color_hex(bg), 0);
-    lv_obj_set_style_text_color(chip, lv_color_hex(fg), 0);
 }
 
 void tintCard(lv_obj_t *card, uint32_t num)
@@ -288,6 +224,10 @@ void NodesPlugin::onShow(void)
     closeKeyboard();
     rebuild();
     list.refreshAll();
+    if (scrollToSelected) {
+        scrollToSelected = false;
+        list.scrollTo(selected);
+    }
     updateDetails();
 }
 

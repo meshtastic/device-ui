@@ -33,6 +33,7 @@ struct NodeSummary {
     int32_t latitude = 0;
     int32_t longitude = 0;
     int32_t altitude = 0;
+    uint8_t precisionBits = 0; // valid bits of latitude/longitude, 0 or 32 = exact
     uint32_t batteryLevel = 0; // percent, above 100 = externally powered
     float voltage = 0.0f;      // 0 unknown
 

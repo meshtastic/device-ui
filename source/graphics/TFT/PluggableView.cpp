@@ -119,7 +119,7 @@ void PluggableView::createPlugins(void)
     messages->setPhysicalKeyboard([] { return InputDriver::instance()->hasKeyboardDevice(); });
     plugins.emplace_back(messages);
     plugins.emplace_back(new ClockPlugin());
-    mapPlugin = new MapPlugin(storage);
+    mapPlugin = new MapPlugin(storage, nodeStore, waypointDirectory, mapSettings);
     plugins.emplace_back(mapPlugin);
     plugins.emplace_back(new SettingsPlugin());
     for (Route r : {Route::Music, Route::Statistics, Route::Tools, Route::Apps})
@@ -142,6 +142,7 @@ void PluggableView::init(IClientBase *client)
     traceRouteModel.init();
     chatStore.init(model.unreadMessages);
     signalHistory.init();
+    waypointDirectory.init();
     // reading messages changes the unread counter, and with it the number of read ones
     lv_subject_add_observer(
         model.unreadMessages,
@@ -193,6 +194,17 @@ bool PluggableView::setupUIConfig(const meshtastic_DeviceUIConfig &uiconfig)
         controller->storeUIConfig(db.uiConfig);
     }
     state = eSetupUIConfig;
+    if (db.uiConfig.has_map_data) {
+        const meshtastic_Map &map = db.uiConfig.map_data;
+        mapSettings.hasHome = map.has_home;
+        if (map.has_home) {
+            mapSettings.homeLatitude = map.home.latitude;
+            mapSettings.homeLongitude = map.home.longitude;
+            mapSettings.homeZoom = map.home.zoom;
+        }
+        mapSettings.style = map.style;
+        mapSettings.followGps = map.follow_gps;
+    }
     applyColorScheme(static_cast<uint8_t>(db.uiConfig.theme));
     if (!screensInitialised)
         initScreens();
@@ -282,7 +294,71 @@ void PluggableView::onIntent(const Intent &intent)
         nodeStore.setAlias(intent.arg0, intent.text);
         controller->storeNodeAliases(nodeStore.serializeAliases());
         break;
+    case Intent::Kind::SetMapHome:
+        setMapHome(static_cast<int32_t>(intent.arg0), static_cast<int32_t>(intent.arg1), static_cast<uint8_t>(intent.replyId));
+        break;
+    case Intent::Kind::SetMapStyle:
+        mapSettings.style = intent.text ? intent.text : "";
+        db.uiConfig.has_map_data = true;
+        snprintf(db.uiConfig.map_data.style, sizeof(db.uiConfig.map_data.style), "%s", mapSettings.style.c_str());
+        controller->storeUIConfig(db.uiConfig);
+        break;
+    case Intent::Kind::SetMapFollow:
+        mapSettings.followGps = intent.arg0;
+        db.uiConfig.has_map_data = true;
+        db.uiConfig.map_data.follow_gps = intent.arg0;
+        controller->storeUIConfig(db.uiConfig);
+        break;
     }
+}
+
+void PluggableView::setMapHome(int32_t lat, int32_t lon, uint8_t zoom)
+{
+    mapSettings.hasHome = true;
+    mapSettings.homeLatitude = lat;
+    mapSettings.homeLongitude = lon;
+    mapSettings.homeZoom = zoom;
+    db.uiConfig.has_map_data = true;
+    db.uiConfig.map_data.has_home = true;
+    db.uiConfig.map_data.home.latitude = lat;
+    db.uiConfig.map_data.home.longitude = lon;
+    db.uiConfig.map_data.home.zoom = zoom;
+    controller->storeUIConfig(db.uiConfig);
+
+    const meshtastic_Config_PositionConfig &position = db.config.position;
+    if (!db.config.has_position || !position.fixed_position)
+        return;
+    updatePosition(ownNode, lat, lon, 0, 0, 0);
+    if (position.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT) {
+        controller->sendConfig(meshtastic_Position{.latitude_i = lat,
+                                                   .longitude_i = lon,
+                                                   .time = uint32_t(VALID_TIME(actTime) ? actTime : 0),
+                                                   .location_source = meshtastic_Position_LocSource_LOC_MANUAL});
+    }
+}
+
+void PluggableView::updateWaypoint(uint32_t from, const meshtastic_Waypoint &waypoint)
+{
+    WaypointInfo w;
+    w.id = waypoint.id;
+    w.from = from;
+    w.expire = waypoint.expire;
+    w.lockedTo = waypoint.locked_to;
+    w.icon = waypoint.icon;
+    // an update without coordinates (a deletion) keeps no position
+    w.latitude = waypoint.has_latitude_i ? waypoint.latitude_i : 0;
+    w.longitude = waypoint.has_longitude_i ? waypoint.longitude_i : 0;
+    snprintf(w.name, sizeof(w.name), "%.*s", (int)sizeof(waypoint.name), waypoint.name);
+    snprintf(w.description, sizeof(w.description), "%.*s", (int)sizeof(waypoint.description), waypoint.description);
+    w.geofenceRadius = waypoint.geofence_radius;
+    w.hasBox = waypoint.has_bounding_box;
+    if (w.hasBox) {
+        w.west = waypoint.bounding_box.longitude_west_i;
+        w.south = waypoint.bounding_box.latitude_south_i;
+        w.east = waypoint.bounding_box.longitude_east_i;
+        w.north = waypoint.bounding_box.latitude_north_i;
+    }
+    waypointDirectory.apply(w, VALID_TIME(actTime) ? (uint32_t)actTime : 0);
 }
 
 void PluggableView::onNodeAction(uint32_t nodeNum, NodeAction action)
@@ -727,12 +803,12 @@ void PluggableView::updateNodesStatus(void)
 
 void PluggableView::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)
 {
-    (void)precision;
     if (lat || lon) {
-        nodeStore.update(nodeNum, [lat, lon, alt](NodeSummary &e) {
+        nodeStore.update(nodeNum, [lat, lon, alt, precision](NodeSummary &e) {
             e.latitude = lat;
             e.longitude = lon;
             e.altitude = alt;
+            e.precisionBits = (uint8_t)std::min<uint32_t>(precision, 32);
         });
     }
     if (nodeNum != ownNode || (lat == 0 && lon == 0))
@@ -961,6 +1037,7 @@ void PluggableView::updatePositionConfig(const meshtastic_Config_PositionConfig 
 {
     db.config.position = cfg;
     db.config.has_position = true;
+    mapSettings.hasGps = cfg.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT;
     if (cfg.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT && cfg.fixed_position &&
         db.uiConfig.map_data.has_home) {
         updatePosition(ownNode, db.uiConfig.map_data.home.latitude, db.uiConfig.map_data.home.longitude, 0, 0, 0);
@@ -1449,6 +1526,8 @@ void PluggableView::task_handler(void)
 
     if (curtime - lastrun60 >= 60) {
         lastrun60 = curtime;
+        if (VALID_TIME(actTime))
+            waypointDirectory.expire((uint32_t)actTime);
         uint32_t online = 0;
         nodeStore.forEach([&](const NodeSummary &e) {
             if (e.num == ownNode || (e.lastHeard && (uint32_t)curtime - e.lastHeard < secs_until_offline))

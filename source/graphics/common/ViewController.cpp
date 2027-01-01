@@ -1257,6 +1257,16 @@ bool ViewController::packetReceived(const meshtastic_MeshPacket &p)
         }
         break;
     }
+    case meshtastic_PortNum_WAYPOINT_APP: {
+        meshtastic_Waypoint waypoint = meshtastic_Waypoint_init_zero;
+        if (pb_decode_from_bytes(p.decoded.payload.bytes, p.decoded.payload.size, &meshtastic_Waypoint_msg, &waypoint)) {
+            view->updateWaypoint(p.from, waypoint);
+        } else {
+            ILOG_ERROR("Error decoding protobuf meshtastic_Waypoint!");
+            return false;
+        }
+        break;
+    }
     case meshtastic_PortNum_SIMULATOR_APP:
         break;
     default:

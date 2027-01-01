@@ -23,6 +23,14 @@ class NodesPlugin : public GfxPlugin
     // whether text can be typed without the on-screen keyboard
     void setPhysicalKeyboard(std::function<bool()> fn) { physicalKeyboard = std::move(fn); }
 
+    // navigation argument: node to select, 0 keeps the selection
+    void setArgs(uint32_t node, uint32_t) override
+    {
+        if (node) {
+            selected = node;
+            scrollToSelected = true;
+        }
+    }
     void onShow(void) override;
     void task_handler(time_t now) override;
 
@@ -80,6 +88,7 @@ class NodesPlugin : public GfxPlugin
     // kept while the screen is deleted
     NodeListQuery query;
     uint32_t selected = 0;
+    bool scrollToSelected = false;
 
     VirtualList list;
     lv_timer_t *rebuildTimer = nullptr;

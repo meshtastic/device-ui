@@ -95,6 +95,7 @@ class MeshtasticView : public DeviceGUI
     virtual void updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr);
     virtual void updateHopsAway(uint32_t nodeNum, uint8_t hopsAway) {}
     virtual void updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status) {}
+    virtual void updateWaypoint(uint32_t from, const meshtastic_Waypoint &waypoint) {}
 
     // methods to update device config
     virtual void updateChannelConfig(const meshtastic_Channel &ch) {}

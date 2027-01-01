@@ -1,0 +1,47 @@
+<!-- Card of the node or waypoint tapped on the map. -->
+<component>
+  <view extends="lv_obj" width="480" height="content" flex_flow="column" align="bottom_mid" y="-28"
+        floating="true" scrollable="false">
+    <style name="popup"/>
+    <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+            style_flex_track_place="center" style_pad_column="12">
+      <style name="box"/>
+      <lv_obj name="info_chip" width="content" height="48" flex_flow="row" scrollable="false" style_min_width="72"
+              style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center">
+        <style name="node_avatar"/>
+        <lv_label name="info_short" style_text_font="font_large"/>
+      </lv_obj>
+      <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" style_pad_row="2">
+        <style name="box"/>
+        <lv_label name="info_title" width="100%" long_mode="dots" style_text_font="font_large"/>
+        <lv_label name="info_subtitle" width="100%" long_mode="dots" style_text_color="#text_muted"/>
+      </lv_obj>
+      <lv_button name="info_close" width="44" height="44">
+        <style name="icon_button"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_image src="svg:times@20" align="center"><style name="icon_text"/></lv_image>
+      </lv_button>
+    </lv_obj>
+    <lv_label name="info_details" width="100%" long_mode="wrap" style_text_color="#text_secondary"
+              style_pad_left="4" style_pad_right="4"/>
+    <lv_obj name="info_actions" width="100%" height="content" flex_flow="row" scrollable="false"
+            style_pad_column="10">
+      <style name="box"/>
+      <lv_button name="info_message" flex_grow="1" height="44" flex_flow="row" style_flex_main_place="center"
+                 style_flex_cross_place="center" style_flex_track_place="center">
+        <style name="button_primary"/>
+        <style name="tile_disabled" selector="disabled"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_image src="svg:comment-dots@20"><style name="icon_on_accent"/></lv_image>
+        <lv_label text="Direct Message"/>
+      </lv_button>
+      <lv_button name="info_node" height="44" flex_flow="row" style_flex_main_place="center"
+                 style_flex_cross_place="center" style_flex_track_place="center">
+        <style name="button_secondary"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_image src="svg:people@20"><style name="icon_text"/></lv_image>
+        <lv_label text="Details"/>
+      </lv_button>
+    </lv_obj>
+  </view>
+</component>

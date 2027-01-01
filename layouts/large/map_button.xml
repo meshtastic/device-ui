@@ -1,0 +1,14 @@
+<!-- Round button of the map toolbar, zoom pill and direction pad. -->
+<component>
+  <api>
+    <prop name="icon" type="image" default=""/>
+  </api>
+  <view extends="lv_button" width="48" height="48">
+    <style name="map_button"/>
+    <style name="map_button_pressed" selector="pressed"/>
+    <style name="map_button_checked" selector="checked"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <style name="tile_disabled" selector="disabled"/>
+    <lv_image src="$icon" align="center"><style name="icon_on_accent"/></lv_image>
+  </view>
+</component>

@@ -77,6 +77,55 @@ TEST_CASE("MapPanel::scroll")
     }
 }
 
+TEST_CASE("MapPanel::panBy moves the map by exact pixels and stops at the world edge")
+{
+    TestMapPanel mapPanel(nullptr, nullptr);
+    MapTileSettings::setZoomLevel(13);
+    mapPanel.setScrolledPosition(48.1374f, 11.5755f);
+    mapPanel.redrawAll();
+
+    int32_t x0, y0;
+    mapPanel.project(48.14f, 11.58f, x0, y0);
+    // several tiles at once, which scroll() cannot do
+    REQUIRE(mapPanel.panBy(700, -300));
+    int32_t x1, y1;
+    mapPanel.project(48.14f, 11.58f, x1, y1);
+    CHECK(x1 == x0 + 700);
+    CHECK(y1 == y0 - 300);
+
+    // the grid covers the panel
+    CHECK(mapPanel.getXOffset() <= 0);
+    CHECK(mapPanel.getYOffset() <= 0);
+    CHECK(mapPanel.getXOffset() + mapPanel.getTilesX() * MapTileSettings::getTileSize() >= mapPanel.getWidth());
+    CHECK(mapPanel.getYOffset() + mapPanel.getTilesY() * MapTileSettings::getTileSize() >= mapPanel.getHeight());
+    mapPanel.task_handler();
+    CHECK(mapPanel.scroll(1, 0, 3));
+
+    mapPanel.setZoom(3);
+    mapPanel.setScrolledPosition(0.0f, -150.0f);
+    mapPanel.redrawAll();
+    mapPanel.panBy(10000, 0);
+    int32_t edge, y;
+    mapPanel.project(0.0f, -180.0f, edge, y);
+    CHECK(edge <= 0);
+    CHECK_FALSE(mapPanel.panBy(10, 0));
+    CHECK(mapPanel.getXStart() == 0);
+    MapTileSettings::setZoomLevel(13);
+}
+
+TEST_CASE("MapPanel::project puts the center in the middle of the panel")
+{
+    TestMapPanel mapPanel(nullptr, nullptr);
+    MapTileSettings::setZoomLevel(13);
+    mapPanel.setScrolledPosition(48.1374f, 11.5755f);
+    int32_t x, y;
+    mapPanel.project(48.1374f, 11.5755f, x, y);
+    CHECK(x == mapPanel.getWidth() / 2);
+    CHECK(y == mapPanel.getHeight() / 2);
+    // one zoom 13 pixel is about 19 m at the equator, 12.8 m in Munich
+    CHECK(mapPanel.metersPerPixel(48.1374f) == doctest::Approx(12.75f).epsilon(0.01));
+}
+
 TEST_CASE("MapPanel::resize")
 {
     if (!lv_is_initialized())
