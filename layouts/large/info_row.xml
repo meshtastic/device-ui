@@ -3,7 +3,7 @@
   <api>
     <prop name="title" type="string" default=""/>
     <prop name="value" type="string" default="blank_text"/>
-    <prop name="title_width" type="string" default="92"/>
+    <prop name="title_width" type="string" default="100"/>
   </api>
   <view extends="lv_obj" width="100%" height="content" flex_flow="row" scrollable="false" clickable="false">
     <style name="box"/>

@@ -4,7 +4,8 @@
   gen_ui_bundle.py <xml dir> <assets dir> <output .c>
 
 Bundle paths: "ui/<file>.xml" for every XML file, "assets/<name>.svg" for every SVG the XML references
-as svg:<name>@<px>. The output is only rewritten when its content changes, to keep builds incremental.
+as svg:<name>@<px> and for the colour emojis emoji_u*.svg, which XmlLayout renders as tapback images.
+The output is only rewritten when its content changes, to keep builds incremental.
 """
 import re
 import sys
@@ -31,7 +32,7 @@ def c_string(data: bytes) -> str:
 
 def main(xml_dir: Path, assets_dir: Path, output: Path):
     entries = []
-    icons = set()
+    icons = {svg.stem.encode() for svg in assets_dir.glob("emoji_u*.svg")}
     for xml in sorted(xml_dir.glob("*.xml")):
         data = xml.read_bytes()
         entries.append(("ui/" + xml.name, data))

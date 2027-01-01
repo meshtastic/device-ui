@@ -41,6 +41,9 @@
 #ifndef MUI_TTF_FONT
 #define MUI_TTF_FONT "MontserratZ-Medium.ttf"
 #endif
+#ifndef MUI_CLOCK_FONT
+#define MUI_CLOCK_FONT "DSEG7Classic-Bold.ttf"
+#endif
 
 #define VALID_TIME(T) (T > 1000000 && T < UINT32_MAX)
 
@@ -90,16 +93,21 @@ LayoutProvider *PluggableView::createLayout(int32_t width, int32_t height)
 {
     SizeClass sizeClass = classifyDisplay(width, height);
 #if defined(MUI_XML_LAYOUT)
-    std::vector<std::string> fonts;
+    std::vector<std::string> dirs;
 #if defined(ARCH_PORTDUINO)
     if (const char *home = getenv("HOME"))
-        fonts.push_back(std::string(home) + "/.portduino/default/fonts/" MUI_TTF_FONT);
+        dirs.push_back(std::string(home) + "/.portduino/default/fonts/");
 #else
-    fonts.push_back("/littlefs/fonts/" MUI_TTF_FONT);
-    fonts.push_back("/sdcard/fonts/" MUI_TTF_FONT);
+    dirs.push_back("/littlefs/fonts/");
+    dirs.push_back("/sdcard/fonts/");
 #endif
+    std::vector<std::string> fonts, clockFonts;
+    for (const std::string &dir : dirs) {
+        fonts.push_back(dir + MUI_TTF_FONT);
+        clockFonts.push_back(dir + MUI_CLOCK_FONT);
+    }
     assets.reset(new BundleAssets);
-    return new XmlLayout(sizeClass, *assets, "ui", fonts);
+    return new XmlLayout(sizeClass, *assets, "ui", fonts, clockFonts);
 #else
     return new EezLayout(sizeClass);
 #endif

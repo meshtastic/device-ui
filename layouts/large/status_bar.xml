@@ -17,6 +17,6 @@
     <lv_label bind_text="nodes_online" bind_text-fmt="%d" style_text_color="#text_muted"/>
     <lv_image src="svg:envelope@32"><style name="icon_dim"/></lv_image>
     <lv_label bind_text="unread_messages" bind_text-fmt="%d" style_text_color="#text_muted"/>
-    <lv_label bind_text="time_text" style_text_font="font_large"/>
+    <lv_label bind_text="time_text" style_text_font="font_bar_clock" style_text_color="#clock_digits"/>
   </view>
 </component>

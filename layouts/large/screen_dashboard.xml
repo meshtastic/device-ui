@@ -19,8 +19,9 @@
             <lv_obj width="100%" height="content" flex_flow="row" style_flex_cross_place="end" scrollable="false"
                     clickable="false">
               <style name="box"/>
-              <lv_label bind_text="clock_time" style_text_font="font_display" style_text_color="#accent"/>
-              <lv_label bind_text="clock_seconds" style_text_color="#text_muted" style_pad_bottom="6"/>
+              <lv_label bind_text="clock_time" style_text_font="font_dash_clock" style_text_color="#clock_digits"/>
+              <lv_label bind_text="clock_seconds" style_text_font="font_dash_clock_seconds"
+                        style_text_color="#clock_digits" style_pad_bottom="2"/>
             </lv_obj>
             <lv_label bind_text="date_text" style_text_font="font_small"/>
             <info_row title="Uptime" value="uptime_text"/>

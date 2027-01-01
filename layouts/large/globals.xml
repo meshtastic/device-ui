@@ -1,13 +1,14 @@
 <!-- Shared styles of the large (L size class) layout. Consts registered by XmlLayout:
      colours of the active ColorPalette: #ground #surface #raised #selected #inset #border #border_strong
-     #text #text_secondary #text_muted #accent #accent_hover #on_accent #accent_tint #focus #signal_good
-     #signal_fair #signal_bad #signal_none #bubble_sent #bubble_pending #bubble_failed #on_bubble #warning
-     #danger #online #offline; LayoutMetrics: #pad #gap #radius #status_h;
-     fonts: font_small font_normal font_large font_huge. -->
+     #text #text_secondary #text_muted #clock_digits #accent #accent_hover #on_accent #accent_tint #focus
+     #signal_good #signal_fair #signal_bad #signal_none #bubble_sent #bubble_pending #bubble_failed #on_bubble
+     #warning #danger #online #offline; LayoutMetrics: #pad #gap #radius #status_h;
+     fonts: font_small font_normal font_large font_huge; digital clock: font_clock[_seconds] #clock_spacing
+     font_dash_clock[_seconds] font_bar_clock. -->
 <globals>
   <styles>
     <style name="screen" bg_color="#ground" bg_opa="255" text_color="#text" text_font="font_normal" pad_all="0" border_width="0"/>
-    <style name="bar" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="0" pad_left="#pad" pad_right="#pad" pad_column="#gap"/>
+    <style name="bar" bg_color="#surface" bg_opa="255" text_color="#text" radius="0" border_width="0" pad_left="#pad" pad_right="#pad" pad_top="0" pad_bottom="0" pad_column="#gap"/>
     <style name="tile" bg_color="#raised" bg_opa="255" radius="#radius" border_width="0" shadow_width="0" pad_all="8" pad_row="12" text_color="#text"/>
     <style name="tile_pressed" bg_color="#selected"/>
     <style name="tile_focused" outline_width="3" outline_color="#focus" outline_pad="2"/>

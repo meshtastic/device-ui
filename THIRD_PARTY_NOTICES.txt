@@ -5,7 +5,7 @@ This project incorporates third-party open-source assets and fonts. Their respec
 ================================================================================
 Source: https://github.com/googlefonts/noto-emoji
 Copyright 2013 Google LLC. All Rights Reserved.
-Modifications: Selected emoji SVG files were resized and converted into LVGL C image arrays.
+Modifications: Selected emoji SVG files were simplified for LVGL's SVG renderer (clip paths applied to the shapes, groups removed, gradient transform and opacity rewritten).
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use these files except in compliance with the License.
 You may obtain a copy of the License at

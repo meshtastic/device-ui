@@ -19,6 +19,7 @@
     X(text)           /* primary text */                                                                                         \
     X(text_secondary) /* secondary text */                                                                                       \
     X(text_muted)     /* hints, inactive */                                                                                      \
+    X(clock_digits)   /* digital clock: strongest contrast of the palette */                                                     \
     X(accent)         /* brand green, active icons */                                                                            \
     X(accent_hover)   /* lighter/darker accent for highlights */                                                                 \
     X(on_accent)      /* text on accent */                                                                                       \

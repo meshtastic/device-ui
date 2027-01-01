@@ -1,4 +1,5 @@
 #include "graphics/layout/LayoutMetrics.h"
+#include "graphics/layout/LayoutScale.h"
 
 static const LayoutMetrics metrics[] = {
     {SizeClass::XS, 2, 2, 4, 16, 24, 12, 10, 12, 16, 24, 16},
@@ -10,4 +11,13 @@ static const LayoutMetrics metrics[] = {
 const LayoutMetrics &LayoutMetrics::forClass(SizeClass c)
 {
     return metrics[static_cast<uint8_t>(c)];
+}
+
+LayoutMetrics LayoutMetrics::scaled(int32_t permille) const
+{
+    LayoutMetrics m = *this;
+    for (int32_t *size : {&m.pad, &m.gap, &m.radius, &m.statusBarH, &m.iconPx, &m.smallIconPx, &m.fontSmallPx, &m.fontNormalPx,
+                          &m.fontLargePx, &m.fontHugePx, &m.fontDisplayPx})
+        *size = layoutScale::apply(*size, permille);
+    return m;
 }

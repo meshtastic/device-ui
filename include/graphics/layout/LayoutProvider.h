@@ -57,5 +57,5 @@ class LayoutProvider
     }
 
   protected:
-    const LayoutMetrics &tokens;
+    LayoutMetrics tokens; // layouts may adapt them to the display in init()
 };

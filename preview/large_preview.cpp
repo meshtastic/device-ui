@@ -32,13 +32,16 @@
 #ifndef PREVIEW_FONT
 #define PREVIEW_FONT PREVIEW_ROOT "/fonts/MontserratZ-Medium.ttf"
 #endif
+#ifndef PREVIEW_CLOCK_FONT
+#define PREVIEW_CLOCK_FONT PREVIEW_ROOT "/fonts/DSEG7Classic-Bold.ttf"
+#endif
 
 namespace
 {
 class PreviewApp : public IIntentSink
 {
   public:
-    PreviewApp() : assets(PREVIEW_ROOT), layout(SizeClass::L, assets, "ui", {PREVIEW_FONT}) {}
+    PreviewApp() : assets(PREVIEW_ROOT), layout(SizeClass::L, assets, "ui", {PREVIEW_FONT}, {PREVIEW_CLOCK_FONT}) {}
 
     void start(void)
     {

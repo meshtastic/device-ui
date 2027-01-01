@@ -10,6 +10,7 @@
     "source/graphics/layout/AssetSource.cpp",
     "source/graphics/layout/LayoutProvider.cpp",
     "source/graphics/layout/LayoutMetrics.cpp",
+    "source/graphics/layout/LayoutScale.cpp",
     "source/graphics/layout/ColorPalette.cpp",
     "source/graphics/layout/XmlLayout.cpp",
     "source/graphics/model/*.cpp",
@@ -22,7 +23,6 @@
     "source/graphics/plugins/MessagesPlugin.cpp",
     "source/input/lv_t9_keyboard.c",
     "generated/ui_large/ui_font_*.c",
-    "generated/ui_large/ui_image_*.c",
     "locale/lv_i18n.c"
   ],
   "includePaths": [

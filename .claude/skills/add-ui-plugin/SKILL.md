@@ -109,6 +109,7 @@ Rules:
 
 ### XML (`VIEW_LARGE`, `layouts/large/`)
 
+- **Sizes.** Design for 1024×600 in plain pixels. On smaller displays `XmlLayout` scales pixel attributes, fonts, icons, images and the theme DPI by `min(w/1024, h/600)` (800×480: 0.78; `LayoutScale.h`). Write sizes as literal values on the attribute (not via a custom const); a prop default is only scaled if the prop is named `*_width`/`*_height`. Leave a few pixels of slack around text, and check new screens at 800×480 as well.
 - **Screens.** A screen is a component named `screen_<routeId>.xml`. Without one, the route falls back to `screen_generic` (title, back, "Coming soon").
   - Start the root like the existing screens: `<component><view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false"><style name="screen"/><status_bar title="Foo"/> ...`.
   - `status_bar` already provides `back_button` and `title_label`.
@@ -117,7 +118,8 @@ Rules:
 - **Colour constants**: one per `ColorPalette` role, e.g. `#ground #surface #raised #selected #text #text_secondary #text_muted #accent #accent_tint #on_accent #focus #signal_good #danger` (full list in the `globals.xml` header). Never write a literal colour in a layout; see section 6.
 - **Metric constants** (from `LayoutMetrics`): `#pad #gap #radius #status_h`.
 - **Fonts:** `font_small font_normal font_large font_huge font_display` (TrueType sizes from `LayoutMetrics`, bitmap fallback; both draw emojis through the monochrome emoji font `generated/ui_large/ui_font_emoji_20.c`).
-- **Colour emoji images:** the tapbacks are `tapback_<name>` (40 px) and `tapback_<name>_small` (22 px), generated from `assets/emoji_u*_2d.svg` by `tools/gen_tapback_icons.py`; plugins get them with `layout->image()`.
+- **Clock fonts:** digital 7-segment `font_bar_clock` (status bar), `font_dash_clock[_seconds]` and the screen-filling `font_clock[_seconds]` (with `#clock_spacing`) from `DSEG7Classic-Bold.ttf`, digits and `:` only by design; without the file they fall back to the fonts above.
+- **Colour emoji images:** the tapbacks are `tapback_<name>` (40 px) and `tapback_<name>_small` (22 px), rendered at boot from `assets/emoji_u*_2d.svg` (`XmlLayout::registerTapbacks()`); plugins get them with `layout->image()`. LVGL ignores `clipPath`, `gradientTransform` and `opacity` on shapes (use `fill-opacity`), so prepare new artwork accordingly and compare the result with the original.
 - **Cards.** `dash_card` (focusable, `lv_button`) and `dash_panel` (read-only) with `card_header title icon` (children go to the right end), `info_row title value=<subject>` and `status_dot subject=<int 0/1/2>`. Containers inside a card need `clickable="false" scrollable="false"`, or they swallow the card's click.
 - **Shared styles** in `globals.xml`: `screen`, `bar`, `tile`, `tile_pressed`, `tile_focused`, `tile_disabled`, `tile_checked`, `icon`, `icon_dim`, `plain`, `flat_button`, `row`. Apply state variants with `selector="pressed|focus_key|disabled|checked"`.
 - **Transparent containers** take `<style name="plain"/>`, not inline `style_bg_opa="0"`: LVGL's default theme gives every `lv_obj` its own text colour, and `plain` restates `#text` so the palette switch reaches the children.
@@ -126,7 +128,7 @@ Rules:
   - Colours are written `0xRRGGBB` or `#RRGGBB`; `#name` alone is a constant.
 - **Dynamic components.** A new one gets its own `<name>.xml` whose root is the widget (e.g. `extends="lv_button"`) and whose children carry the standard child names.
 - **Menu tile** for a new route: `<menu_tile name="menu_<id>" icon="svg:<asset>@96" title="..."/>` in `screen_menu.xml`. The grid is 6×2 at 1024×600; a 13th tile wraps.
-- **Bundle.** The build regenerates `generated/ui_large/ui_bundle.c`, embedding only SVGs referenced as `svg:` tokens. A missing SVG fails the build.
+- **Bundle.** The build regenerates `generated/ui_large/ui_bundle.c`, embedding only SVGs referenced as `svg:` tokens and the `emoji_u*.svg` files. A missing SVG fails the build.
 - **Flat SVGs.** The SVG renderer recurses once per `<g>` level (~500 bytes of stack each) on the calling task, so flatten downloaded icons before adding them: `npx svgo` with the `collapseGroups` and `removeEmptyContainers` plugins.
 - **Registration order.** helix-xml registries (fonts, images, constants) are first-wins; `XmlLayout::init()` registers everything once at boot.
 
@@ -171,7 +173,7 @@ Build and look at it, in this order. Builds happen in the consuming firmware che
 3. **EEZ target**, if the plugin also targets it: `pio run -e tlora-pager-tft`.
 4. **Hardware** (ThinkNode MX, `VIEW_LARGE`): build with `pio run -e ELECROW-ThinkNode-MX`, then flash the app only: `esptool --baud 921600 --port /dev/ttyUSB0 write-flash 0x10000 .pio/build/ELECROW-ThinkNode-MX/firmware-ELECROW-ThinkNode-MX-<version>.bin`. Read the boot log at 115200 baud and look for the same `XmlLayout`/`Navigator` lines.
 
-Do not write the LittleFS image (`buildfs` + `write-flash 0xe90000 ...littlefs-*.bin`) without asking: it replaces the device's config and NodeDB. The TrueType font is looked up in `/littlefs/fonts/` and `/sdcard/fonts/` on the device, and in `~/.portduino/default/fonts/` on native.
+Do not write the LittleFS image (`buildfs` + `write-flash 0xe90000 ...littlefs-*.bin`) without asking: it replaces the device's config and NodeDB. The TrueType fonts (`MontserratZ-Medium.ttf`, `DSEG7Classic-Bold.ttf`) are looked up in `/littlefs/fonts/` and `/sdcard/fonts/` on the device, and in `~/.portduino/default/fonts/` on native.
 
 ## Pitfalls
 

@@ -22,4 +22,6 @@ struct LayoutMetrics {
     int32_t fontDisplayPx; // headline values on dashboards
 
     static const LayoutMetrics &forClass(SizeClass c);
+    // all sizes times permille / 1000 (see LayoutScale.h)
+    LayoutMetrics scaled(int32_t permille) const;
 };
