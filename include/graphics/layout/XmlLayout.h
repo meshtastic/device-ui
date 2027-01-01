@@ -18,7 +18,8 @@ class TtfFontProvider;
  * - Colour roles of the active ColorPalette (#ground, #accent, ...) and LayoutMetrics (#pad, #gap, #radius,
  *   #status_h) are registered as consts, fonts as font_small/normal/large/huge/display
  *   (TrueType from the first readable `fontFiles` entry, else the built-in bitmap fonts, both with the
- *   monochrome emoji font as fallback) and font_tapback, and all model subjects under their UIModel names.
+ *   monochrome emoji font as fallback), the colour tapback images as tapback_<name>[_small], and all model
+ *   subjects under their UIModel names.
  */
 class XmlLayout : public LayoutProvider
 {
@@ -33,6 +34,7 @@ class XmlLayout : public LayoutProvider
     lv_obj_t *createScreen(Route route) override;
     lv_obj_t *createWidget(const char *component, lv_obj_t *parent) override;
     bool hasWidget(const char *component) const override;
+    const void *image(const char *name) const override;
     const lv_font_t *font(FontRole role) const override;
     void applyPalette(lv_obj_t *const *roots, size_t count) override;
 

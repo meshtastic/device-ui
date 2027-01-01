@@ -8,37 +8,37 @@
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
       <lv_button name="tapback_1" width="60" height="60">
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
       <lv_button name="tapback_2" width="60" height="60">
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
       <lv_button name="tapback_3" width="60" height="60">
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
       <lv_button name="tapback_4" width="60" height="60">
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
       <lv_button name="tapback_5" width="60" height="60">
         <style name="tapback"/>
         <style name="tapback_pressed" selector="pressed"/>
         <style name="tile_focused" selector="focus_key"/>
-        <lv_label name="emoji" align="center" style_text_font="font_tapback"/>
+        <lv_image name="emoji_image" align="center"/>
       </lv_button>
     </lv_obj>
   </view>

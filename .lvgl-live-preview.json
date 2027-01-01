@@ -20,6 +20,7 @@
     "source/graphics/plugins/MessagesPlugin.cpp",
     "source/input/lv_t9_keyboard.c",
     "generated/ui_large/ui_font_*.c",
+    "generated/ui_large/ui_image_*.c",
     "locale/lv_i18n.c"
   ],
   "includePaths": [

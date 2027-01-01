@@ -58,7 +58,7 @@
     <style name="bubble_pressed" bg_color="#selected" text_color="#text"/>
     <style name="meta" text_color="#text_muted" text_font="font_small"/>
     <style name="meta_error" text_color="#danger" text_font="font_small"/>
-    <style name="reaction" bg_color="#raised" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" pad_left="8" pad_right="8" pad_top="2" pad_bottom="2"/>
+    <style name="reaction" bg_color="#raised" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" pad_left="8" pad_right="8" pad_top="2" pad_bottom="2" pad_column="4"/>
     <style name="reaction_failed" border_color="#danger"/>
     <style name="icon_error" image_recolor="#danger" image_recolor_opa="255"/>
     <style name="icon_on_accent" image_recolor="#on_accent" image_recolor_opa="255"/>

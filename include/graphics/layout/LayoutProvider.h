@@ -16,8 +16,9 @@ class UIModel;
  * chat_id, chat_name "message_container" : (root only) "sent_message"      :
  * time_label, text_label "received_message"  : time_label, text_label
  *
- * Optional (see hasWidget()): "message_separator" : date_label "reaction_chip" : (root label)
- * "tapback_menu" : tapback_bar, tapback_0..5 with emoji "virtual_keyboard" : (root keyboard)
+ * Optional (see hasWidget()): "message_separator" : date_label "reaction_chip" : emoji_image, emoji_label
+ * "tapback_menu" : tapback_bar, tapback_0..5 with emoji_image "virtual_keyboard" : (root keyboard)
+ * The tapbacks are the images tapback_<love|like|dislike|laugh|emphasize|question>[_small] of image().
  */
 class LayoutProvider
 {

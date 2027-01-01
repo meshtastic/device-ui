@@ -137,7 +137,7 @@ static const char data_5[] =
     "    <style name=\"bubble_pressed\" bg_color=\"#selected\" text_color=\"#text\"/>\n"
     "    <style name=\"meta\" text_color=\"#text_muted\" text_font=\"font_small\"/>\n"
     "    <style name=\"meta_error\" text_color=\"#danger\" text_font=\"font_small\"/>\n"
-    "    <style name=\"reaction\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"32767\" border_width=\"1\" border_color=\"#border_strong\" pad_left=\"8\" pad_right=\"8\" pad_top=\"2\" pad_bottom=\"2\"/>\n"
+    "    <style name=\"reaction\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"32767\" border_width=\"1\" border_color=\"#border_strong\" pad_left=\"8\" pad_right=\"8\" pad_top=\"2\" pad_bottom=\"2\" pad_column=\"4\"/>\n"
     "    <style name=\"reaction_failed\" border_color=\"#danger\"/>\n"
     "    <style name=\"icon_error\" image_recolor=\"#danger\" image_recolor_opa=\"255\"/>\n"
     "    <style name=\"icon_on_accent\" image_recolor=\"#on_accent\" image_recolor_opa=\"255\"/>\n"
@@ -211,11 +211,15 @@ static const char data_9[] =
     "  </view>\n"
     "</component>\n";
 static const char data_10[] =
-    "<!-- Tapback shown below a message; state user_2 marks a tapback that could not be sent. -->\n"
+    "<!-- Tapback shown below a message: colour image (the iOS tapbacks) and count, or the emoji as text;\n"
+    "     state user_2 marks a tapback that could not be sent. -->\n"
     "<component>\n"
-    "  <view extends=\"lv_label\">\n"
+    "  <view extends=\"lv_obj\" width=\"content\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
     "    <style name=\"reaction\"/>\n"
     "    <style name=\"reaction_failed\" selector=\"user_2\"/>\n"
+    "    <lv_image name=\"emoji_image\" hidden=\"true\"/>\n"
+    "    <lv_label name=\"emoji_label\"/>\n"
     "  </view>\n"
     "</component>\n";
 static const char data_11[] =
@@ -786,37 +790,37 @@ static const char data_24[] =
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "      <lv_button name=\"tapback_1\" width=\"60\" height=\"60\">\n"
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "      <lv_button name=\"tapback_2\" width=\"60\" height=\"60\">\n"
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "      <lv_button name=\"tapback_3\" width=\"60\" height=\"60\">\n"
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "      <lv_button name=\"tapback_4\" width=\"60\" height=\"60\">\n"
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "      <lv_button name=\"tapback_5\" width=\"60\" height=\"60\">\n"
     "        <style name=\"tapback\"/>\n"
     "        <style name=\"tapback_pressed\" selector=\"pressed\"/>\n"
     "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "        <lv_label name=\"emoji\" align=\"center\" style_text_font=\"font_tapback\"/>\n"
+    "        <lv_image name=\"emoji_image\" align=\"center\"/>\n"
     "      </lv_button>\n"
     "    </lv_obj>\n"
     "  </view>\n"
@@ -1016,12 +1020,12 @@ const ui_bundle_entry_t ui_bundle[] = {
     {"ui/chat_entry.xml", data_2, 1381},
     {"ui/dash_card.xml", data_3, 335},
     {"ui/dash_panel.xml", data_4, 254},
-    {"ui/globals.xml", data_5, 8271},
+    {"ui/globals.xml", data_5, 8286},
     {"ui/info_row.xml", data_6, 622},
     {"ui/menu_tile.xml", data_7, 775},
     {"ui/message_separator.xml", data_8, 570},
     {"ui/node_entry.xml", data_9, 535},
-    {"ui/reaction_chip.xml", data_10, 239},
+    {"ui/reaction_chip.xml", data_10, 549},
     {"ui/received_message.xml", data_11, 1304},
     {"ui/screen_boot.xml", data_12, 516},
     {"ui/screen_chats.xml", data_13, 6272},
@@ -1035,7 +1039,7 @@ const ui_bundle_entry_t ui_bundle[] = {
     {"ui/sent_message.xml", data_21, 1978},
     {"ui/status_bar.xml", data_22, 1212},
     {"ui/status_dot.xml", data_23, 444},
-    {"ui/tapback_menu.xml", data_24, 2218},
+    {"ui/tapback_menu.xml", data_24, 2068},
     {"ui/virtual_keyboard.xml", data_25, 411},
     {"assets/alert.svg", data_26, 323},
     {"assets/angle-left.svg", data_27, 434},

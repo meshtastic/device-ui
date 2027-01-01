@@ -13,9 +13,14 @@ namespace
 constexpr size_t maxTextBytes = 200; // the limit of the Meshtastic apps
 constexpr uint32_t keyboardSlideMs = 220;
 
-// the iOS tapbacks
-const char *const tapbacks[] = {"\xE2\x9D\xA4\xEF\xB8\x8F", "\xF0\x9F\x91\x8D",         "\xF0\x9F\x91\x8E",
-                                "\xF0\x9F\x98\x82",         "\xE2\x80\xBC\xEF\xB8\x8F", "\xE2\x9D\x93"};
+// the iOS tapbacks; "name" selects the layout's colour image tapback_<name>[_small]
+struct Tapback {
+    const char *emoji;
+    const char *name;
+};
+const Tapback tapbacks[] = {{"\xE2\x9D\xA4\xEF\xB8\x8F", "love"},      {"\xF0\x9F\x91\x8D", "like"},
+                            {"\xF0\x9F\x91\x8E", "dislike"},           {"\xF0\x9F\x98\x82", "laugh"},
+                            {"\xE2\x80\xBC\xEF\xB8\x8F", "emphasize"}, {"\xE2\x9D\x93", "question"}};
 constexpr size_t tapbackCount = sizeof(tapbacks) / sizeof(tapbacks[0]);
 
 lv_obj_t *child(lv_obj_t *root, const char *name)
@@ -70,6 +75,16 @@ std::string displayText(const std::string &in)
         i += len;
     }
     return out;
+}
+
+// the layout's colour image of a tapback (given as displayText), nullptr for other emojis
+const void *tapbackImage(const LayoutProvider &layout, const std::string &emoji, bool small)
+{
+    for (const Tapback &t : tapbacks) {
+        if (displayText(t.emoji) == emoji)
+            return layout.image((std::string("tapback_") + t.name + (small ? "_small" : "")).c_str());
+    }
+    return nullptr;
 }
 
 bool validTime(uint32_t t)
@@ -869,7 +884,17 @@ void MessagesPlugin::applyReactions(lv_obj_t *widget, const ChatMessage &msg)
         lv_obj_t *chip = layout->createWidget("reaction_chip", row);
         if (!chip)
             break;
-        lv_label_set_text(chip, label(t).c_str());
+        lv_obj_t *icon = child(chip, "emoji_image");
+        const void *image = icon ? tapbackImage(*layout, t.emoji, true) : nullptr;
+        if (image) {
+            lv_image_set_src(icon, image);
+            lv_obj_set_hidden(icon, false);
+            // the image says it all, only a count needs text
+            setChildText(chip, "emoji_label", t.count > 1 ? std::to_string(t.count).c_str() : "");
+            setHidden(child(chip, "emoji_label"), t.count == 1);
+        } else {
+            setChildText(chip, "emoji_label", label(t).c_str());
+        }
         lv_obj_set_state(chip, LV_STATE_USER_2, t.failed);
     }
     lv_obj_set_hidden(row, tallies.empty());
@@ -1090,7 +1115,10 @@ void MessagesPlugin::openTapbacks(lv_obj_t *bubble)
         lv_obj_t *button = child(bar, name);
         if (!button)
             continue;
-        setChildText(button, "emoji", displayText(tapbacks[i]).c_str());
+        lv_obj_t *icon = child(button, "emoji_image");
+        const void *image = tapbackImage(*layout, displayText(tapbacks[i].emoji), false);
+        if (icon && image)
+            lv_image_set_src(icon, image);
         lv_obj_set_user_data(button, (void *)(uintptr_t)i);
         lv_obj_add_event_cb(
             button,
@@ -1136,7 +1164,7 @@ void MessagesPlugin::sendTapback(size_t which)
     if (!chat || which >= tapbackCount)
         return;
     emit(Intent::sendReaction(ChatStore::isGroupKey(activeKey) ? UINT32_MAX : chat->node, chat->channel, tapbackMessage,
-                              tapbacks[which]));
+                              tapbacks[which].emoji));
 }
 
 void MessagesPlugin::inputEvent(lv_event_t *e)

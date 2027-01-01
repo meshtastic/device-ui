@@ -165,6 +165,7 @@ class PreviewApp : public IIntentSink
         chats.addReaction(ok, {0x1003, 0, false, "\xF0\x9F\x91\x8D"});
         chats.addReaction(ok, {0x1004, 0, false, "\xF0\x9F\x91\x8D"});
         chats.addReaction(ok, {0x1005, 0, false, "\xE2\x9D\xA4\xEF\xB8\x8F"});
+        chats.addReaction(ok, {0x1002, 0, false, "\xF0\x9F\x8E\x89"}); // not one of the iOS tapbacks: shown as text
         add(message(0x1005, all, 0, now - 1800, "Anyone up for a range test this afternoon? \xF0\x9F\x9A\xB6", Status::Received),
             true);
         add(message(0x1004, all, 0, now - 900, "Count me in \xF0\x9F\x98\x82", Status::Received), true);

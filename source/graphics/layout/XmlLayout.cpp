@@ -16,7 +16,16 @@ LV_FONT_DECLARE(ui_font_montserrat_12)
 LV_FONT_DECLARE(ui_font_montserrat_16)
 LV_FONT_DECLARE(ui_font_montserrat_20)
 LV_FONT_DECLARE(ui_font_emoji_20)
-LV_FONT_DECLARE(ui_font_tapback_32)
+
+extern "C" {
+struct ui_image_entry_t {
+    const char *name;
+    const lv_image_dsc_t *image;
+};
+// tools/gen_tapback_icons.py output (generated/ui_large/ui_image_tapback.c)
+extern const ui_image_entry_t ui_tapback_images[];
+extern const unsigned int ui_tapback_image_count;
+}
 
 XmlLayout::XmlLayout(SizeClass c, AssetSource &assets, const char *xmlDir, std::vector<std::string> fontFiles)
     : LayoutProvider(c), assets(assets), xmlDir(xmlDir), fontFiles(std::move(fontFiles))
@@ -38,6 +47,8 @@ void XmlLayout::init(UIModel &model)
     registerMetrics();
     registerPalette();
     registerFonts();
+    for (unsigned i = 0; i < ui_tapback_image_count; i++)
+        lv_xml_register_image(NULL, ui_tapback_images[i].name, ui_tapback_images[i].image);
     applyLvglTheme();
     model.forEachSubject([](const char *name, lv_subject_t *subject) { lv_xml_register_subject(NULL, name, subject); });
 
@@ -134,7 +145,6 @@ void XmlLayout::registerFonts(void)
         lv_xml_register_font(NULL, names[i], fonts[i]);
     }
     lv_xml_register_font(NULL, "font_display", ttf ? ttf->get(tokens.fontDisplayPx) : &ui_font_montserrat_20);
-    lv_xml_register_font(NULL, "font_tapback", &ui_font_tapback_32);
 }
 
 void XmlLayout::registerIcons(const char *xml)
@@ -195,6 +205,11 @@ lv_obj_t *XmlLayout::createWidget(const char *component, lv_obj_t *parent)
     return static_cast<lv_obj_t *>(lv_xml_create(parent, component, NULL));
 }
 
+const void *XmlLayout::image(const char *name) const
+{
+    return lv_xml_get_image(NULL, name);
+}
+
 const lv_font_t *XmlLayout::font(FontRole role) const
 {
     const lv_font_t *f = fonts[static_cast<int>(role)];
@@ -228,6 +243,10 @@ lv_obj_t *XmlLayout::createWidget(const char *, lv_obj_t *)
 bool XmlLayout::hasWidget(const char *) const
 {
     return false;
+}
+const void *XmlLayout::image(const char *) const
+{
+    return nullptr;
 }
 const lv_font_t *XmlLayout::font(FontRole role) const
 {
