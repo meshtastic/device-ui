@@ -16,7 +16,9 @@ class TtfFontProvider;
  * - The files are designed for 1024x600. On smaller displays their pixel sizes, the fonts, icons, images and
  *   LVGL's theme are scaled down by one factor at load time (LayoutScale.h).
  * - Image names of the form "svg:<asset>@<px>" are rasterised from "assets/<asset>.svg" at <px> as recolourable
- *   A8 icons (SvgIconCache) and registered under that name.
+ *   A8 icons (SvgIconCache) and registered under that name; "svg:<asset>@<n>%" makes it n % of the display width.
+ * - The boot screen's "boot_background" image shows assets/boot-bg-1024x600.png, decoded on creation and freed
+ *   with it; its text fonts font_boot_url/version are sized by the display width.
  * - Colour roles of the active ColorPalette (#ground, #accent, ...) and LayoutMetrics (#pad, #gap, #radius,
  *   #status_h) are registered as consts, fonts as font_small/normal/large/huge/display
  *   (TrueType from the first readable `fontFiles` entry, else the built-in bitmap fonts, both with the

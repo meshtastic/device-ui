@@ -8,7 +8,9 @@
 #include "graphics/layout/LayoutScale.h"
 #include "graphics/model/UIModel.h"
 #include "helix_xml.h"
+#include "lvgl_private.h" // lv_image_decoder_dsc_t, lv_image_cache_drop()
 #include "util/ILog.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +49,46 @@ TtfFontProvider *loadTtf(const std::vector<std::string> &files, char *&data, con
         }
     }
     return nullptr;
+}
+
+// bundled by tools/gen_ui_bundle.py
+constexpr const char *bootBackground = "assets/boot-bg-1024x600.png";
+
+struct DecodedImage {
+    lv_image_dsc_t png;
+    lv_image_decoder_dsc_t decoder;
+};
+
+// decode once and release with the widget: a full screen bitmap does not fit LVGL's image cache
+void showPng(lv_obj_t *img, const char *data, size_t size)
+{
+    auto *image = new DecodedImage{};
+    image->png.header.magic = LV_IMAGE_HEADER_MAGIC;
+    image->png.header.cf = LV_COLOR_FORMAT_RAW;
+    image->png.data = reinterpret_cast<const uint8_t *>(data);
+    image->png.data_size = size;
+    lv_image_decoder_args_t args = {};
+    args.no_cache = true;
+    if (lv_image_decoder_open(&image->decoder, &image->png, &args) != LV_RESULT_OK || !image->decoder.decoded) {
+        ILOG_ERROR("XmlLayout: cannot decode PNG");
+        delete image;
+        return;
+    }
+    lv_image_set_src(img, image->decoder.decoded);
+    // cover the display; inner_align "cover" truncates the scale, which leaves a seam at an edge
+    lv_display_t *disp = lv_display_get_default();
+    int32_t w = image->decoder.header.w, h = image->decoder.header.h;
+    lv_image_set_scale(img, LV_MAX((lv_display_get_horizontal_resolution(disp) * LV_SCALE_NONE + w - 1) / w,
+                                   (lv_display_get_vertical_resolution(disp) * LV_SCALE_NONE + h - 1) / h));
+    lv_obj_add_event_cb(
+        img,
+        [](lv_event_t *e) {
+            auto *image = static_cast<DecodedImage *>(lv_event_get_user_data(e));
+            lv_image_cache_drop(image->decoder.decoded);
+            lv_image_decoder_close(&image->decoder);
+            delete image;
+        },
+        LV_EVENT_DELETE, image);
 }
 } // namespace
 
@@ -184,6 +226,10 @@ void XmlLayout::registerFonts(void)
         lv_xml_register_font(NULL, names[i], fonts[i]);
     }
     lv_xml_register_font(NULL, "font_display", ttf ? ttf->get(tokens.fontDisplayPx) : &ui_font_montserrat_20);
+    // the boot screen follows the display width, like its logo, also beyond the design size
+    int32_t width = lv_display_get_horizontal_resolution(lv_display_get_default());
+    lv_xml_register_font(NULL, "font_boot_url", ttf ? ttf->get(width * 36 / 1024) : &ui_font_montserrat_20);
+    lv_xml_register_font(NULL, "font_boot_version", ttf ? ttf->get(width * 24 / 1024) : &ui_font_montserrat_16);
     registerClockFonts();
 }
 
@@ -224,7 +270,8 @@ void XmlLayout::registerClockFonts(void)
 
 void XmlLayout::registerIcons(const char *xml)
 {
-    // tokens look like svg:<asset>@<px>, terminated by a quote
+    // tokens look like svg:<asset>@<px> (a square icon) or svg:<asset>@<n>% (n % of the display width),
+    // terminated by a quote
     for (const char *p = strstr(xml, "svg:"); p; p = strstr(p + 4, "svg:")) {
         const char *at = strchr(p, '@');
         const char *end = strpbrk(p, "\"'");
@@ -232,9 +279,15 @@ void XmlLayout::registerIcons(const char *xml)
             continue;
         std::string token(p, end - p);
         std::string asset = "assets/" + std::string(p + 4, at - p - 4) + ".svg";
-        int32_t size = layoutScale::apply(atoi(at + 1), scale);
         const char *svg = assets.read(asset.c_str());
-        const void *img = svg && size > 0 ? SvgIconCache::instance().get(svg, size, size) : nullptr;
+        int32_t w = layoutScale::apply(atoi(at + 1), scale);
+        int32_t h = w;
+        if (end[-1] == '%') {
+            float vw = 0, vh = 0;
+            w = lv_display_get_horizontal_resolution(lv_display_get_default()) * atoi(at + 1) / 100;
+            h = svg && SvgIconCache::designSize(svg, vw, vh) ? (int32_t)lroundf(w * vh / vw) : 0;
+        }
+        const void *img = svg && w > 0 && h > 0 ? SvgIconCache::instance().get(svg, w, h) : nullptr;
         if (img)
             lv_xml_register_image(NULL, token.c_str(), img);
         else
@@ -256,7 +309,14 @@ lv_obj_t *XmlLayout::createBootScreen(void)
 {
     if (!hasComponent("screen_boot"))
         return nullptr;
-    return static_cast<lv_obj_t *>(lv_xml_create(NULL, "screen_boot", NULL));
+    auto *screen = static_cast<lv_obj_t *>(lv_xml_create(NULL, "screen_boot", NULL));
+    lv_obj_t *background = screen ? lv_obj_find_by_name(screen, "boot_background") : nullptr;
+    if (background) {
+        size_t size = 0;
+        if (const char *png = assets.read(bootBackground, &size))
+            showPng(background, png, size);
+    }
+    return screen;
 }
 
 bool XmlLayout::supports(Route route) const

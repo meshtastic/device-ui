@@ -47,6 +47,8 @@
 
 #define VALID_TIME(T) (T > 1000000 && T < UINT32_MAX)
 
+extern const char *firmware_version;
+
 namespace
 {
 constexpr uint32_t traceCooldownMs = 30 * 1000; // the firmware accepts one trace route per 30 s from a client
@@ -168,8 +170,11 @@ void PluggableView::init(IClientBase *client)
     layout->init(model);
     navigator.setLayout(layout.get());
 
-    if (lv_obj_t *boot = layout->createBootScreen())
+    if (lv_obj_t *boot = layout->createBootScreen()) {
+        if (lv_obj_t *version = lv_obj_find_by_name(boot, "boot_version"))
+            lv_label_set_text(version, firmware_version);
         lv_screen_load(boot);
+    }
 
     time(&lastrun60);
     time(&lastrun10);

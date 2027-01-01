@@ -128,7 +128,8 @@ Rules:
   - Colours are written `0xRRGGBB` or `#RRGGBB`; `#name` alone is a constant.
 - **Dynamic components.** A new one gets its own `<name>.xml` whose root is the widget (e.g. `extends="lv_button"`) and whose children carry the standard child names.
 - **Menu tile** for a new route: `<menu_tile name="menu_<id>" icon="svg:<asset>@96" title="..."/>` in `screen_menu.xml`. The grid is 6×2 at 1024×600; a 13th tile wraps.
-- **Bundle.** The build regenerates `generated/ui_large/ui_bundle.c`, embedding only SVGs referenced as `svg:` tokens and the `emoji_u*.svg` files. A missing SVG fails the build.
+- **Bundle.** The build regenerates `generated/ui_large/ui_bundle.c`, embedding only SVGs referenced as `svg:` tokens, the `emoji_u*.svg` files and the boot background `assets/boot-bg-1024x600.png`. A missing file fails the build.
+- **Boot screen.** `screen_boot.xml` keeps one fixed look in every colour scheme, so it uses the literal brand green. `svg:<asset>@<n>%` sizes an image to n % of the display width.
 - **Flat SVGs.** The SVG renderer recurses once per `<g>` level (~500 bytes of stack each) on the calling task, so flatten downloaded icons before adding them: `npx svgo` with the `collapseGroups` and `removeEmptyContainers` plugins.
 - **Registration order.** helix-xml registries (fonts, images, constants) are first-wins; `XmlLayout::init()` registers everything once at boot.
 
