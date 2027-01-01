@@ -74,5 +74,33 @@
     <style name="keyboard_key" bg_color="#raised" bg_opa="255" text_color="#text" radius="10" border_width="0" shadow_width="0" text_font="font_large"/>
     <style name="keyboard_key_pressed" bg_color="#selected"/>
     <style name="keyboard_key_special" bg_color="#accent_tint" text_color="#accent"/>
+    <!-- nodes: cards, details, popup menus and dialogs -->
+    <style name="node_card" bg_color="#raised" bg_opa="255" text_color="#text" radius="#radius" border_width="1" border_color="#border_strong" shadow_width="0" pad_left="10" pad_right="10" pad_top="8" pad_bottom="8" pad_row="4" pad_column="8"/>
+    <style name="node_card_selected" bg_color="#selected" text_color="#text" border_width="2" border_color="#accent"/>
+    <style name="node_chip" bg_color="#accent_tint" bg_opa="255" text_color="#accent" radius="6" border_width="0" pad_all="0"/>
+    <style name="node_avatar" bg_color="#accent_tint" bg_opa="255" text_color="#accent" radius="12" border_width="0" pad_left="14" pad_right="14" pad_top="0" pad_bottom="0"/>
+    <style name="icon_text" image_recolor="#text" image_recolor_opa="255"/>
+    <style name="icon_good" image_recolor="#signal_good" image_recolor_opa="255"/>
+    <style name="icon_fair" image_recolor="#signal_fair" image_recolor_opa="255"/>
+    <style name="detail_card" bg_color="#raised" bg_opa="255" text_color="#text" radius="18" border_width="0" shadow_width="0" pad_all="16" pad_row="8" pad_column="12"/>
+    <style name="section_title" text_color="#accent" text_font="font_large"/>
+    <style name="field" bg_opa="0" radius="0" border_width="1" border_color="#border_strong" border_side="top" pad_all="0" pad_top="6" pad_row="2" text_color="#text"/>
+    <style name="search_box" bg_color="#inset" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" pad_left="14" pad_right="6" pad_top="0" pad_bottom="0" pad_column="6"/>
+    <style name="search_input" bg_opa="0" text_color="#text" border_width="0" shadow_width="0" pad_left="4" pad_right="4" pad_top="10" pad_bottom="10"/>
+    <style name="icon_button" bg_color="#raised" bg_opa="255" text_color="#text" radius="32767" border_width="0" shadow_width="0" pad_all="0"/>
+    <style name="icon_button_checked" bg_color="#accent_tint" border_width="2" border_color="#accent"/>
+    <style name="popup" bg_color="#surface" bg_opa="255" text_color="#text" radius="16" border_width="1" border_color="#border_strong" shadow_width="24" shadow_opa="120" pad_all="8" pad_row="2" pad_column="12"/>
+    <style name="popup_title" text_color="#text_muted" pad_left="10" pad_top="4" pad_bottom="4"/>
+    <style name="menu_entry" bg_opa="0" text_color="#text" radius="10" border_width="0" shadow_width="0" pad_left="10" pad_right="10" pad_top="0" pad_bottom="0" pad_column="14"/>
+    <style name="menu_entry_danger" text_color="#danger"/>
+    <style name="menu_entry_pressed" bg_color="#selected" bg_opa="255"/>
+    <style name="menu_entry_disabled" bg_opa="0" text_color="#text_muted"/>
+    <style name="dialog" bg_color="#surface" bg_opa="255" text_color="#text" radius="20" border_width="1" border_color="#border_strong" shadow_width="24" shadow_opa="120" pad_all="20" pad_row="14" pad_column="10"/>
+    <style name="button_primary" bg_color="#accent" bg_opa="255" text_color="#on_accent" radius="32767" border_width="0" shadow_width="0" pad_left="18" pad_right="18" pad_column="10"/>
+    <style name="button_secondary" bg_color="#raised" bg_opa="255" text_color="#text" radius="32767" border_width="1" border_color="#border_strong" shadow_width="0" pad_left="18" pad_right="18" pad_column="10"/>
+    <style name="button_danger" bg_color="#bubble_failed" bg_opa="255" text_color="#danger" radius="32767" border_width="1" border_color="#danger" shadow_width="0" pad_left="18" pad_right="18"/>
+    <style name="switch_track" bg_color="#inset" bg_opa="255" border_width="1" border_color="#border_strong"/>
+    <style name="switch_on" bg_color="#accent" bg_opa="255"/>
+    <style name="switch_knob" bg_color="#text" bg_opa="255"/>
   </styles>
 </globals>

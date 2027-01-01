@@ -16,6 +16,8 @@ fs::FS &persistentFS = LittleFS;
 
 const size_t DATA_PAYLOAD_LEN = meshtastic_Constants_DATA_PAYLOAD_LEN;
 constexpr const char *logDir = "/messages";
+constexpr const char *nodesDir = "/nodes";
+constexpr const char *aliasFile = "/nodes/aliases.txt";
 
 /**
  * @brief mediate between GUI view and client interface
@@ -554,6 +556,62 @@ void ViewController::traceRoute(uint32_t to, uint8_t ch, uint8_t hopLimit, uint3
     meshtastic_Data_payload_t payload;
     payload.size = pb_encode_to_bytes(payload.bytes, DATA_PAYLOAD_LEN, &meshtastic_RouteDiscovery_msg, &request);
     send(to, ch, hopLimit, requestId, meshtastic_PortNum_TRACEROUTE_APP, true, false, payload.bytes, payload.size);
+}
+
+bool ViewController::setFavoriteNode(uint32_t nodeNum, bool favorite)
+{
+    meshtastic_AdminMessage msg = meshtastic_AdminMessage_init_zero;
+    msg.which_payload_variant =
+        favorite ? meshtastic_AdminMessage_set_favorite_node_tag : meshtastic_AdminMessage_remove_favorite_node_tag;
+    msg.set_favorite_node = nodeNum; // same union member as remove_favorite_node
+    return sendAdminMessage(msg, myNodeNum);
+}
+
+bool ViewController::setIgnoredNode(uint32_t nodeNum, bool ignored)
+{
+    meshtastic_AdminMessage msg = meshtastic_AdminMessage_init_zero;
+    msg.which_payload_variant =
+        ignored ? meshtastic_AdminMessage_set_ignored_node_tag : meshtastic_AdminMessage_remove_ignored_node_tag;
+    msg.set_ignored_node = nodeNum;
+    return sendAdminMessage(msg, myNodeNum);
+}
+
+bool ViewController::removeNodeFromDB(uint32_t nodeNum)
+{
+    meshtastic_AdminMessage msg = meshtastic_AdminMessage_init_zero;
+    msg.which_payload_variant = meshtastic_AdminMessage_remove_by_nodenum_tag;
+    msg.remove_by_nodenum = nodeNum;
+    return sendAdminMessage(msg, myNodeNum);
+}
+
+std::string ViewController::loadNodeAliases(void)
+{
+    std::string text;
+    if (!persistentFS.exists(aliasFile))
+        return text;
+    File file = persistentFS.open(aliasFile, FILE_READ);
+    if (!file)
+        return text;
+    uint8_t buf[128];
+    size_t len;
+    while ((len = file.read(buf, sizeof(buf))) > 0 && len <= sizeof(buf) && text.size() < 32 * 1024)
+        text.append((const char *)buf, len);
+    file.close();
+    return text;
+}
+
+bool ViewController::storeNodeAliases(const std::string &text)
+{
+    if (!persistentFS.exists(nodesDir))
+        persistentFS.mkdir(nodesDir);
+    File file = persistentFS.open(aliasFile, FILE_WRITE);
+    if (!file) {
+        ILOG_ERROR("cannot write %s", aliasFile);
+        return false;
+    }
+    size_t written = file.write((const uint8_t *)text.data(), text.size());
+    file.close();
+    return written == text.size();
 }
 
 /**

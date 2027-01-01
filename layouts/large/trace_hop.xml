@@ -1,0 +1,15 @@
+<!-- One hop of a trace route: node, name and the SNR it measured. -->
+<component>
+  <view extends="lv_obj" width="100%" height="36" flex_flow="row" scrollable="false" clickable="false"
+        style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="box"/>
+    <lv_obj name="hop_chip" width="content" height="28" flex_flow="row" scrollable="false" clickable="false"
+            style_min_width="60" style_pad_left="6" style_pad_right="6" style_flex_main_place="center"
+            style_flex_cross_place="center" style_flex_track_place="center">
+      <style name="node_chip"/>
+      <lv_label name="hop_short" style_text_font="font_small"/>
+    </lv_obj>
+    <lv_label name="hop_name" flex_grow="1" long_mode="dots"/>
+    <lv_label name="hop_snr" style_text_color="#text_muted" style_text_font="font_small"/>
+  </view>
+</component>

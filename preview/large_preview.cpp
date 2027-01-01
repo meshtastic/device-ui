@@ -4,12 +4,14 @@
  * Code extension (see .lvgl-live-preview.json), which embeds layouts/large as
  * /ui, assets as /assets and the TrueType font as /fonts.
  */
+#include "graphics/common/NodeRoles.h"
 #include "graphics/layout/AssetSource.h"
 #include "graphics/layout/ColorPalette.h"
 #include "graphics/layout/XmlLayout.h"
 #include "graphics/model/ChatStore.h"
 #include "graphics/model/NodeDirectory.h"
 #include "graphics/model/SignalHistory.h"
+#include "graphics/model/TraceRouteModel.h"
 #include "graphics/model/UIModel.h"
 #include "graphics/plugin/BasicPlugins.h"
 #include "graphics/plugin/DashboardPlugin.h"
@@ -42,6 +44,7 @@ class PreviewApp : public IIntentSink
     {
         model.init();
         nodes.init();
+        trace.init();
         chats.init(model.unreadMessages);
         history.init();
         demoData();
@@ -51,7 +54,7 @@ class PreviewApp : public IIntentSink
         auto *menu = new MenuPlugin();
         menu->setAvailability([this](Route r) { return r == Route::Power || navigator.canShow(r); });
         plugins.emplace_back(menu);
-        plugins.emplace_back(new NodesPlugin(nodes));
+        plugins.emplace_back(new NodesPlugin(nodes, trace)); // no physical keyboard: shows the virtual one
         plugins.emplace_back(new ClockPlugin());
         plugins.emplace_back(new GroupsPlugin());
         plugins.emplace_back(new MessagesPlugin(chats, nodes)); // no physical keyboard: shows the virtual one
@@ -97,6 +100,12 @@ class PreviewApp : public IIntentSink
             break;
         case Intent::Kind::SendReaction:
             chats.addReaction(intent.replyId, {nodes.ownNode, 0, false, intent.text});
+            break;
+        case Intent::Kind::NodeAction:
+            nodeAction(intent.arg0, static_cast<NodeAction>(intent.arg1));
+            break;
+        case Intent::Kind::SetNodeAlias:
+            nodes.setAlias(intent.arg0, intent.text);
             break;
         default:
             printf("preview: intent %d ignored\n", (int)intent.kind);
@@ -189,21 +198,7 @@ class PreviewApp : public IIntentSink
 
     void demoData(void)
     {
-        const char *names[][2] = {{"MX1", "ThinkNode MX"},
-                                  {"PGR", "T-Lora Pager"},
-                                  {"RAK", "RAK4631 Base"},
-                                  {"T1K", "T1000-E Tracker"},
-                                  {"HV4", "Heltec V4 Roof"}};
-        nodes.ownNode = 0x1001;
-        for (uint32_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
-            NodeSummary n;
-            n.num = 0x1001 + i;
-            snprintf(n.shortName, sizeof(n.shortName), "%s", names[i][0]);
-            snprintf(n.longName, sizeof(n.longName), "%s", names[i][1]);
-            n.lastHeard = (uint32_t)time(nullptr) - 120 * i;
-            n.hasKey = i != 3;
-            nodes.upsert(n);
-        }
+        demoNodes();
         lv_subject_set_int(model.nodesOnline, 3);
         lv_subject_set_int(model.nodesTotal, (int32_t)nodes.size());
         model.nodesText.setf("3 of %u nodes online", (unsigned)nodes.size());
@@ -212,6 +207,127 @@ class PreviewApp : public IIntentSink
         demoChats();
         demoDashboard();
         tick();
+    }
+
+    // a few nodes with everything the list and details can show, and many plain ones to scroll through
+    void demoNodes(void)
+    {
+        struct Demo {
+            uint32_t num;
+            const char *shortName, *longName;
+            uint8_t role;
+            uint16_t hw;
+            uint32_t age, battery;
+            float voltage;
+            int32_t alt;
+            bool key, mqtt, favorite;
+            int8_t hops;
+        };
+        const Demo demo[] = {
+            {0x1001, "MX1", "ThinkNode MX", 12, 95, 0, 101, 4.23f, 520, true, false, false, 0},
+            {0x1002, "PGR", "T-Lora Pager", 0, 50, 40, 87, 4.02f, 512, true, false, true, 0},
+            {0x1003, "RAK", "RAK4631 Base", 2, 9, 900, 101, 4.18f, 560, true, false, false, 1},
+            {0x1004, "T1K", "T1000-E Tracker", 5, 71, 3600, 64, 3.81f, 498, false, false, false, 2},
+            {0x1005, "HV4", "Heltec V4 Roof", 0, 110, 6 * 3600, 0, 0, 431, true, true, false, 3},
+            {0x9e5bfd29, "hill", "Hilltop Router (MQTT)", 2, 31, 17 * 3600, 0, 0, 1411, true, true, false, -1},
+            {0x69827b28, "7b28", "Meshtastic 7b28", 0, 0, 6 * 3600, 101, 4.28f, 115, false, true, false, -1},
+            {0x30326db8, "Lake", "Lakeside (MQTT)", 0, 43, 6 * 3600, 101, 4.23f, 335, true, true, false, -1},
+        };
+        uint32_t now = (uint32_t)time(nullptr);
+        nodes.ownNode = 0x1001;
+        for (const Demo &d : demo) {
+            NodeSummary n;
+            n.num = d.num;
+            snprintf(n.shortName, sizeof(n.shortName), "%s", d.shortName);
+            snprintf(n.longName, sizeof(n.longName), "%s", d.longName);
+            n.role = d.role;
+            n.hwModel = d.hw;
+            n.lastHeard = now - d.age;
+            n.batteryLevel = d.battery;
+            n.voltage = d.voltage;
+            n.latitude = 481370000 + (int32_t)(d.num % 97) * 20000;
+            n.longitude = 115750000 + (int32_t)(d.num % 89) * 30000;
+            n.altitude = d.alt;
+            n.hasKey = d.key;
+            for (size_t i = 0; d.key && i < sizeof(n.publicKey); i++)
+                n.publicKey[i] = (uint8_t)(d.num * 31 + i * 17);
+            n.viaMqtt = d.mqtt;
+            n.favorite = d.favorite;
+            n.hopsAway = d.hops;
+            n.rssi = d.hops == 0 ? -92 : 0;
+            n.snr = d.hops == 0 ? 6.25f : 0;
+            n.hasUser = d.hw != 0;
+            n.unmessagable = noderole::isUnmessagable(d.role);
+            nodes.upsert(n);
+        }
+        for (uint32_t i = 0; i < 150; i++) {
+            NodeSummary n;
+            n.num = 0x20000000u + i * 0x1357;
+            snprintf(n.shortName, sizeof(n.shortName), "%04x", (unsigned)(n.num & 0xffff));
+            snprintf(n.longName, sizeof(n.longName), "Mesh node %03u", (unsigned)i);
+            n.lastHeard = now - 86400 - i * 600;
+            n.hwModel = 43;
+            n.hopsAway = 1 + i % 5;
+            n.channel = i % 7 == 0;
+            n.viaMqtt = i % 3 == 0;
+            n.hasKey = i % 4 != 0;
+            n.ignored = i == 5;
+            nodes.upsert(n);
+        }
+    }
+
+    void nodeAction(uint32_t num, NodeAction action)
+    {
+        const NodeSummary *node = nodes.get(num);
+        if (!node)
+            return;
+        switch (action) {
+        case NodeAction::ToggleFavorite:
+            nodes.update(num, [](NodeSummary &e) { e.favorite = !e.favorite; });
+            break;
+        case NodeAction::ToggleIgnore:
+            nodes.update(num, [](NodeSummary &e) { e.ignored = !e.ignored; });
+            break;
+        case NodeAction::Remove:
+            nodes.remove(num);
+            break;
+        case NodeAction::ShareContact:
+            model.contactUrl.set("https://meshtastic.org/v/#CNSHy40KEkgKCSFhMWIyYzNkNBIMVGhpbmtOb2RlIE1YGgNNWDEiBsqy7tMJWChoMD"
+                                 "giIKfQhkZKnJ0ztP0sGyOeXpQ1mLw8bN4sVfHxXc9dQ2aA");
+            break;
+        case NodeAction::TraceRoute: {
+            trace.start(num, ++lastId);
+            lv_timer_t *timer = lv_timer_create(
+                [](lv_timer_t *t) {
+                    auto *app = static_cast<PreviewApp *>(lv_timer_get_user_data(t));
+                    app->finishTrace();
+                },
+                1500, this);
+            lv_timer_set_repeat_count(timer, 1);
+            break;
+        }
+        }
+    }
+
+    // nodes of unknown distance do not answer
+    void finishTrace(void)
+    {
+        if (trace.state() != TraceRouteModel::State::Pending)
+            return;
+        const NodeSummary *node = nodes.get(trace.node());
+        if (!node || node->hopsAway < 0) {
+            trace.fail(trace.node(), 0);
+            return;
+        }
+        std::vector<TraceHop> to{{nodes.ownNode}};
+        if (node->hopsAway > 0)
+            to.push_back({0x1003, true, 5.75f});
+        to.push_back({node->num, true, -3.25f});
+        std::vector<TraceHop> back{{node->num}};
+        if (node->hopsAway > 0)
+            back.push_back({UINT32_MAX, false, 0});
+        back.push_back({nodes.ownNode, true, 4.5f});
+        trace.finish(to, back);
     }
 
     void setAlerts(bool banner, bool sound)
@@ -316,6 +432,7 @@ class PreviewApp : public IIntentSink
     XmlLayout layout;
     UIModel model;
     NodeDirectory nodes;
+    TraceRouteModel trace;
     ChatStore chats;
     SignalHistory history;
     Navigator navigator;

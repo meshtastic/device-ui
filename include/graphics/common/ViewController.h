@@ -3,6 +3,7 @@
 #include "comms/IClientBase.h"
 #include "util/AsyncMessageLog.h"
 #include "util/LogRotate.h"
+#include <string>
 #include <time.h>
 
 class MeshtasticView;
@@ -75,6 +76,15 @@ class ViewController
     virtual void removeTextMessages(uint32_t from, uint32_t to, uint8_t ch);
     virtual bool requestPosition(uint32_t to, uint8_t ch, uint32_t requestId);
     virtual void traceRoute(uint32_t to, uint8_t ch, uint8_t hopLimit, uint32_t requestId);
+
+    // node database of the connected radio
+    virtual bool setFavoriteNode(uint32_t nodeNum, bool favorite);
+    virtual bool setIgnoredNode(uint32_t nodeNum, bool ignored);
+    virtual bool removeNodeFromDB(uint32_t nodeNum);
+
+    // local display names of nodes, persisted on this device
+    virtual std::string loadNodeAliases(void);
+    virtual bool storeNodeAliases(const std::string &text);
 
     // helpers
     virtual bool sendAdminMessage(meshtastic_AdminMessage &config, uint32_t nodeId);

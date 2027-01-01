@@ -24,8 +24,8 @@ Only `VIEW_480x222` (EEZ) and `VIEW_LARGE` (XML) use this framework (`MUI_PLUGGA
 | Routes, Intents | `include/graphics/plugin/Intent.h`; ids/titles in `source/graphics/layout/LayoutProvider.cpp` (`routeId`, `routeTitle`) |
 | Plugin base | `include/graphics/plugin/GfxPlugin.h`, `source/graphics/plugins/GfxPlugin.cpp` |
 | Screen stack | `include/graphics/plugin/Navigator.h` |
-| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Clock, Groups, Screen), `DashboardPlugin` (card dashboard: chart, QR, overlay), `NodesPlugin` (collection + dynamic rows), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`) |
-| Models | `include/graphics/model/` - `UIModel` (named scalar subjects), `NodeDirectory`, `ChatStore`, `Subjects.h` (`StringSubject`, `ChangePublisher`) |
+| Reference plugins | `BasicPlugins.{h,cpp}` (Menu, Clock, Groups, Screen), `DashboardPlugin` (card dashboard: chart, QR, overlay), `NodesPlugin` (virtualized list, details pane, popup menus and dialogs), `MessagesPlugin` (collection + input), `MapPlugin` (`keepAlive`) |
+| Models | `include/graphics/model/` - `UIModel` (named scalar subjects), `NodeDirectory` (with local display names), `NodeListQuery` (sort/filter), `ChatStore`, `TraceRouteModel`, `Subjects.h` (`StringSubject`, `ChangePublisher`) |
 | Presenter | `source/graphics/TFT/PluggableView.cpp` - `createPlugins()`, `onIntent()`, all `MeshtasticView` overrides |
 | Layouts | `source/graphics/layout/XmlLayout.cpp` + `layouts/large/*.xml`; `source/graphics/layout/EezLayout.cpp` + `generated/ui_480x222/` |
 | Generators | `tools/gen_ui_bundle.py` (XML+SVG -> `generated/ui_large/ui_bundle.c`), `tools/eez_names.py` (EEZ widget names); both run from `extra_script.py` |
@@ -94,6 +94,7 @@ Rules:
     - `sent_message` / `received_message`: `time_label`, `text_label`
   - Components a layout may leave out (check `layout->hasWidget()`), listed in `LayoutProvider.h`: `message_separator`, `reaction_chip`, `tapback_menu`, `virtual_keyboard`.
   - A new component needs an entry in every layout (step 5).
+- **Long lists** (hundreds of entries): don't create a widget per entry. Use `VirtualList` (`include/graphics/plugin/VirtualList.h`): give it the panel, a row factory and a bind function, then the keys in display order; rows are equally high and recycled.
 - **Lifetime**: `onDetach()` clears every cached `lv_obj_t *`; the widgets are already being deleted. Keep no state in widgets (`user_data`, label text read back), because it is gone after the next visit. `keepAlive()` returning true is for expensive screens only (MapPlugin).
 - **Focus**: override `defaultFocus()` if the first focusable slot is the wrong one (encoder/keypad devices).
 - **Visibility**: use `lv_obj_set_hidden(obj, bool)`; `lv_obj_add_flag`/`remove_flag`/`set_flag` are deprecated in LVGL 9.6.

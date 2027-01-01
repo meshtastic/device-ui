@@ -1,4 +1,5 @@
 #include "graphics/plugin/DashboardPlugin.h"
+#include "graphics/common/QrCode.h"
 #include "graphics/layout/ColorPalette.h"
 #include "graphics/model/SignalHistory.h"
 #include "graphics/model/UIModel.h"
@@ -85,26 +86,6 @@ static_assert(sizeof(dashSlots) / sizeof(dashSlots[0]) == static_cast<size_t>(Da
 // plotted RSSI range in dBm
 static constexpr int32_t rssiMin = -130;
 static constexpr int32_t rssiMax = -40;
-
-#if LV_USE_QRCODE
-// lv_qrcode pads what its canvas has beyond whole modules with white, which makes a thick frame:
-// size the canvas to the code itself and draw a two module quiet zone as border instead
-static void fitQr(lv_obj_t *qr, size_t len, int32_t room)
-{
-    // byte mode capacity of QR versions 1..13 at error correction level M, which lv_qrcode uses
-    static constexpr uint16_t capacity[] = {14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331};
-    int32_t modules = 21;
-    for (uint16_t c : capacity) {
-        if (len <= c)
-            break;
-        modules += 4;
-    }
-    constexpr int32_t quietModules = 2;
-    int32_t scale = LV_MAX(room / (modules + 2 * quietModules), 1);
-    lv_qrcode_set_size(qr, modules * scale);
-    lv_obj_set_style_border_width(qr, quietModules * scale, 0);
-}
-#endif
 
 const char *const *DashboardPlugin::slotNames(size_t &count) const
 {
@@ -226,25 +207,16 @@ void DashboardPlugin::attachQr(void)
                 lv_obj_t *obj = lv_observer_get_target_obj(observer);
                 const char *url = lv_subject_get_string(subject);
                 if (url && *url) {
-                    fitQr(obj, strlen(url),
-                          static_cast<int32_t>(reinterpret_cast<intptr_t>(lv_observer_get_user_data(observer))));
+                    fitQrCode(obj, strlen(url),
+                              static_cast<int32_t>(reinterpret_cast<intptr_t>(lv_observer_get_user_data(observer))));
                     lv_qrcode_set_data(obj, url);
                 }
                 lv_obj_set_hidden(obj, !url || !*url);
             },
             qr, reinterpret_cast<void *>(static_cast<intptr_t>(room[i])));
-        // scanners want dark on light; night vision keeps the light side red
         lv_subject_add_observer_obj(
             model->colorScheme,
-            [](lv_observer_t *observer, lv_subject_t *subject) {
-                lv_obj_t *obj = lv_observer_get_target_obj(observer);
-                bool red = lv_subject_get_int(subject) == static_cast<int32_t>(colors::Scheme::Red);
-                lv_qrcode_set_dark_color(obj, lv_color_black());
-                lv_qrcode_set_light_color(obj, red ? colors::accent() : lv_color_white());
-                lv_obj_set_style_border_color(obj, red ? colors::accent() : lv_color_white(), 0);
-                lv_obj_invalidate(obj);
-            },
-            qr, nullptr);
+            [](lv_observer_t *observer, lv_subject_t *) { colorQrCode(lv_observer_get_target_obj(observer)); }, qr, nullptr);
     }
 
     if (!card || !overlay)

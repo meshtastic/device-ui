@@ -1,0 +1,16 @@
+<!-- Entry of a popup menu for destructive actions: icon and title in the danger colour. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="icon" type="image" default=""/>
+  </api>
+  <view extends="lv_button" width="100%" height="44" flex_flow="row" scrollable="false"
+        style_flex_cross_place="center" style_flex_track_place="center">
+    <style name="menu_entry"/>
+    <style name="menu_entry_danger"/>
+    <style name="menu_entry_pressed" selector="pressed"/>
+    <style name="tile_focused" selector="focus_key"/>
+    <lv_image src="$icon"><style name="icon_error"/></lv_image>
+    <lv_label name="title" text="$title"/>
+  </view>
+</component>

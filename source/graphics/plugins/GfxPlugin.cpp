@@ -130,3 +130,9 @@ void GfxPlugin::bindText(lv_obj_t *label, lv_subject_t *subject, const char *fmt
     if (label && subject)
         lv_label_bind_text(label, subject, fmt);
 }
+
+void GfxPlugin::setOneLine(lv_obj_t *label)
+{
+    if (label)
+        lv_obj_set_height(label, lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN)));
+}

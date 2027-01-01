@@ -38,7 +38,7 @@ void UIModel::init(void)
         &radioFreqText,   &radioRegionText, &radioPresetText, &radioSfText,   &radioBwText,    &radioCrText,  &radioPowerText,
         &radioRssiText,   &radioSnrText,    &radioAgeText,    &radioUtilText, &gpsStatusText,  &gpsLatText,   &gpsLonText,
         &gpsAltText,      &wifiStatusText,  &wifiIpText,      &wifiRssiText,  &mqttStatusText, &mqttRootText, &mqttServerText,
-        &storageText,     &storageDirsText, &heapText,        &lvglText,      &blankText};
+        &storageText,     &storageDirsText, &heapText,        &lvglText,      &blankText,      &contactUrl};
     for (StringSubject *s : strings)
         s->init();
     for (StringSubject &s : channelName)
@@ -85,6 +85,7 @@ void UIModel::forEachSubject(const std::function<void(const char *name, lv_subje
     fn("own_hw_text", ownHwText.subject());
     fn("own_fw_text", ownFwText.subject());
     fn("share_url", shareUrl.subject());
+    fn("contact_url", contactUrl.subject());
     fn("radio_freq_text", radioFreqText.subject());
     fn("radio_region_text", radioRegionText.subject());
     fn("radio_preset_text", radioPresetText.subject());

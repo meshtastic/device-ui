@@ -1,0 +1,17 @@
+<!-- One labelled value of the node details; the instance sets title and icon, the plugin the "value" label. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="icon" type="image" default=""/>
+  </api>
+  <view extends="lv_obj" width="49%" height="content" flex_flow="column" scrollable="false" clickable="false">
+    <style name="field"/>
+    <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" clickable="false"
+            style_flex_cross_place="center" style_pad_column="6">
+      <style name="box"/>
+      <lv_image src="$icon"><style name="icon_dim"/></lv_image>
+      <lv_label text="$title" style_text_font="font_small" style_text_color="#text_muted"/>
+    </lv_obj>
+    <lv_label name="value" width="100%" long_mode="wrap"/>
+  </view>
+</component>

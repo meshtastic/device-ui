@@ -28,6 +28,9 @@ const char *routeId(Route r);
 // translatable display title
 const char *routeTitle(Route r);
 
+// what the node list can ask for, applied to the node given with the intent
+enum class NodeAction : uint8_t { ToggleFavorite, ToggleIgnore, Remove, TraceRoute, ShareContact };
+
 /**
  * Something a plugin asks the outside world to do. Plugins never navigate or
  * talk to the mesh themselves; they emit an Intent and the view decides.
@@ -45,7 +48,9 @@ struct Intent {
         SendReaction, // like SendText with text = emoji, replyId = the message's packet id
         Toggle,       // arg0 = plugin specific toggle id
         Shutdown,
-        SetColorScheme // arg0 = colors::Scheme
+        SetColorScheme, // arg0 = colors::Scheme
+        NodeAction,     // arg0 = node number, arg1 = NodeAction
+        SetNodeAlias    // arg0 = node number, text = local display name, empty restores the node's own
     };
 
     Kind kind = Kind::Navigate;
@@ -72,6 +77,11 @@ struct Intent {
     static Intent toggle(Route r, uint32_t id) { return {Kind::Toggle, r, id, 0, nullptr}; }
     static Intent shutdown(void) { return {Kind::Shutdown, Route::Power, 0, 0, nullptr}; }
     static Intent colorScheme(uint8_t scheme) { return {Kind::SetColorScheme, Route::Settings, scheme, 0, nullptr}; }
+    static Intent nodeAction(NodeAction action, uint32_t node)
+    {
+        return {Kind::NodeAction, Route::Nodes, node, static_cast<uint32_t>(action), nullptr};
+    }
+    static Intent setNodeAlias(uint32_t node, const char *name) { return {Kind::SetNodeAlias, Route::Nodes, node, 0, name}; }
 };
 
 class IIntentSink

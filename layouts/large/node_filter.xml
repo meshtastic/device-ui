@@ -1,0 +1,35 @@
+<!-- Sort order and filters of the node list. Touching outside of "filter_card" closes it. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="scrim"/>
+    <lv_obj name="filter_card" width="700" height="content" style_max_height="540" flex_flow="row">
+      <style name="popup"/>
+      <lv_obj width="36%" height="content" flex_flow="column" scrollable="false" style_pad_row="2">
+        <style name="box"/>
+        <lv_label text="Sort by"><style name="popup_title"/></lv_label>
+        <sort_item name="sort_heard" title="Last heard"/>
+        <sort_item name="sort_name" title="A-Z"/>
+        <sort_item name="sort_distance" title="Distance"/>
+        <sort_item name="sort_hops" title="Hops away"/>
+        <sort_item name="sort_channel" title="Channel"/>
+        <sort_item name="sort_mqtt" title="via MQTT"/>
+        <sort_item name="sort_favorite" title="via Favorite"/>
+      </lv_obj>
+      <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" style_pad_row="2">
+        <style name="box"/>
+        <lv_label text="Filter by"><style name="popup_title"/></lv_label>
+        <filter_item name="filter_infrastructure" title="Exclude infrastructure"/>
+        <filter_item name="filter_unknown" title="Include unknown"/>
+        <filter_item name="filter_offline" title="Hide offline nodes"/>
+        <filter_item name="filter_direct" title="Only show direct nodes"/>
+        <filter_item name="filter_ignored" title="Only show ignored nodes"/>
+        <filter_item name="filter_signed" title="Signed only"/>
+        <filter_item name="filter_encrypted" title="Encrypted only">
+          <lv_image src="svg:lock@20"><style name="icon_good"/></lv_image>
+        </filter_item>
+        <filter_item name="filter_mqtt" title="Exclude MQTT"/>
+        <filter_item name="filter_unheard" title="Hide unheard nodes"/>
+      </lv_obj>
+    </lv_obj>
+  </view>
+</component>

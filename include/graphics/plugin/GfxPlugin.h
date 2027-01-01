@@ -72,6 +72,8 @@ class GfxPlugin
     void observe(ChangePublisher &publisher, std::function<void(const ModelChange &)> fn);
     // bind a label to a model subject (no-op if either is missing)
     static void bindText(lv_obj_t *label, lv_subject_t *subject, const char *fmt = nullptr);
+    // cut a label of one line with dots instead of wrapping it
+    static void setOneLine(lv_obj_t *label);
 
     // routes widgets created inside the scope into this plugin's input group
     class GroupScope

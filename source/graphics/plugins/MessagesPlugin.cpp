@@ -1,5 +1,6 @@
 #include "graphics/plugin/MessagesPlugin.h"
 #include "graphics/common/NodeColors.h"
+#include "graphics/common/RoutingErrors.h"
 #include "graphics/layout/ColorPalette.h"
 #include "graphics/model/UIModel.h"
 #include "lv_i18n.h"
@@ -49,13 +50,6 @@ void setHidden(lv_obj_t *obj, bool hidden)
 {
     if (obj)
         lv_obj_set_hidden(obj, hidden);
-}
-
-// cut a one-line label with dots instead of wrapping it
-void setOneLine(lv_obj_t *label)
-{
-    if (label)
-        lv_obj_set_height(label, lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN)));
 }
 
 // the fonts have no glyphs for emoji modifiers: drop variation selectors, joiners and skin tones
@@ -146,44 +140,6 @@ std::string listTime(uint32_t t, bool h12)
     return formatTime(t, now - t < 6 * 86400 ? "%a" : "%d %b");
 }
 
-// meshtastic_Routing_Error
-const char *errorText(uint8_t error)
-{
-    switch (error) {
-    case 1:
-        return _("no route");
-    case 2:
-        return _("rejected");
-    case 3:
-        return _("timeout");
-    case 4:
-        return _("no interface");
-    case 5:
-        return _("max retries");
-    case 6:
-        return _("no channel");
-    case 7:
-        return _("too large");
-    case 8:
-        return _("no response");
-    case 9:
-        return _("duty cycle limit");
-    case 32:
-        return _("bad request");
-    case 33:
-        return _("not authorized");
-    case 34:
-        return _("encryption failed");
-    case 35:
-    case 39:
-        return _("no public key");
-    case 38:
-        return _("rate limited");
-    default:
-        return _("failed");
-    }
-}
-
 // avatar colours as in the node list; the night vision scheme keeps the palette's colours
 void applyNodeColor(lv_obj_t *obj, uint32_t node)
 {
@@ -223,8 +179,8 @@ std::string chatTitle(const NodeDirectory &nodes, const UIModel *model, uint32_t
         return buf;
     }
     const NodeSummary *n = nodes.get(key);
-    if (n && n->longName[0])
-        return n->longName;
+    if (n && n->displayName()[0])
+        return n->displayName();
     if (n && n->shortName[0])
         return n->shortName;
     snprintf(buf, sizeof(buf), "!%08x", (unsigned)key);
@@ -748,8 +704,8 @@ void MessagesPlugin::appendMessage(const Chat &chat, size_t index)
         if (lv_obj_t *sender = child(e.widget, "sender_label")) {
             const NodeSummary *n = nodes.get(msg.from);
             std::string name = shortName(nodes, msg.from);
-            if (n && n->longName[0])
-                name += std::string("  ") + n->longName;
+            if (n && n->displayName()[0])
+                name += std::string("  ") + n->displayName();
             lv_label_set_text(sender, name.c_str());
             lv_obj_set_hidden(sender, false);
             applyNodeColor(sender, msg.from);
@@ -838,9 +794,9 @@ void MessagesPlugin::applyStatus(lv_obj_t *widget, const Chat &chat, const ChatM
     }
     if (lv_obj_t *error = child(widget, "error_label")) {
         if (s == Status::Failed && msg.error)
-            lv_label_set_text_fmt(error, "%s (%u)", errorText(msg.error), (unsigned)msg.error);
+            lv_label_set_text_fmt(error, "%s (%u)", routingErrorText(msg.error), (unsigned)msg.error);
         else
-            lv_label_set_text(error, errorText(0));
+            lv_label_set_text(error, routingErrorText(0));
         lv_obj_set_hidden(error, s != Status::Failed);
     }
     if (lv_obj_t *bubble = child(widget, "bubble")) {

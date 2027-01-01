@@ -19,6 +19,8 @@ class UIModel;
  * Optional (see hasWidget()): "message_separator" : date_label "reaction_chip" : emoji_image, emoji_label
  * "tapback_menu" : tapback_bar, tapback_0..5 with emoji_image "virtual_keyboard" : (root keyboard)
  * The tapbacks are the images tapback_<love|like|dislike|laugh|emphasize|question>[_small] of image().
+ * The node list's popups "node_menu", "node_filter", "node_rename", "node_confirm", "node_trace" (with
+ * "trace_hop") and "node_qr" are optional too; their child names are those of layouts/large.
  */
 class LayoutProvider
 {

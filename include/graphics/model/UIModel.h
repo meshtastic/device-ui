@@ -59,7 +59,8 @@ class UIModel
     StringSubject ownRoleText{32}; // "Client"
     StringSubject ownHwText{32};   // "THINKNODE_M5"
     StringSubject ownFwText{32};
-    StringSubject shareUrl{384}; // contact URL for the QR code, empty while unknown
+    StringSubject shareUrl{384};   // contact URL for the QR code, empty while unknown
+    StringSubject contactUrl{384}; // contact URL of the node shared from the node list
 
     // dashboard: radio
     StringSubject radioFreqText{16};
@@ -106,6 +107,7 @@ class UIModel
     StringSubject blankText{4};
 
     bool use12hClock = false; // set before the screens are built from the display config
+    bool metricUnits = true;
 
     void init(void);
     bool isInitialised(void) const { return nodesOnline != nullptr; }

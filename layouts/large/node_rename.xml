@@ -1,0 +1,41 @@
+<!-- Local display name of a node; the on-screen keyboard goes into "rename_keyboard". -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false" flex_flow="column">
+    <style name="scrim"/>
+    <lv_obj width="100%" flex_grow="1" scrollable="false" clickable="false">
+      <style name="box"/>
+      <lv_obj name="rename_card" width="560" height="content" flex_flow="column" align="center" scrollable="false">
+        <style name="dialog"/>
+        <lv_label text="Set display name" style_text_font="font_large"/>
+        <lv_label width="100%" long_mode="wrap" style_text_color="#text_muted" style_text_font="font_small"
+                  text="Only shown on this device. Sharing and export use the node's own name."/>
+        <lv_textarea name="rename_input" width="100%" one_line="true">
+          <style name="input"/>
+          <style name="input_focused" selector="focused"/>
+        </lv_textarea>
+        <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center">
+          <style name="box"/>
+          <lv_button name="rename_reset" height="44">
+            <style name="button_secondary"/>
+            <style name="tile_focused" selector="focus_key"/>
+            <lv_label text="Use node name" align="center"/>
+          </lv_button>
+          <lv_obj height="1" flex_grow="1" clickable="false"><style name="plain"/></lv_obj>
+          <lv_button name="rename_cancel" height="44">
+            <style name="button_secondary"/>
+            <style name="tile_focused" selector="focus_key"/>
+            <lv_label text="Cancel" align="center"/>
+          </lv_button>
+          <lv_button name="rename_save" height="44">
+            <style name="button_primary"/>
+            <style name="tile_focused" selector="focus_key"/>
+            <lv_label text="Save" align="center"/>
+          </lv_button>
+        </lv_obj>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="rename_keyboard" width="100%" height="content" scrollable="false" hidden="true">
+      <style name="box"/>
+    </lv_obj>
+  </view>
+</component>

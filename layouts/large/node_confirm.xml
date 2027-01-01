@@ -1,0 +1,25 @@
+<!-- Confirmation before a node is removed from the node database. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="scrim"/>
+    <lv_obj width="480" height="content" flex_flow="column" align="center" scrollable="false">
+      <style name="dialog"/>
+      <lv_label name="confirm_title" width="100%" long_mode="wrap" style_text_font="font_large"/>
+      <lv_label width="100%" long_mode="wrap" style_text_color="#text_muted"
+                text="The radio deletes the node from its node database. It comes back when it is heard again."/>
+      <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_main_place="end">
+        <style name="box"/>
+        <lv_button name="confirm_cancel" height="44">
+          <style name="button_secondary"/>
+          <style name="tile_focused" selector="focus_key"/>
+          <lv_label text="Cancel" align="center"/>
+        </lv_button>
+        <lv_button name="confirm_ok" height="44">
+          <style name="button_danger"/>
+          <style name="tile_focused" selector="focus_key"/>
+          <lv_label text="Remove" align="center"/>
+        </lv_button>
+      </lv_obj>
+    </lv_obj>
+  </view>
+</component>

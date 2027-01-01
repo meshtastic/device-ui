@@ -4,6 +4,7 @@
 
 #include "graphics/common/HardwareModelNames.h"
 #include "graphics/common/LoRaPresets.h"
+#include "graphics/common/NodeRoles.h"
 #include "graphics/common/Ringtones.h"
 #include "graphics/common/ViewController.h"
 #include "graphics/driver/DisplayDriver.h"
@@ -45,39 +46,7 @@
 
 namespace
 {
-const char *roleName(meshtastic_Config_DeviceConfig_Role role)
-{
-    switch (role) {
-    case meshtastic_Config_DeviceConfig_Role_CLIENT:
-        return "Client";
-    case meshtastic_Config_DeviceConfig_Role_CLIENT_MUTE:
-        return "Client Mute";
-    case meshtastic_Config_DeviceConfig_Role_ROUTER:
-        return "Router";
-    case meshtastic_Config_DeviceConfig_Role_ROUTER_CLIENT:
-        return "Router Client";
-    case meshtastic_Config_DeviceConfig_Role_REPEATER:
-        return "Repeater";
-    case meshtastic_Config_DeviceConfig_Role_TRACKER:
-        return "Tracker";
-    case meshtastic_Config_DeviceConfig_Role_SENSOR:
-        return "Sensor";
-    case meshtastic_Config_DeviceConfig_Role_TAK:
-        return "TAK";
-    case meshtastic_Config_DeviceConfig_Role_CLIENT_HIDDEN:
-        return "Client Hidden";
-    case meshtastic_Config_DeviceConfig_Role_LOST_AND_FOUND:
-        return "Lost & Found";
-    case meshtastic_Config_DeviceConfig_Role_TAK_TRACKER:
-        return "TAK Tracker";
-    case meshtastic_Config_DeviceConfig_Role_ROUTER_LATE:
-        return "Router Late";
-    case meshtastic_Config_DeviceConfig_Role_CLIENT_BASE:
-        return "Client Base";
-    default:
-        return "?";
-    }
-}
+constexpr uint32_t traceCooldownMs = 30 * 1000; // the firmware accepts one trace route per 30 s from a client
 
 void formatBytes(char *buf, size_t len, uint64_t bytes)
 {
@@ -142,7 +111,9 @@ void PluggableView::createPlugins(void)
     menu->setAvailability([this](Route r) { return r == Route::Power || navigator.canShow(r); });
     plugins.emplace_back(menu);
     plugins.emplace_back(new DashboardPlugin(&signalHistory));
-    plugins.emplace_back(new NodesPlugin(nodeStore));
+    auto nodesPlugin = new NodesPlugin(nodeStore, traceRouteModel);
+    nodesPlugin->setPhysicalKeyboard([] { return InputDriver::instance()->hasKeyboardDevice(); });
+    plugins.emplace_back(nodesPlugin);
     plugins.emplace_back(new GroupsPlugin());
     auto messages = new MessagesPlugin(chatStore, nodeStore);
     messages->setPhysicalKeyboard([] { return InputDriver::instance()->hasKeyboardDevice(); });
@@ -167,6 +138,8 @@ void PluggableView::init(IClientBase *client)
 
     model.init();
     nodeStore.init();
+    nodeStore.loadAliases(controller->loadNodeAliases());
+    traceRouteModel.init();
     chatStore.init(model.unreadMessages);
     signalHistory.init();
     // reading messages changes the unread counter, and with it the number of read ones
@@ -302,7 +275,121 @@ void PluggableView::onIntent(const Intent &intent)
             controller->storeUIConfig(db.uiConfig);
         }
         break;
+    case Intent::Kind::NodeAction:
+        onNodeAction(intent.arg0, static_cast<NodeAction>(intent.arg1));
+        break;
+    case Intent::Kind::SetNodeAlias:
+        nodeStore.setAlias(intent.arg0, intent.text);
+        controller->storeNodeAliases(nodeStore.serializeAliases());
+        break;
     }
+}
+
+void PluggableView::onNodeAction(uint32_t nodeNum, NodeAction action)
+{
+    const NodeSummary *node = nodeStore.get(nodeNum);
+    if (!node)
+        return;
+    switch (action) {
+    case NodeAction::ToggleFavorite: {
+        bool favorite = !node->favorite;
+        if (controller->setFavoriteNode(nodeNum, favorite))
+            nodeStore.update(nodeNum, [favorite](NodeSummary &e) { e.favorite = favorite; });
+        break;
+    }
+    case NodeAction::ToggleIgnore: {
+        bool ignored = !node->ignored;
+        if (controller->setIgnoredNode(nodeNum, ignored))
+            nodeStore.update(nodeNum, [ignored](NodeSummary &e) { e.ignored = ignored; });
+        break;
+    }
+    case NodeAction::Remove:
+        if (nodeNum != ownNode && controller->removeNodeFromDB(nodeNum))
+            removeNode(nodeNum);
+        break;
+    case NodeAction::TraceRoute:
+        startTraceRoute(nodeNum);
+        break;
+    case NodeAction::ShareContact: {
+        meshtastic_User user = db.user;
+        if (nodeNum != ownNode) {
+            user = meshtastic_User_init_zero;
+            if (node->userId[0])
+                snprintf(user.id, sizeof(user.id), "%s", node->userId);
+            else
+                snprintf(user.id, sizeof(user.id), "!%08x", (unsigned)nodeNum);
+            snprintf(user.long_name, sizeof(user.long_name), "%s", node->longName);
+            snprintf(user.short_name, sizeof(user.short_name), "%s", node->shortName);
+            user.role = (meshtastic_Config_DeviceConfig_Role)node->role;
+            user.hw_model = (meshtastic_HardwareModel)node->hwModel;
+            user.is_licensed = node->licensed;
+            user.has_is_unmessagable = node->unmessagable;
+            user.is_unmessagable = node->unmessagable;
+            if (node->hasKey) {
+                user.public_key.size = sizeof(node->publicKey);
+                memcpy(user.public_key.bytes, node->publicKey, sizeof(node->publicKey));
+            }
+        }
+        model.contactUrl.set(contactUrl(nodeNum, user).c_str());
+        break;
+    }
+    }
+}
+
+void PluggableView::startTraceRoute(uint32_t nodeNum)
+{
+    const NodeSummary *node = nodeStore.get(nodeNum);
+    if (!node || nodeNum == ownNode)
+        return;
+    TraceRouteModel::State state = traceRouteModel.state();
+    if (traceSent && lv_tick_elaps(traceTick) < traceCooldownMs) {
+        // keep showing the running or finished trace of this node
+        if (traceRouteModel.node() != nodeNum || state == TraceRouteModel::State::Failed)
+            traceRouteModel.fail(nodeNum, meshtastic_Routing_Error_RATE_LIMIT_EXCEEDED);
+        return;
+    }
+    int hops = node->hopsAway < 0 ? 5 : node->hopsAway;
+    if (hops < (int)db.config.lora.hop_limit)
+        hops++;
+    uint8_t hopLimit = (uint8_t)std::clamp(hops, 1, 7);
+    uint8_t channel = node->channel;
+    uint32_t requestId = requests.addRequest(nodeNum, ResponseHandler::TraceRouteRequest);
+    traceRouteModel.start(nodeNum, requestId);
+    traceSent = true;
+    traceTick = lv_tick_get();
+    controller->traceRoute(nodeNum, channel, hopLimit, requestId);
+}
+
+void PluggableView::handleResponse(uint32_t from, uint32_t id, const meshtastic_Routing &routing, const meshtastic_MeshPacket &p)
+{
+    (void)p;
+    if (routing.which_variant == meshtastic_Routing_route_reply_tag)
+        handleResponse(from, id, routing.route_reply);
+}
+
+void PluggableView::handleResponse(uint32_t from, uint32_t id, const meshtastic_RouteDiscovery &route)
+{
+    if (traceRouteModel.state() != TraceRouteModel::State::Pending || id != traceRouteModel.request())
+        return;
+    // `via` lists the intermediate nodes, `snr` what each receiver measured (INT8_MIN unknown, dB * 4)
+    auto hops = [](uint32_t first, const uint32_t *via, size_t count, uint32_t last, const int8_t *snr, size_t snrCount) {
+        std::vector<TraceHop> out{{first, false, 0}};
+        for (size_t i = 0; i <= count; i++) {
+            TraceHop hop{i < count ? via[i] : last, false, 0};
+            if (i < snrCount && snr[i] != INT8_MIN) {
+                hop.hasSnr = true;
+                hop.snr = snr[i] / 4.0f;
+            }
+            out.push_back(hop);
+        }
+        return out;
+    };
+    auto towards = hops(ownNode, route.route, route.route_count, from, route.snr_towards, route.snr_towards_count);
+    std::vector<TraceHop> back;
+    if (route.snr_back_count)
+        back = hops(from, route.route_back, route.route_back_count, ownNode, route.snr_back, route.snr_back_count);
+    requests.removeRequest(id);
+    traceRouteModel.finish(std::move(towards), std::move(back));
 }
 
 void PluggableView::onDashboardToggle(uint32_t id)
@@ -429,6 +516,14 @@ void PluggableView::textMessageStatus(uint32_t requestId, LogMessage::MsgStatus 
 void PluggableView::textMessageDelivery(uint32_t requestId, LogMessage::MsgStatus status, meshtastic_Routing_Error error,
                                         int32_t rssi)
 {
+    if (traceRouteModel.state() == TraceRouteModel::State::Pending && requestId == traceRouteModel.request()) {
+        // only failures matter, the route arrives with its own reply
+        if (status == LogMessage::eFailed || status == LogMessage::eNoResponse) {
+            requests.removeRequest(requestId);
+            traceRouteModel.fail(traceRouteModel.node(), (uint8_t)error);
+        }
+        return;
+    }
     switch (status) {
     case LogMessage::eHeard:
         chatStore.setDelivery(requestId, ChatMessage::Status::Heard, 0, (int16_t)rssi);
@@ -482,20 +577,21 @@ void PluggableView::setOwnUser(const meshtastic_User &user)
             model.ownHwText.set(name);
     }
     if (!db.config.has_device)
-        model.ownRoleText.set(roleName(user.role));
+        model.ownRoleText.set(noderole::name(user.role));
     updateShareUrl();
 }
 
 void PluggableView::updateShareUrl(void)
 {
-    if (!ownNode) {
-        model.shareUrl.set("");
-        return;
-    }
+    model.shareUrl.set(ownNode ? contactUrl(ownNode, db.user).c_str() : "");
+}
+
+std::string PluggableView::contactUrl(uint32_t nodeNum, const meshtastic_User &user)
+{
     meshtastic_SharedContact contact = meshtastic_SharedContact_init_zero;
-    contact.node_num = ownNode;
+    contact.node_num = nodeNum;
     contact.has_user = true;
-    contact.user = db.user;
+    contact.user = user;
 
     meshtastic_Data_payload_t payload;
     payload.size = pb_encode_to_bytes(payload.bytes, sizeof(payload.bytes), &meshtastic_SharedContact_msg, &contact);
@@ -503,7 +599,52 @@ void PluggableView::updateShareUrl(void)
     std::replace(data.begin(), data.end(), '+', '-');
     std::replace(data.begin(), data.end(), '/', '_');
     data.erase(data.find_last_not_of('=') + 1);
-    model.shareUrl.set(data.empty() ? "" : ("https://meshtastic.org/v/#" + data).c_str());
+    return data.empty() ? "" : "https://meshtastic.org/v/#" + data;
+}
+
+void PluggableView::applyUser(NodeSummary &node, const meshtastic_User &user)
+{
+    snprintf(node.shortName, sizeof(node.shortName), "%s", user.short_name);
+    snprintf(node.longName, sizeof(node.longName), "%s", user.long_name);
+    snprintf(node.userId, sizeof(node.userId), "%s", user.id);
+    node.role = (uint8_t)user.role;
+    node.hwModel = (uint16_t)user.hw_model;
+    node.hasKey = user.public_key.size != 0;
+    memset(node.publicKey, 0, sizeof(node.publicKey));
+    memcpy(node.publicKey, user.public_key.bytes, std::min<size_t>(user.public_key.size, sizeof(node.publicKey)));
+    node.licensed = user.is_licensed;
+    node.unmessagable = user.has_is_unmessagable ? user.is_unmessagable : noderole::isUnmessagable(node.role);
+    node.hasUser = true;
+}
+
+void PluggableView::applyNodeInfo(NodeSummary &node, const meshtastic_NodeInfo &info)
+{
+    node.lastHeard = std::max<uint32_t>(node.lastHeard, info.last_heard);
+    node.viaMqtt = info.via_mqtt;
+    node.favorite = info.is_favorite;
+    node.ignored = info.is_ignored;
+    node.keyVerified = info.is_key_manually_verified;
+    node.signsPackets = info.has_xeddsa_signed;
+    node.heardOnCurrentLora = info.heard_on_current_lora;
+    node.hopsAway = info.has_hops_away ? (int8_t)info.hops_away : -1;
+    node.snr = info.snr;
+}
+
+void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &node)
+{
+    // without user info a known node keeps the name it has
+    if (!nodeStore.contains(nodeNum))
+        MeshtasticView::addOrUpdateNode(nodeNum, channel, node);
+    nodeStore.update(nodeNum, [&node](NodeSummary &e) { applyNodeInfo(e, node); });
+}
+
+void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, uint32_t lastHeard, eRole role, bool hasKey, bool viaMqtt)
+{
+    bool known = nodeStore.contains(nodeNum);
+    MeshtasticView::addOrUpdateNode(nodeNum, channel, lastHeard, role, hasKey, viaMqtt);
+    // created from a packet alone: the name is a placeholder
+    if (!known)
+        nodeStore.update(nodeNum, [](NodeSummary &e) { e.hasUser = false; });
 }
 
 void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &nodei,
@@ -517,6 +658,10 @@ void PluggableView::addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const mes
     } else {
         updateNode(nodeNum, channel, cfg);
     }
+    nodeStore.update(nodeNum, [&](NodeSummary &e) {
+        applyUser(e, cfg);
+        applyNodeInfo(e, nodei);
+    });
 }
 
 void PluggableView::addNode(uint32_t nodeNum, uint8_t ch, const char *userShort, const char *userLong, uint32_t lastHeard,
@@ -549,10 +694,7 @@ void PluggableView::updateNode(uint32_t nodeNum, uint8_t ch, const meshtastic_Us
         // NodeInfo packets carry no channel index (-1): keep the known one
         if (ch < c_max_channels)
             e.channel = ch;
-        snprintf(e.shortName, sizeof(e.shortName), "%s", cfg.short_name);
-        snprintf(e.longName, sizeof(e.longName), "%s", cfg.long_name);
-        e.role = (uint8_t)cfg.role;
-        e.hasKey = cfg.public_key.size != 0;
+        applyUser(e, cfg);
     });
     if (nodeNum == ownNode)
         setOwnUser(cfg);
@@ -571,7 +713,9 @@ void PluggableView::updateLastHeard(uint32_t nodeNum)
 {
     time_t now;
     time(&now);
-    nodeStore.update(nodeNum, [now](NodeSummary &e) { e.lastHeard = (uint32_t)now; });
+    // packets replayed after a sync carry the time the node was really heard
+    uint32_t heard = packetTime && packetTime < (uint32_t)now ? packetTime : (uint32_t)now;
+    nodeStore.update(nodeNum, [heard](NodeSummary &e) { e.lastHeard = std::max(e.lastHeard, heard); });
 }
 
 void PluggableView::updateNodesStatus(void)
@@ -584,14 +728,14 @@ void PluggableView::updateNodesStatus(void)
 void PluggableView::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision)
 {
     (void)precision;
-    if (nodeNum != ownNode) {
-        nodeStore.update(nodeNum, [lat, lon](NodeSummary &e) {
+    if (lat || lon) {
+        nodeStore.update(nodeNum, [lat, lon, alt](NodeSummary &e) {
             e.latitude = lat;
             e.longitude = lon;
+            e.altitude = alt;
         });
-        return;
     }
-    if (lat == 0 && lon == 0)
+    if (nodeNum != ownNode || (lat == 0 && lon == 0))
         return;
     if (mapPlugin)
         mapPlugin->setOwnPosition(lat, lon);
@@ -649,6 +793,14 @@ void PluggableView::updateGpsStatus(void)
 
 void PluggableView::updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics)
 {
+    if (metrics.has_battery_level || metrics.has_voltage) {
+        nodeStore.update(nodeNum, [&metrics](NodeSummary &e) {
+            if (metrics.has_battery_level)
+                e.batteryLevel = metrics.battery_level;
+            if (metrics.has_voltage)
+                e.voltage = metrics.voltage;
+        });
+    }
     if (nodeNum != ownNode)
         return;
     // during the initial sync this can be the copy persisted before the last reboot
@@ -662,10 +814,17 @@ void PluggableView::updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetri
 
 void PluggableView::updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr)
 {
+    // only called for direct neighbours
     nodeStore.update(nodeNum, [rssi, snr](NodeSummary &e) {
         e.rssi = rssi;
         e.snr = snr;
+        e.hopsAway = 0;
     });
+}
+
+void PluggableView::updateHopsAway(uint32_t nodeNum, uint8_t hopsAway)
+{
+    nodeStore.update(nodeNum, [hopsAway](NodeSummary &e) { e.hopsAway = (int8_t)hopsAway; });
 }
 
 void PluggableView::updateOwnSignal(int32_t rssi, float snr)
@@ -795,7 +954,7 @@ void PluggableView::updateDeviceConfig(const meshtastic_Config_DeviceConfig &cfg
 {
     db.config.device = cfg;
     db.config.has_device = true;
-    model.ownRoleText.set(roleName(cfg.role));
+    model.ownRoleText.set(noderole::name(cfg.role));
 }
 
 void PluggableView::updatePositionConfig(const meshtastic_Config_PositionConfig &cfg)
@@ -814,6 +973,7 @@ void PluggableView::updateDisplayConfig(const meshtastic_Config_DisplayConfig &c
     db.config.display = cfg;
     db.config.has_display = true;
     model.use12hClock = cfg.use_12h_clock;
+    model.metricUnits = cfg.units == meshtastic_Config_DisplayConfig_DisplayUnits_METRIC;
     if (cfg.displaymode != meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
         db.config.display.displaymode = meshtastic_Config_DisplayConfig_DisplayMode_COLOR;
         controller->sendConfig(meshtastic_Config_DisplayConfig{db.config.display}, ownNode);
@@ -1220,6 +1380,7 @@ void PluggableView::formatSDCardLabel(const StorageInfo &info, char *buf, size_t
 
 void PluggableView::packetReceived(const meshtastic_MeshPacket &p)
 {
+    packetTime = p.rx_time; // for updateLastHeard()
     MeshtasticView::packetReceived(p);
     if (!VALID_TIME(actTime)) {
 #ifdef ARCH_PORTDUINO
@@ -1228,8 +1389,17 @@ void PluggableView::packetReceived(const meshtastic_MeshPacket &p)
         if (VALID_TIME(p.rx_time))
             updateTime(p.rx_time);
     }
-    if (p.from != ownNode)
+    if (p.from != ownNode) {
         updateOwnSignal(p.rx_rssi, p.rx_snr);
+        const NodeSummary *node = nodeStore.get(p.from);
+        if (node && (node->viaMqtt != p.via_mqtt || (!p.via_mqtt && !node->heardOnCurrentLora))) {
+            nodeStore.update(p.from, [&p](NodeSummary &e) {
+                e.viaMqtt = p.via_mqtt;
+                if (!p.via_mqtt)
+                    e.heardOnCurrentLora = true;
+            });
+        }
+    }
 }
 
 void PluggableView::notifyConnected(const char *info)
@@ -1263,6 +1433,10 @@ void PluggableView::task_handler(void)
         signalHistory.advance(lv_tick_get());
         updateClock();
         navigator.task_handler(curtime);
+        if (traceRouteModel.state() == TraceRouteModel::State::Pending && lv_tick_elaps(traceTick) >= c_request_timeout) {
+            requests.removeRequest(traceRouteModel.request());
+            traceRouteModel.fail(traceRouteModel.node(), 0);
+        }
     }
 
     if (curtime - lastrun10 >= 10) {

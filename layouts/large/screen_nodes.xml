@@ -1,11 +1,144 @@
-<!-- Node list: rows are node_entry instances created by the nodes plugin from the node store. -->
+<!-- Nodes: searchable, sorted and filtered list of node cards beside the details of the selected node.
+     Cards, popup menus and dialogs are components; the nodes plugin fills everything by name. -->
 <component>
-  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false">
+  <view extends="lv_obj" width="100%" height="100%" flex_flow="column" scrollable="false" style_pad_row="0">
     <style name="screen"/>
     <status_bar title="Nodes"/>
-    <lv_label name="nodes_online_label" bind_text="nodes_text" style_text_color="#text_muted"
-              style_pad_left="#pad" style_pad_top="8"/>
-    <lv_obj name="nodes_panel" width="100%" flex_grow="1" flex_flow="column"
-            style_pad_all="#pad" style_pad_row="8"><style name="plain"/></lv_obj>
+    <lv_obj width="100%" flex_grow="1" flex_flow="row" scrollable="false" style_pad_column="0">
+      <style name="box"/>
+
+      <lv_obj width="420" height="100%" flex_flow="column" scrollable="false">
+        <style name="pane"/>
+        <lv_obj width="100%" height="content" flex_flow="column" scrollable="false" style_pad_all="10"
+                style_pad_row="8">
+          <style name="plain"/>
+          <lv_label name="nodes_counts_label" style_text_font="font_small" style_text_color="#text_muted"/>
+          <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+                  style_flex_track_place="center" style_pad_column="8">
+            <style name="box"/>
+            <lv_obj flex_grow="1" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+                    style_flex_track_place="center">
+              <style name="search_box"/>
+              <lv_image src="svg:search@20"><style name="icon_dim"/></lv_image>
+              <lv_textarea name="node_search" flex_grow="1" one_line="true" placeholder_text="Filter">
+                <style name="search_input"/>
+              </lv_textarea>
+            </lv_obj>
+            <lv_button name="node_filter_button" width="44" height="44">
+              <style name="icon_button"/>
+              <style name="icon_button_checked" selector="checked"/>
+              <style name="tile_focused" selector="focus_key"/>
+              <lv_image src="svg:sliders@24" align="center"><style name="icon"/></lv_image>
+            </lv_button>
+          </lv_obj>
+        </lv_obj>
+        <lv_label name="nodes_empty" width="100%" hidden="true" text="No nodes match the search and filters."
+                  style_text_color="#text_muted" style_pad_all="16" style_text_align="center"/>
+        <lv_obj name="nodes_panel" width="100%" flex_grow="1" flex_flow="column" style_pad_left="10"
+                style_pad_right="10" style_pad_top="2" style_pad_bottom="10" style_pad_row="8">
+          <style name="plain"/>
+        </lv_obj>
+      </lv_obj>
+
+      <lv_obj flex_grow="1" height="100%" scrollable="false">
+        <style name="box"/>
+        <lv_obj name="node_placeholder" width="100%" height="100%" flex_flow="column" scrollable="false"
+                style_flex_main_place="center" style_flex_cross_place="center" style_flex_track_place="center"
+                style_pad_row="12">
+          <style name="box"/>
+          <lv_image src="svg:people@96"><style name="icon_dim"/></lv_image>
+          <lv_label text="Select a node to see its details" style_text_color="#text_muted"
+                    style_text_font="font_large"/>
+        </lv_obj>
+
+        <lv_obj name="node_details" width="100%" height="100%" flex_flow="column" hidden="true" style_pad_all="16"
+                style_pad_row="12">
+          <style name="plain"/>
+          <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+                  style_flex_track_place="center" style_pad_column="14">
+            <style name="box"/>
+            <lv_obj name="details_chip" width="content" height="56" flex_flow="row" scrollable="false"
+                    style_min_width="88" style_flex_main_place="center" style_flex_cross_place="center"
+                    style_flex_track_place="center">
+              <style name="node_avatar"/>
+              <lv_label name="details_short" style_text_font="font_large"/>
+            </lv_obj>
+            <lv_obj flex_grow="1" height="content" flex_flow="column" scrollable="false" style_pad_row="2">
+              <style name="box"/>
+              <lv_label name="details_title" width="100%" long_mode="dots" style_text_font="font_large"/>
+              <lv_label name="details_subtitle" width="100%" long_mode="dots" style_text_color="#text_muted"/>
+            </lv_obj>
+            <lv_button name="details_more" width="44" height="44">
+              <style name="icon_button"/>
+              <style name="tile_focused" selector="focus_key"/>
+              <lv_image src="svg:more@24" align="center"><style name="icon_text"/></lv_image>
+            </lv_button>
+          </lv_obj>
+
+          <lv_obj width="100%" height="content" flex_flow="row_wrap" scrollable="false"
+                  style_flex_main_place="space_between">
+            <style name="detail_card"/>
+            <lv_label text="Details" width="100%"><style name="section_title"/></lv_label>
+            <detail_field name="field_short" title="Short Name" icon="svg:user@14"/>
+            <detail_field name="field_role" title="Device Role" icon="svg:user@14"/>
+            <detail_field name="field_id" title="Node ID" icon="svg:hash@14"/>
+            <detail_field name="field_number" title="Node Number" icon="svg:hash@14"/>
+            <detail_field name="field_heard" title="Last heard" icon="svg:clock@14"/>
+            <detail_field name="field_signal" title="Hops" icon="svg:tower-broadcast@14"/>
+            <detail_field name="field_user_id" title="User ID" icon="svg:user@14"/>
+            <detail_field name="field_channel" title="Channel" icon="svg:comments@14"/>
+            <detail_field name="field_transport" title="Transport" icon="svg:cloud@14"/>
+            <detail_field name="field_security" title="Security" icon="svg:lock@14"/>
+            <detail_field name="field_power" title="Power" icon="svg:plug@14"/>
+            <detail_field name="field_position" title="Position" icon="svg:mountain@14" width="100%"/>
+            <detail_field name="field_key" title="Public Key" icon="svg:lock@14" width="100%"/>
+          </lv_obj>
+
+          <lv_obj width="100%" height="content" flex_flow="column" scrollable="false">
+            <style name="detail_card"/>
+            <lv_label text="Actions"><style name="section_title"/></lv_label>
+            <lv_obj width="100%" height="content" flex_flow="row" scrollable="false" style_flex_cross_place="center"
+                    style_flex_track_place="center">
+              <style name="box"/>
+              <lv_button name="action_message" flex_grow="1" height="48" flex_flow="row"
+                         style_flex_main_place="center" style_flex_cross_place="center"
+                         style_flex_track_place="center">
+                <style name="button_primary"/>
+                <style name="tile_disabled" selector="disabled"/>
+                <style name="tile_focused" selector="focus_key"/>
+                <lv_image src="svg:comment-dots@22"><style name="icon_on_accent"/></lv_image>
+                <lv_label text="Direct Message"/>
+              </lv_button>
+              <lv_button name="action_share" width="64" height="48">
+                <style name="button_secondary"/>
+                <style name="tile_focused" selector="focus_key"/>
+                <lv_image src="svg:qr-code@22" align="center"><style name="icon_text"/></lv_image>
+              </lv_button>
+              <lv_button name="action_favorite" width="48" height="48">
+                <style name="icon_button"/>
+                <style name="tile_focused" selector="focus_key"/>
+                <lv_image name="favorite_on" src="svg:star@24" align="center" hidden="true"><style name="icon"/></lv_image>
+                <lv_image name="favorite_off" src="svg:star-outline@24" align="center"><style name="icon_text"/></lv_image>
+              </lv_button>
+            </lv_obj>
+            <lv_obj name="ignore_row" width="100%" height="44" flex_flow="row" scrollable="false"
+                    style_flex_cross_place="center" style_flex_track_place="center" style_pad_column="10">
+              <style name="box"/>
+              <lv_image src="svg:ignore@22"><style name="icon_error"/></lv_image>
+              <lv_label text="Ignore" flex_grow="1"/>
+              <lv_switch name="action_ignore" width="56" height="30">
+                <style name="switch_track"/>
+                <style name="switch_on" selector="indicator|checked"/>
+                <style name="switch_knob" selector="knob"/>
+                <style name="tile_focused" selector="focus_key"/>
+              </lv_switch>
+            </lv_obj>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+    </lv_obj>
+    <lv_obj name="keyboard_panel" width="100%" height="content" scrollable="false" hidden="true">
+      <style name="box"/>
+    </lv_obj>
   </view>
 </component>

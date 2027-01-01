@@ -5,10 +5,12 @@
 #include "graphics/model/ChatStore.h"
 #include "graphics/model/NodeDirectory.h"
 #include "graphics/model/SignalHistory.h"
+#include "graphics/model/TraceRouteModel.h"
 #include "graphics/model/UIModel.h"
 #include "graphics/plugin/Navigator.h"
 #include "meshtastic/clientonly.pb.h"
 #include <memory>
+#include <string>
 #include <vector>
 
 class LayoutProvider;
@@ -39,6 +41,8 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void setMyInfo(uint32_t nodeNum, meshtastic_MyNodeInfo_device_id_t device_id) override;
     void setDeviceMetaData(int hw_model, const char *version, bool has_bluetooth, bool has_wifi, bool has_eth,
                            bool can_shutdown) override;
+    void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &node) override;
+    void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, uint32_t lastHeard, eRole role, bool hasKey, bool viaMqtt) override;
     void addOrUpdateNode(uint32_t nodeNum, uint8_t channel, const meshtastic_NodeInfo &node, const meshtastic_User &cfg) override;
     void addNode(uint32_t nodeNum, uint8_t channel, const char *userShort, const char *userLong, uint32_t lastHeard, eRole role,
                  bool hasKey, bool isFav, bool isIgnored, bool unmessagable) override;
@@ -47,7 +51,10 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon, int32_t alt, uint32_t sats, uint32_t precision) override;
     void updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics) override;
     void updateSignalStrength(uint32_t nodeNum, int32_t rssi, float snr) override;
+    void updateHopsAway(uint32_t nodeNum, uint8_t hopsAway) override;
     void updateLastHeard(uint32_t nodeNum) override;
+    void handleResponse(uint32_t from, uint32_t id, const meshtastic_Routing &routing, const meshtastic_MeshPacket &p) override;
+    void handleResponse(uint32_t from, uint32_t id, const meshtastic_RouteDiscovery &route) override;
     void updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status) override;
 
     void updateChannelConfig(const meshtastic_Channel &ch) override;
@@ -100,6 +107,12 @@ class PluggableView : public MeshtasticView, public IIntentSink
     void onDashboardToggle(uint32_t id);
     void setOwnUser(const meshtastic_User &user);
     void updateShareUrl(void);
+    // "https://meshtastic.org/v/#..." of a SharedContact, empty on failure
+    std::string contactUrl(uint32_t nodeNum, const meshtastic_User &user);
+    static void applyUser(NodeSummary &node, const meshtastic_User &user);
+    static void applyNodeInfo(NodeSummary &node, const meshtastic_NodeInfo &info);
+    void onNodeAction(uint32_t nodeNum, NodeAction action);
+    void startTraceRoute(uint32_t nodeNum);
     void updateRadio(void);
     void updateGpsStatus(void);
     void updateNetworkStatus(void);
@@ -116,6 +129,7 @@ class PluggableView : public MeshtasticView, public IIntentSink
     UIModel model;
     NodeDirectory nodeStore;
     ChatStore chatStore;
+    TraceRouteModel traceRouteModel;
     Navigator navigator;
     std::unique_ptr<AssetSource> assets;
     std::unique_ptr<LayoutProvider> layout;
@@ -138,10 +152,13 @@ class PluggableView : public MeshtasticView, public IIntentSink
     uint16_t sdStatsPolls = 0;
 
     SignalHistory signalHistory;
+    uint32_t traceTick = 0; // when the last trace route was sent
+    bool traceSent = false;
     meshtastic_DeviceConnectionStatus connectionStatus{};
     bool hasConnectionStatus = false;
     uint32_t reportedUptime = 0, reportedUptimeTick = 0; // from our own device metrics, 0 = none yet
     uint32_t lastPacketTick = 0;
+    uint32_t packetTime = 0; // rx_time of the packet being handled
     bool packetSeen = false;
     bool hasMetadata = false;
     bool hasOwnFix = false;

@@ -1,0 +1,20 @@
+<!-- QR code with the contact link of a node. -->
+<component>
+  <view extends="lv_obj" width="100%" height="100%" floating="true" scrollable="false">
+    <style name="scrim"/>
+    <lv_obj width="420" height="content" flex_flow="column" align="center" scrollable="false"
+            style_flex_cross_place="center" style_flex_track_place="center">
+      <style name="dialog"/>
+      <lv_label name="qr_title" width="100%" long_mode="dots" style_text_align="center"
+                style_text_font="font_large"/>
+      <lv_qrcode name="qr_code" size="240"/>
+      <lv_label width="100%" long_mode="wrap" style_text_align="center" style_text_color="#text_muted"
+                text="Scan to add this node as a contact."/>
+      <lv_button name="qr_close" height="44">
+        <style name="button_secondary"/>
+        <style name="tile_focused" selector="focus_key"/>
+        <lv_label text="Close" align="center"/>
+      </lv_button>
+    </lv_obj>
+  </view>
+</component>

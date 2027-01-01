@@ -77,6 +77,40 @@ static const char data_4[] =
     "  </view>\n"
     "</component>\n";
 static const char data_5[] =
+    "<!-- One labelled value of the node details; the instance sets title and icon, the plugin the \"value\" label. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "    <prop name=\"icon\" type=\"image\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_obj\" width=\"49%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\">\n"
+    "    <style name=\"field\"/>\n"
+    "    <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "            style_flex_cross_place=\"center\" style_pad_column=\"6\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_image src=\"$icon\"><style name=\"icon_dim\"/></lv_image>\n"
+    "      <lv_label text=\"$title\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "    </lv_obj>\n"
+    "    <lv_label name=\"value\" width=\"100%\" long_mode=\"wrap\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_6[] =
+    "<!-- One filter of the node list: \"mark_on\" or \"mark_off\" is shown by the plugin; \"badge\" is optional. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"42\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"menu_entry\"/>\n"
+    "    <style name=\"menu_entry_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "    <lv_image name=\"mark_off\" src=\"svg:checkbox-off@22\"><style name=\"icon_dim\"/></lv_image>\n"
+    "    <lv_image name=\"mark_on\" src=\"svg:checkbox-on@22\" hidden=\"true\"><style name=\"icon\"/></lv_image>\n"
+    "    <lv_label text=\"$title\" flex_grow=\"1\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_7[] =
     "<!-- Shared styles of the large (L size class) layout. Consts registered by XmlLayout:\n"
     "     colours of the active ColorPalette: #ground #surface #raised #selected #inset #border #border_strong\n"
     "     #text #text_secondary #text_muted #accent #accent_hover #on_accent #accent_tint #focus #signal_good\n"
@@ -153,9 +187,37 @@ static const char data_5[] =
     "    <style name=\"keyboard_key\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"10\" border_width=\"0\" shadow_width=\"0\" text_font=\"font_large\"/>\n"
     "    <style name=\"keyboard_key_pressed\" bg_color=\"#selected\"/>\n"
     "    <style name=\"keyboard_key_special\" bg_color=\"#accent_tint\" text_color=\"#accent\"/>\n"
+    "    <!-- nodes: cards, details, popup menus and dialogs -->\n"
+    "    <style name=\"node_card\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"#radius\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"0\" pad_left=\"10\" pad_right=\"10\" pad_top=\"8\" pad_bottom=\"8\" pad_row=\"4\" pad_column=\"8\"/>\n"
+    "    <style name=\"node_card_selected\" bg_color=\"#selected\" text_color=\"#text\" border_width=\"2\" border_color=\"#accent\"/>\n"
+    "    <style name=\"node_chip\" bg_color=\"#accent_tint\" bg_opa=\"255\" text_color=\"#accent\" radius=\"6\" border_width=\"0\" pad_all=\"0\"/>\n"
+    "    <style name=\"node_avatar\" bg_color=\"#accent_tint\" bg_opa=\"255\" text_color=\"#accent\" radius=\"12\" border_width=\"0\" pad_left=\"14\" pad_right=\"14\" pad_top=\"0\" pad_bottom=\"0\"/>\n"
+    "    <style name=\"icon_text\" image_recolor=\"#text\" image_recolor_opa=\"255\"/>\n"
+    "    <style name=\"icon_good\" image_recolor=\"#signal_good\" image_recolor_opa=\"255\"/>\n"
+    "    <style name=\"icon_fair\" image_recolor=\"#signal_fair\" image_recolor_opa=\"255\"/>\n"
+    "    <style name=\"detail_card\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"18\" border_width=\"0\" shadow_width=\"0\" pad_all=\"16\" pad_row=\"8\" pad_column=\"12\"/>\n"
+    "    <style name=\"section_title\" text_color=\"#accent\" text_font=\"font_large\"/>\n"
+    "    <style name=\"field\" bg_opa=\"0\" radius=\"0\" border_width=\"1\" border_color=\"#border_strong\" border_side=\"top\" pad_all=\"0\" pad_top=\"6\" pad_row=\"2\" text_color=\"#text\"/>\n"
+    "    <style name=\"search_box\" bg_color=\"#inset\" bg_opa=\"255\" text_color=\"#text\" radius=\"32767\" border_width=\"1\" border_color=\"#border_strong\" pad_left=\"14\" pad_right=\"6\" pad_top=\"0\" pad_bottom=\"0\" pad_column=\"6\"/>\n"
+    "    <style name=\"search_input\" bg_opa=\"0\" text_color=\"#text\" border_width=\"0\" shadow_width=\"0\" pad_left=\"4\" pad_right=\"4\" pad_top=\"10\" pad_bottom=\"10\"/>\n"
+    "    <style name=\"icon_button\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"32767\" border_width=\"0\" shadow_width=\"0\" pad_all=\"0\"/>\n"
+    "    <style name=\"icon_button_checked\" bg_color=\"#accent_tint\" border_width=\"2\" border_color=\"#accent\"/>\n"
+    "    <style name=\"popup\" bg_color=\"#surface\" bg_opa=\"255\" text_color=\"#text\" radius=\"16\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"24\" shadow_opa=\"120\" pad_all=\"8\" pad_row=\"2\" pad_column=\"12\"/>\n"
+    "    <style name=\"popup_title\" text_color=\"#text_muted\" pad_left=\"10\" pad_top=\"4\" pad_bottom=\"4\"/>\n"
+    "    <style name=\"menu_entry\" bg_opa=\"0\" text_color=\"#text\" radius=\"10\" border_width=\"0\" shadow_width=\"0\" pad_left=\"10\" pad_right=\"10\" pad_top=\"0\" pad_bottom=\"0\" pad_column=\"14\"/>\n"
+    "    <style name=\"menu_entry_danger\" text_color=\"#danger\"/>\n"
+    "    <style name=\"menu_entry_pressed\" bg_color=\"#selected\" bg_opa=\"255\"/>\n"
+    "    <style name=\"menu_entry_disabled\" bg_opa=\"0\" text_color=\"#text_muted\"/>\n"
+    "    <style name=\"dialog\" bg_color=\"#surface\" bg_opa=\"255\" text_color=\"#text\" radius=\"20\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"24\" shadow_opa=\"120\" pad_all=\"20\" pad_row=\"14\" pad_column=\"10\"/>\n"
+    "    <style name=\"button_primary\" bg_color=\"#accent\" bg_opa=\"255\" text_color=\"#on_accent\" radius=\"32767\" border_width=\"0\" shadow_width=\"0\" pad_left=\"18\" pad_right=\"18\" pad_column=\"10\"/>\n"
+    "    <style name=\"button_secondary\" bg_color=\"#raised\" bg_opa=\"255\" text_color=\"#text\" radius=\"32767\" border_width=\"1\" border_color=\"#border_strong\" shadow_width=\"0\" pad_left=\"18\" pad_right=\"18\" pad_column=\"10\"/>\n"
+    "    <style name=\"button_danger\" bg_color=\"#bubble_failed\" bg_opa=\"255\" text_color=\"#danger\" radius=\"32767\" border_width=\"1\" border_color=\"#danger\" shadow_width=\"0\" pad_left=\"18\" pad_right=\"18\"/>\n"
+    "    <style name=\"switch_track\" bg_color=\"#inset\" bg_opa=\"255\" border_width=\"1\" border_color=\"#border_strong\"/>\n"
+    "    <style name=\"switch_on\" bg_color=\"#accent\" bg_opa=\"255\"/>\n"
+    "    <style name=\"switch_knob\" bg_color=\"#text\" bg_opa=\"255\"/>\n"
     "  </styles>\n"
     "</globals>\n";
-static const char data_6[] =
+static const char data_8[] =
     "<!-- \"label   value\" line of a card; value is the name of a string subject. -->\n"
     "<component>\n"
     "  <api>\n"
@@ -169,7 +231,41 @@ static const char data_6[] =
     "    <lv_label bind_text=\"$value\" flex_grow=\"1\" style_text_font=\"font_small\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_7[] =
+static const char data_9[] =
+    "<!-- Entry of a popup menu: icon and title. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "    <prop name=\"icon\" type=\"image\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"44\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"menu_entry\"/>\n"
+    "    <style name=\"menu_entry_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"menu_entry_disabled\" selector=\"disabled\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "    <lv_image src=\"$icon\"><style name=\"icon_text\"/></lv_image>\n"
+    "    <lv_label name=\"title\" text=\"$title\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_10[] =
+    "<!-- Entry of a popup menu for destructive actions: icon and title in the danger colour. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "    <prop name=\"icon\" type=\"image\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"44\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"menu_entry\"/>\n"
+    "    <style name=\"menu_entry_danger\"/>\n"
+    "    <style name=\"menu_entry_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "    <lv_image src=\"$icon\"><style name=\"icon_error\"/></lv_image>\n"
+    "    <lv_label name=\"title\" text=\"$title\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_11[] =
     "<!-- One entry of the main menu grid: icon above title. Instances are named menu_<route>. -->\n"
     "<component>\n"
     "  <api>\n"
@@ -187,7 +283,7 @@ static const char data_7[] =
     "    <lv_label text=\"$title\" style_text_font=\"font_normal\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_8[] =
+static const char data_12[] =
     "<!-- Date line between the messages of two days. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
@@ -198,19 +294,263 @@ static const char data_8[] =
     "    <lv_obj flex_grow=\"1\" height=\"1\" scrollable=\"false\" clickable=\"false\"><style name=\"line\"/></lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_9[] =
-    "<!-- One row of the node list. Children are filled in by the nodes plugin. -->\n"
+static const char data_13[] =
+    "<!-- Confirmation before a node is removed from the node database. -->\n"
     "<component>\n"
-    "  <view extends=\"lv_button\" width=\"100%\" height=\"64\" flex_flow=\"row\"\n"
-    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
-    "    <style name=\"row\"/>\n"
-    "    <style name=\"tile_pressed\" selector=\"pressed\"/>\n"
-    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
-    "    <lv_label name=\"short_name\" width=\"120\" style_text_font=\"font_large\" style_text_color=\"#accent\"/>\n"
-    "    <lv_label name=\"long_name\" flex_grow=\"1\"/>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj width=\"480\" height=\"content\" flex_flow=\"column\" align=\"center\" scrollable=\"false\">\n"
+    "      <style name=\"dialog\"/>\n"
+    "      <lv_label name=\"confirm_title\" width=\"100%\" long_mode=\"wrap\" style_text_font=\"font_large\"/>\n"
+    "      <lv_label width=\"100%\" long_mode=\"wrap\" style_text_color=\"#text_muted\"\n"
+    "                text=\"The radio deletes the node from its node database. It comes back when it is heard again.\"/>\n"
+    "      <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_main_place=\"end\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_button name=\"confirm_cancel\" height=\"44\">\n"
+    "          <style name=\"button_secondary\"/>\n"
+    "          <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "          <lv_label text=\"Cancel\" align=\"center\"/>\n"
+    "        </lv_button>\n"
+    "        <lv_button name=\"confirm_ok\" height=\"44\">\n"
+    "          <style name=\"button_danger\"/>\n"
+    "          <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "          <lv_label text=\"Remove\" align=\"center\"/>\n"
+    "        </lv_button>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_10[] =
+static const char data_14[] =
+    "<!-- One node card of the list: short name in the node's colour, key, name and last heard, status icons,\n"
+    "     power and altitude, then hardware, role and node id. Filled and tinted by the nodes plugin. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"124\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "    <style name=\"node_card\"/>\n"
+    "    <style name=\"card_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"node_card_selected\" selector=\"checked\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "    <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "            style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_obj name=\"short_chip\" width=\"content\" height=\"36\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "              style_min_width=\"70\" style_pad_left=\"8\" style_pad_right=\"8\" style_flex_main_place=\"center\"\n"
+    "              style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "        <style name=\"node_chip\"/>\n"
+    "        <lv_label name=\"short_name\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_image name=\"lock_closed\" src=\"svg:lock@22\" hidden=\"true\"><style name=\"icon_good\"/></lv_image>\n"
+    "      <lv_image name=\"lock_open\" src=\"svg:lock-open@22\" hidden=\"true\"><style name=\"icon_fair\"/></lv_image>\n"
+    "      <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\" style_pad_row=\"0\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_label name=\"long_name\" width=\"100%\" long_mode=\"dots\"/>\n"
+    "        <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "                style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "          <style name=\"box\"/>\n"
+    "          <lv_image src=\"svg:tower-broadcast@14\"><style name=\"icon_dim\"/></lv_image>\n"
+    "          <lv_label name=\"last_heard\" style_text_font=\"font_small\"/>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "      <lv_image name=\"favorite_icon\" src=\"svg:star@20\" hidden=\"true\"><style name=\"icon\"/></lv_image>\n"
+    "      <lv_image name=\"unknown_icon\" src=\"svg:user-unknown@22\" hidden=\"true\"><style name=\"icon_dim\"/></lv_image>\n"
+    "      <lv_image name=\"ignored_icon\" src=\"svg:ignore@20\" hidden=\"true\"><style name=\"icon_error\"/></lv_image>\n"
+    "      <lv_image name=\"mqtt_icon\" src=\"svg:cloud@22\" hidden=\"true\"><style name=\"icon_text\"/></lv_image>\n"
+    "    </lv_obj>\n"
+    "    <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "            style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_obj name=\"power_row\" width=\"content\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "              style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_image src=\"svg:plug@16\"><style name=\"icon_dim\"/></lv_image>\n"
+    "        <lv_label name=\"power_text\" style_text_font=\"font_small\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj height=\"1\" flex_grow=\"1\" clickable=\"false\"><style name=\"plain\"/></lv_obj>\n"
+    "      <lv_obj name=\"altitude_row\" width=\"content\" height=\"content\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "              clickable=\"false\" style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_image src=\"svg:mountain@16\"><style name=\"icon_dim\"/></lv_image>\n"
+    "        <lv_label name=\"altitude_text\" style_text_font=\"font_small\"/>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "    <lv_obj width=\"100%\" height=\"1\" scrollable=\"false\" clickable=\"false\"><style name=\"line\"/></lv_obj>\n"
+    "    <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "            style_flex_cross_place=\"center\" style_flex_track_place=\"center\" style_pad_column=\"10\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "              style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_image src=\"svg:chip@16\"><style name=\"icon_dim\"/></lv_image>\n"
+    "        <lv_label name=\"hw_text\" flex_grow=\"1\" long_mode=\"dots\" style_text_font=\"font_small\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj width=\"content\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "              style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_image src=\"svg:user@16\"><style name=\"icon_dim\"/></lv_image>\n"
+    "        <lv_label name=\"role_text\" style_text_font=\"font_small\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj width=\"content\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "              style_flex_cross_place=\"center\" style_pad_column=\"4\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_image src=\"svg:hash@14\"><style name=\"icon_dim\"/></lv_image>\n"
+    "        <lv_label name=\"id_text\" style_text_font=\"font_small\"/>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_15[] =
+    "<!-- Sort order and filters of the node list. Touching outside of \"filter_card\" closes it. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj name=\"filter_card\" width=\"700\" height=\"content\" style_max_height=\"540\" flex_flow=\"row\">\n"
+    "      <style name=\"popup\"/>\n"
+    "      <lv_obj width=\"36%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" style_pad_row=\"2\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_label text=\"Sort by\"><style name=\"popup_title\"/></lv_label>\n"
+    "        <sort_item name=\"sort_heard\" title=\"Last heard\"/>\n"
+    "        <sort_item name=\"sort_name\" title=\"A-Z\"/>\n"
+    "        <sort_item name=\"sort_distance\" title=\"Distance\"/>\n"
+    "        <sort_item name=\"sort_hops\" title=\"Hops away\"/>\n"
+    "        <sort_item name=\"sort_channel\" title=\"Channel\"/>\n"
+    "        <sort_item name=\"sort_mqtt\" title=\"via MQTT\"/>\n"
+    "        <sort_item name=\"sort_favorite\" title=\"via Favorite\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" style_pad_row=\"2\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_label text=\"Filter by\"><style name=\"popup_title\"/></lv_label>\n"
+    "        <filter_item name=\"filter_infrastructure\" title=\"Exclude infrastructure\"/>\n"
+    "        <filter_item name=\"filter_unknown\" title=\"Include unknown\"/>\n"
+    "        <filter_item name=\"filter_offline\" title=\"Hide offline nodes\"/>\n"
+    "        <filter_item name=\"filter_direct\" title=\"Only show direct nodes\"/>\n"
+    "        <filter_item name=\"filter_ignored\" title=\"Only show ignored nodes\"/>\n"
+    "        <filter_item name=\"filter_signed\" title=\"Signed only\"/>\n"
+    "        <filter_item name=\"filter_encrypted\" title=\"Encrypted only\">\n"
+    "          <lv_image src=\"svg:lock@20\"><style name=\"icon_good\"/></lv_image>\n"
+    "        </filter_item>\n"
+    "        <filter_item name=\"filter_mqtt\" title=\"Exclude MQTT\"/>\n"
+    "        <filter_item name=\"filter_unheard\" title=\"Hide unheard nodes\"/>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_16[] =
+    "<!-- Context menu of a node, opened by a long press on its card or the details' more button.\n"
+    "     Touching outside of \"menu_card\" closes it. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj name=\"menu_card\" width=\"350\" height=\"content\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "      <style name=\"popup\"/>\n"
+    "      <menu_item name=\"menu_favorite\" title=\"Add to favorites\" icon=\"svg:star@22\"/>\n"
+    "      <menu_item name=\"menu_message\" title=\"Message\" icon=\"svg:comment-dots@22\"/>\n"
+    "      <menu_item name=\"menu_rename\" title=\"Set display name\" icon=\"svg:pencil@22\"/>\n"
+    "      <menu_item name=\"menu_trace\" title=\"Trace Route\" icon=\"svg:route@22\"/>\n"
+    "      <lv_obj name=\"menu_separator\" width=\"100%\" height=\"1\" scrollable=\"false\"><style name=\"line\"/></lv_obj>\n"
+    "      <menu_item_danger name=\"menu_ignore\" title=\"Ignore\" icon=\"svg:ignore@22\"/>\n"
+    "      <menu_item_danger name=\"menu_remove\" title=\"Remove\" icon=\"svg:trash@22\"/>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_17[] =
+    "<!-- QR code with the contact link of a node. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj width=\"420\" height=\"content\" flex_flow=\"column\" align=\"center\" scrollable=\"false\"\n"
+    "            style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "      <style name=\"dialog\"/>\n"
+    "      <lv_label name=\"qr_title\" width=\"100%\" long_mode=\"dots\" style_text_align=\"center\"\n"
+    "                style_text_font=\"font_large\"/>\n"
+    "      <lv_qrcode name=\"qr_code\" size=\"240\"/>\n"
+    "      <lv_label width=\"100%\" long_mode=\"wrap\" style_text_align=\"center\" style_text_color=\"#text_muted\"\n"
+    "                text=\"Scan to add this node as a contact.\"/>\n"
+    "      <lv_button name=\"qr_close\" height=\"44\">\n"
+    "        <style name=\"button_secondary\"/>\n"
+    "        <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "        <lv_label text=\"Close\" align=\"center\"/>\n"
+    "      </lv_button>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_18[] =
+    "<!-- Local display name of a node; the on-screen keyboard goes into \"rename_keyboard\". -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\" flex_flow=\"column\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj width=\"100%\" flex_grow=\"1\" scrollable=\"false\" clickable=\"false\">\n"
+    "      <style name=\"box\"/>\n"
+    "      <lv_obj name=\"rename_card\" width=\"560\" height=\"content\" flex_flow=\"column\" align=\"center\" scrollable=\"false\">\n"
+    "        <style name=\"dialog\"/>\n"
+    "        <lv_label text=\"Set display name\" style_text_font=\"font_large\"/>\n"
+    "        <lv_label width=\"100%\" long_mode=\"wrap\" style_text_color=\"#text_muted\" style_text_font=\"font_small\"\n"
+    "                  text=\"Only shown on this device. Sharing and export use the node's own name.\"/>\n"
+    "        <lv_textarea name=\"rename_input\" width=\"100%\" one_line=\"true\">\n"
+    "          <style name=\"input\"/>\n"
+    "          <style name=\"input_focused\" selector=\"focused\"/>\n"
+    "        </lv_textarea>\n"
+    "        <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\">\n"
+    "          <style name=\"box\"/>\n"
+    "          <lv_button name=\"rename_reset\" height=\"44\">\n"
+    "            <style name=\"button_secondary\"/>\n"
+    "            <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "            <lv_label text=\"Use node name\" align=\"center\"/>\n"
+    "          </lv_button>\n"
+    "          <lv_obj height=\"1\" flex_grow=\"1\" clickable=\"false\"><style name=\"plain\"/></lv_obj>\n"
+    "          <lv_button name=\"rename_cancel\" height=\"44\">\n"
+    "            <style name=\"button_secondary\"/>\n"
+    "            <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "            <lv_label text=\"Cancel\" align=\"center\"/>\n"
+    "          </lv_button>\n"
+    "          <lv_button name=\"rename_save\" height=\"44\">\n"
+    "            <style name=\"button_primary\"/>\n"
+    "            <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "            <lv_label text=\"Save\" align=\"center\"/>\n"
+    "          </lv_button>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "    <lv_obj name=\"rename_keyboard\" width=\"100%\" height=\"content\" scrollable=\"false\" hidden=\"true\">\n"
+    "      <style name=\"box\"/>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_19[] =
+    "<!-- Progress and result of a trace route; hops are \"trace_hop\" components added by the nodes plugin. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
+    "    <style name=\"scrim\"/>\n"
+    "    <lv_obj width=\"560\" height=\"content\" flex_flow=\"column\" align=\"center\" scrollable=\"false\">\n"
+    "      <style name=\"dialog\"/>\n"
+    "      <lv_label name=\"trace_title\" width=\"100%\" long_mode=\"dots\" style_text_font=\"font_large\"/>\n"
+    "      <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\"\n"
+    "              style_flex_track_place=\"center\" style_pad_column=\"12\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_spinner name=\"trace_spinner\" width=\"36\" height=\"36\"/>\n"
+    "        <lv_label name=\"trace_status\" flex_grow=\"1\" long_mode=\"wrap\"/>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj width=\"100%\" height=\"content\" style_max_height=\"340\" flex_flow=\"column\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_label name=\"trace_towards_title\" text=\"Route\" style_text_color=\"#accent\"/>\n"
+    "        <lv_obj name=\"trace_towards\" width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "          <style name=\"box\"/>\n"
+    "        </lv_obj>\n"
+    "        <lv_label name=\"trace_back_title\" text=\"Return route\" style_text_color=\"#accent\"/>\n"
+    "        <lv_obj name=\"trace_back\" width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "          <style name=\"box\"/>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "      <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_main_place=\"end\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_button name=\"trace_close\" height=\"44\">\n"
+    "          <style name=\"button_secondary\"/>\n"
+    "          <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "          <lv_label text=\"Close\" align=\"center\"/>\n"
+    "        </lv_button>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_20[] =
     "<!-- Tapback shown below a message: colour image (the iOS tapbacks) and count, or the emoji as text;\n"
     "     state user_2 marks a tapback that could not be sent. -->\n"
     "<component>\n"
@@ -222,7 +562,7 @@ static const char data_10[] =
     "    <lv_label name=\"emoji_label\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_11[] =
+static const char data_21[] =
     "<!-- Message from somebody else, left aligned; a long press on \"bubble\" offers tapbacks. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" clickable=\"false\">\n"
@@ -247,7 +587,7 @@ static const char data_11[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_12[] =
+static const char data_22[] =
     "<!-- Boot screen shown until the node configuration has been received. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\"\n"
@@ -257,7 +597,7 @@ static const char data_12[] =
     "    <lv_label text=\"Meshtastic\" style_text_font=\"font_huge\" style_text_color=\"#accent\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_13[] =
+static const char data_23[] =
     "<!-- Messages: entry window (group channels / direct messages), or conversation list and conversation side\n"
     "     by side. The virtual keyboard slides in below the composer. Filled by the messages plugin. -->\n"
     "<component>\n"
@@ -369,7 +709,7 @@ static const char data_13[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_14[] =
+static const char data_24[] =
     "<!-- Clock: large TrueType digits bound to the clock subjects. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -385,7 +725,7 @@ static const char data_14[] =
     "              style_text_color=\"#text_muted\" style_pad_bottom=\"#pad\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_15[] =
+static const char data_25[] =
     "<!-- Dashboard: three grid columns of cards (own node, radio and messages, peripherals). Scrolls on displays\n"
     "     that are too small for all of it. Values are bound to UIModel subjects, the dashboard plugin finds the rest. -->\n"
     "<component>\n"
@@ -623,7 +963,7 @@ static const char data_15[] =
     "    </lv_button>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_16[] =
+static const char data_26[] =
     "<!-- Fallback for routes without an own layout yet: title and back navigation. -->\n"
     "<component>\n"
     "  <api>\n"
@@ -638,7 +978,7 @@ static const char data_16[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_17[] =
+static const char data_27[] =
     "<!-- Group channels: a tile per active channel, opening its chat. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -659,7 +999,7 @@ static const char data_17[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_18[] =
+static const char data_28[] =
     "<!-- Root screen: status bar and a wrapping flex grid of menu tiles (6 x 2 at 1024x600). -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -684,19 +1024,152 @@ static const char data_18[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_19[] =
-    "<!-- Node list: rows are node_entry instances created by the nodes plugin from the node store. -->\n"
+static const char data_29[] =
+    "<!-- Nodes: searchable, sorted and filtered list of node cards beside the details of the selected node.\n"
+    "     Cards, popup menus and dialogs are components; the nodes plugin fills everything by name. -->\n"
     "<component>\n"
-    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\" style_pad_row=\"0\">\n"
     "    <style name=\"screen\"/>\n"
     "    <status_bar title=\"Nodes\"/>\n"
-    "    <lv_label name=\"nodes_online_label\" bind_text=\"nodes_text\" style_text_color=\"#text_muted\"\n"
-    "              style_pad_left=\"#pad\" style_pad_top=\"8\"/>\n"
-    "    <lv_obj name=\"nodes_panel\" width=\"100%\" flex_grow=\"1\" flex_flow=\"column\"\n"
-    "            style_pad_all=\"#pad\" style_pad_row=\"8\"><style name=\"plain\"/></lv_obj>\n"
+    "    <lv_obj width=\"100%\" flex_grow=\"1\" flex_flow=\"row\" scrollable=\"false\" style_pad_column=\"0\">\n"
+    "      <style name=\"box\"/>\n"
+    "\n"
+    "      <lv_obj width=\"420\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "        <style name=\"pane\"/>\n"
+    "        <lv_obj width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" style_pad_all=\"10\"\n"
+    "                style_pad_row=\"8\">\n"
+    "          <style name=\"plain\"/>\n"
+    "          <lv_label name=\"nodes_counts_label\" style_text_font=\"font_small\" style_text_color=\"#text_muted\"/>\n"
+    "          <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\"\n"
+    "                  style_flex_track_place=\"center\" style_pad_column=\"8\">\n"
+    "            <style name=\"box\"/>\n"
+    "            <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\"\n"
+    "                    style_flex_track_place=\"center\">\n"
+    "              <style name=\"search_box\"/>\n"
+    "              <lv_image src=\"svg:search@20\"><style name=\"icon_dim\"/></lv_image>\n"
+    "              <lv_textarea name=\"node_search\" flex_grow=\"1\" one_line=\"true\" placeholder_text=\"Filter\">\n"
+    "                <style name=\"search_input\"/>\n"
+    "              </lv_textarea>\n"
+    "            </lv_obj>\n"
+    "            <lv_button name=\"node_filter_button\" width=\"44\" height=\"44\">\n"
+    "              <style name=\"icon_button\"/>\n"
+    "              <style name=\"icon_button_checked\" selector=\"checked\"/>\n"
+    "              <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "              <lv_image src=\"svg:sliders@24\" align=\"center\"><style name=\"icon\"/></lv_image>\n"
+    "            </lv_button>\n"
+    "          </lv_obj>\n"
+    "        </lv_obj>\n"
+    "        <lv_label name=\"nodes_empty\" width=\"100%\" hidden=\"true\" text=\"No nodes match the search and filters.\"\n"
+    "                  style_text_color=\"#text_muted\" style_pad_all=\"16\" style_text_align=\"center\"/>\n"
+    "        <lv_obj name=\"nodes_panel\" width=\"100%\" flex_grow=\"1\" flex_flow=\"column\" style_pad_left=\"10\"\n"
+    "                style_pad_right=\"10\" style_pad_top=\"2\" style_pad_bottom=\"10\" style_pad_row=\"8\">\n"
+    "          <style name=\"plain\"/>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "\n"
+    "      <lv_obj flex_grow=\"1\" height=\"100%\" scrollable=\"false\">\n"
+    "        <style name=\"box\"/>\n"
+    "        <lv_obj name=\"node_placeholder\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\"\n"
+    "                style_flex_main_place=\"center\" style_flex_cross_place=\"center\" style_flex_track_place=\"center\"\n"
+    "                style_pad_row=\"12\">\n"
+    "          <style name=\"box\"/>\n"
+    "          <lv_image src=\"svg:people@96\"><style name=\"icon_dim\"/></lv_image>\n"
+    "          <lv_label text=\"Select a node to see its details\" style_text_color=\"#text_muted\"\n"
+    "                    style_text_font=\"font_large\"/>\n"
+    "        </lv_obj>\n"
+    "\n"
+    "        <lv_obj name=\"node_details\" width=\"100%\" height=\"100%\" flex_flow=\"column\" hidden=\"true\" style_pad_all=\"16\"\n"
+    "                style_pad_row=\"12\">\n"
+    "          <style name=\"plain\"/>\n"
+    "          <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\"\n"
+    "                  style_flex_track_place=\"center\" style_pad_column=\"14\">\n"
+    "            <style name=\"box\"/>\n"
+    "            <lv_obj name=\"details_chip\" width=\"content\" height=\"56\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "                    style_min_width=\"88\" style_flex_main_place=\"center\" style_flex_cross_place=\"center\"\n"
+    "                    style_flex_track_place=\"center\">\n"
+    "              <style name=\"node_avatar\"/>\n"
+    "              <lv_label name=\"details_short\" style_text_font=\"font_large\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj flex_grow=\"1\" height=\"content\" flex_flow=\"column\" scrollable=\"false\" style_pad_row=\"2\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_label name=\"details_title\" width=\"100%\" long_mode=\"dots\" style_text_font=\"font_large\"/>\n"
+    "              <lv_label name=\"details_subtitle\" width=\"100%\" long_mode=\"dots\" style_text_color=\"#text_muted\"/>\n"
+    "            </lv_obj>\n"
+    "            <lv_button name=\"details_more\" width=\"44\" height=\"44\">\n"
+    "              <style name=\"icon_button\"/>\n"
+    "              <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "              <lv_image src=\"svg:more@24\" align=\"center\"><style name=\"icon_text\"/></lv_image>\n"
+    "            </lv_button>\n"
+    "          </lv_obj>\n"
+    "\n"
+    "          <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row_wrap\" scrollable=\"false\"\n"
+    "                  style_flex_main_place=\"space_between\">\n"
+    "            <style name=\"detail_card\"/>\n"
+    "            <lv_label text=\"Details\" width=\"100%\"><style name=\"section_title\"/></lv_label>\n"
+    "            <detail_field name=\"field_short\" title=\"Short Name\" icon=\"svg:user@14\"/>\n"
+    "            <detail_field name=\"field_role\" title=\"Device Role\" icon=\"svg:user@14\"/>\n"
+    "            <detail_field name=\"field_id\" title=\"Node ID\" icon=\"svg:hash@14\"/>\n"
+    "            <detail_field name=\"field_number\" title=\"Node Number\" icon=\"svg:hash@14\"/>\n"
+    "            <detail_field name=\"field_heard\" title=\"Last heard\" icon=\"svg:clock@14\"/>\n"
+    "            <detail_field name=\"field_signal\" title=\"Hops\" icon=\"svg:tower-broadcast@14\"/>\n"
+    "            <detail_field name=\"field_user_id\" title=\"User ID\" icon=\"svg:user@14\"/>\n"
+    "            <detail_field name=\"field_channel\" title=\"Channel\" icon=\"svg:comments@14\"/>\n"
+    "            <detail_field name=\"field_transport\" title=\"Transport\" icon=\"svg:cloud@14\"/>\n"
+    "            <detail_field name=\"field_security\" title=\"Security\" icon=\"svg:lock@14\"/>\n"
+    "            <detail_field name=\"field_power\" title=\"Power\" icon=\"svg:plug@14\"/>\n"
+    "            <detail_field name=\"field_position\" title=\"Position\" icon=\"svg:mountain@14\" width=\"100%\"/>\n"
+    "            <detail_field name=\"field_key\" title=\"Public Key\" icon=\"svg:lock@14\" width=\"100%\"/>\n"
+    "          </lv_obj>\n"
+    "\n"
+    "          <lv_obj width=\"100%\" height=\"content\" flex_flow=\"column\" scrollable=\"false\">\n"
+    "            <style name=\"detail_card\"/>\n"
+    "            <lv_label text=\"Actions\"><style name=\"section_title\"/></lv_label>\n"
+    "            <lv_obj width=\"100%\" height=\"content\" flex_flow=\"row\" scrollable=\"false\" style_flex_cross_place=\"center\"\n"
+    "                    style_flex_track_place=\"center\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_button name=\"action_message\" flex_grow=\"1\" height=\"48\" flex_flow=\"row\"\n"
+    "                         style_flex_main_place=\"center\" style_flex_cross_place=\"center\"\n"
+    "                         style_flex_track_place=\"center\">\n"
+    "                <style name=\"button_primary\"/>\n"
+    "                <style name=\"tile_disabled\" selector=\"disabled\"/>\n"
+    "                <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "                <lv_image src=\"svg:comment-dots@22\"><style name=\"icon_on_accent\"/></lv_image>\n"
+    "                <lv_label text=\"Direct Message\"/>\n"
+    "              </lv_button>\n"
+    "              <lv_button name=\"action_share\" width=\"64\" height=\"48\">\n"
+    "                <style name=\"button_secondary\"/>\n"
+    "                <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "                <lv_image src=\"svg:qr-code@22\" align=\"center\"><style name=\"icon_text\"/></lv_image>\n"
+    "              </lv_button>\n"
+    "              <lv_button name=\"action_favorite\" width=\"48\" height=\"48\">\n"
+    "                <style name=\"icon_button\"/>\n"
+    "                <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "                <lv_image name=\"favorite_on\" src=\"svg:star@24\" align=\"center\" hidden=\"true\"><style name=\"icon\"/></lv_image>\n"
+    "                <lv_image name=\"favorite_off\" src=\"svg:star-outline@24\" align=\"center\"><style name=\"icon_text\"/></lv_image>\n"
+    "              </lv_button>\n"
+    "            </lv_obj>\n"
+    "            <lv_obj name=\"ignore_row\" width=\"100%\" height=\"44\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "                    style_flex_cross_place=\"center\" style_flex_track_place=\"center\" style_pad_column=\"10\">\n"
+    "              <style name=\"box\"/>\n"
+    "              <lv_image src=\"svg:ignore@22\"><style name=\"icon_error\"/></lv_image>\n"
+    "              <lv_label text=\"Ignore\" flex_grow=\"1\"/>\n"
+    "              <lv_switch name=\"action_ignore\" width=\"56\" height=\"30\">\n"
+    "                <style name=\"switch_track\"/>\n"
+    "                <style name=\"switch_on\" selector=\"indicator|checked\"/>\n"
+    "                <style name=\"switch_knob\" selector=\"knob\"/>\n"
+    "                <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "              </lv_switch>\n"
+    "            </lv_obj>\n"
+    "          </lv_obj>\n"
+    "        </lv_obj>\n"
+    "      </lv_obj>\n"
+    "    </lv_obj>\n"
+    "    <lv_obj name=\"keyboard_panel\" width=\"100%\" height=\"content\" scrollable=\"false\" hidden=\"true\">\n"
+    "      <style name=\"box\"/>\n"
+    "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_20[] =
+static const char data_30[] =
     "<!-- Settings: colour scheme selection. The tile of the active scheme is checked by the settings plugin. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" flex_flow=\"column\" scrollable=\"false\">\n"
@@ -712,7 +1185,7 @@ static const char data_20[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_21[] =
+static const char data_31[] =
     "<!-- Own message, right aligned. State user_1 = not acknowledged yet, user_2 = failed (set on \"bubble\").\n"
     "     The plugin shows one status_* icon and widens \"footer\" to the bubble. -->\n"
     "<component>\n"
@@ -744,7 +1217,23 @@ static const char data_21[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_22[] =
+static const char data_32[] =
+    "<!-- One sort order of the node list: \"mark_on\" or \"mark_off\" is shown by the plugin. -->\n"
+    "<component>\n"
+    "  <api>\n"
+    "    <prop name=\"title\" type=\"string\" default=\"\"/>\n"
+    "  </api>\n"
+    "  <view extends=\"lv_button\" width=\"100%\" height=\"42\" flex_flow=\"row\" scrollable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"menu_entry\"/>\n"
+    "    <style name=\"menu_entry_pressed\" selector=\"pressed\"/>\n"
+    "    <style name=\"tile_focused\" selector=\"focus_key\"/>\n"
+    "    <lv_image name=\"mark_off\" src=\"svg:radio-off@22\"><style name=\"icon_dim\"/></lv_image>\n"
+    "    <lv_image name=\"mark_on\" src=\"svg:radio-on@22\" hidden=\"true\"><style name=\"icon\"/></lv_image>\n"
+    "    <lv_label text=\"$title\" flex_grow=\"1\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_33[] =
     "<!-- Top bar: optional back button, title, and live status (nodes online, unread messages, time). -->\n"
     "<component>\n"
     "  <api>\n"
@@ -767,7 +1256,7 @@ static const char data_22[] =
     "    <lv_label bind_text=\"time_text\" style_text_font=\"font_large\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_23[] =
+static const char data_34[] =
     "<!-- State indicator of an int subject: 0 = off (grey), 1 = pending (yellow), 2 = ok (green). -->\n"
     "<component>\n"
     "  <api>\n"
@@ -779,7 +1268,7 @@ static const char data_23[] =
     "    <bind_style name=\"dot_ok\" subject=\"$subject\" ref_value=\"2\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_24[] =
+static const char data_35[] =
     "<!-- Tapback popup over the whole screen; touching outside of \"tapback_bar\" closes it. -->\n"
     "<component>\n"
     "  <view extends=\"lv_obj\" width=\"100%\" height=\"100%\" floating=\"true\" scrollable=\"false\">\n"
@@ -825,7 +1314,23 @@ static const char data_24[] =
     "    </lv_obj>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_25[] =
+static const char data_36[] =
+    "<!-- One hop of a trace route: node, name and the SNR it measured. -->\n"
+    "<component>\n"
+    "  <view extends=\"lv_obj\" width=\"100%\" height=\"36\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "        style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "    <style name=\"box\"/>\n"
+    "    <lv_obj name=\"hop_chip\" width=\"content\" height=\"28\" flex_flow=\"row\" scrollable=\"false\" clickable=\"false\"\n"
+    "            style_min_width=\"60\" style_pad_left=\"6\" style_pad_right=\"6\" style_flex_main_place=\"center\"\n"
+    "            style_flex_cross_place=\"center\" style_flex_track_place=\"center\">\n"
+    "      <style name=\"node_chip\"/>\n"
+    "      <lv_label name=\"hop_short\" style_text_font=\"font_small\"/>\n"
+    "    </lv_obj>\n"
+    "    <lv_label name=\"hop_name\" flex_grow=\"1\" long_mode=\"dots\"/>\n"
+    "    <lv_label name=\"hop_snr\" style_text_color=\"#text_muted\" style_text_font=\"font_small\"/>\n"
+    "  </view>\n"
+    "</component>\n";
+static const char data_37[] =
     "<!-- On-screen keyboard; its fixed height lets \"keyboard_panel\" slide it in from below. -->\n"
     "<component>\n"
     "  <view extends=\"lv_keyboard\" width=\"100%\" height=\"270\" align=\"top_mid\">\n"
@@ -835,58 +1340,76 @@ static const char data_25[] =
     "    <style name=\"keyboard_key_special\" selector=\"items|checked\"/>\n"
     "  </view>\n"
     "</component>\n";
-static const char data_26[] =
+static const char data_38[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
     "<path d=\"M12 3.5L22 20.5L2 20.5Z\" stroke=\"#000000\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"
     "<path d=\"M12 9.5L12 14M12 17.4L12 17.5\" stroke=\"#000000\" stroke-width=\"2.6\" stroke-linecap=\"round\"/>\n"
     "</svg>\n";
-static const char data_27[] =
+static const char data_39[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"-128 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M31.7 239l136-136c9.4-9.4 24.6-9.4 33.9 0l22.6 22.6c9.4 9.4 9.4 24.6 0 33.9L127.9 256l96.4 96.4c9.4 9.4 9.4 24.6 0 33.9L201.7 409c-9.4 9.4-24.6 9.4-33.9 0l-136-136c-9.5-9.4-9.5-24.6-.1-34z\"/></svg>";
-static const char data_28[] =
+static const char data_40[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M149.333 56v80c0 13.255-10.745 24-24 24H24c-13.255 0-24-10.745-24-24V56c0-13.255 10.745-24 24-24h101.333c13.255 0 24 10.745 24 24zm181.334 240v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm32-240v80c0 13.255 10.745 24 24 24H488c13.255 0 24-10.745 24-24V56c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24zm-32 80V56c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.256 0 24.001-10.745 24.001-24zm-205.334 56H24c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24zM0 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H24c-13.255 0-24 10.745-24 24zm386.667-56H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zm0 160H488c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H386.667c-13.255 0-24 10.745-24 24v80c0 13.255 10.745 24 24 24zM181.333 376v80c0 13.255 10.745 24 24 24h101.333c13.255 0 24-10.745 24-24v-80c0-13.255-10.745-24-24-24H205.333c-13.255 0-24 10.745-24 24z\"/></svg>";
-static const char data_29[] =
+static const char data_41[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M9.00195 17H5.60636C4.34793 17 3.71872 17 3.58633 16.9023C3.4376 16.7925 3.40126 16.7277 3.38515 16.5436C3.37082 16.3797 3.75646 15.7486 4.52776 14.4866C5.32411 13.1835 6.00031 11.2862 6.00031 8.6C6.00031 7.11479 6.63245 5.69041 7.75766 4.6402C8.88288 3.59 10.409 3 12.0003 3C13.5916 3 15.1177 3.59 16.2429 4.6402C17.3682 5.69041 18.0003 7.11479 18.0003 8.6C18.0003 11.2862 18.6765 13.1835 19.4729 14.4866C20.2441 15.7486 20.6298 16.3797 20.6155 16.5436C20.5994 16.7277 20.563 16.7925 20.4143 16.9023C20.2819 17 19.6527 17 18.3943 17H15.0003M9.00195 17L9.00031 18C9.00031 19.6569 10.3435 21 12.0003 21C13.6572 21 15.0003 19.6569 15.0003 18V17M9.00195 17H15.0003\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_30[] =
+static const char data_42[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M3 3L21 21M9.37747 3.56325C10.1871 3.19604 11.0827 3 12 3C13.5913 3 15.1174 3.59 16.2426 4.6402C17.3679 5.69041 18 7.11479 18 8.6C18 10.3566 18.2892 11.7759 18.712 12.9122M17 17H15M6.45339 6.46451C6.15686 7.13542 6 7.86016 6 8.6C6 11.2862 5.3238 13.1835 4.52745 14.4866C3.75616 15.7486 3.37051 16.3797 3.38485 16.5436C3.40095 16.7277 3.43729 16.7925 3.58603 16.9023C3.71841 17 4.34762 17 5.60605 17H9M9 17V18C9 19.6569 10.3431 21 12 21C13.6569 21 15 19.6569 15 18V17M9 17H15\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_31[] =
+static const char data_43[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M332.8 320h38.4c6.4 0 12.8-6.4 12.8-12.8V172.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v134.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V76.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v230.4c0 6.4 6.4 12.8 12.8 12.8zm-288 0h38.4c6.4 0 12.8-6.4 12.8-12.8v-70.4c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v70.4c0 6.4 6.4 12.8 12.8 12.8zm96 0h38.4c6.4 0 12.8-6.4 12.8-12.8V108.8c0-6.4-6.4-12.8-12.8-12.8h-38.4c-6.4 0-12.8 6.4-12.8 12.8v198.4c0 6.4 6.4 12.8 12.8 12.8zM496 384H64V80c0-8.84-7.16-16-16-16H16C7.16 64 0 71.16 0 80v336c0 17.67 14.33 32 32 32h464c8.84 0 16-7.16 16-16v-32c0-8.84-7.16-16-16-16z\"/></svg>";
-static const char data_32[] =
+static const char data_44[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
     "<path d=\"M5 12.5L10 17.5L19 7\" stroke=\"#000000\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"
     "</svg>\n";
-static const char data_33[] =
+static const char data_45[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
     "<path d=\"M1.5 12.5L6.5 17.5L15.5 7M11.5 16L13 17.5L22.5 7\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"
     "</svg>\n";
-static const char data_34[] =
+static const char data_46[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M4 4L20 4L20 20L4 20Z\" stroke=\"#000000\" stroke-width=\"2.2\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_47[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M4 4L20 4L20 20L4 20Z\" stroke=\"#000000\" stroke-width=\"2.6\" stroke-linejoin=\"round\"/>\n"
+    "<path d=\"M7.5 12.2L10.7 15.4L16.6 8.8\" stroke=\"#000000\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_48[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M6.5 6.5L17.5 6.5L17.5 17.5L6.5 17.5Z\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linejoin=\"round\"/>\n"
+    "<path d=\"M9.5 2.5L9.5 6M14.5 2.5L14.5 6M9.5 18L9.5 21.5M14.5 18L14.5 21.5M2.5 9.5L6 9.5M2.5 14.5L6 14.5M18 9.5L21.5 9.5M18 14.5L21.5 14.5\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n"
+    "</svg>\n";
+static const char data_49[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
     "<circle cx=\"12\" cy=\"12\" r=\"9\" stroke=\"#000000\" stroke-width=\"2.4\"/>\n"
     "<path d=\"M12 7L12 12.5L15.5 14.5\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n"
     "</svg>\n";
-static const char data_35[] =
+static const char data_50[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<path d=\"M7 19L17.5 19C19.7 19 21.5 17.3 21.5 15.1C21.5 13 19.9 11.4 17.9 11.1C17.4 8.2 14.9 6 11.9 6C9.2 6 6.9 7.7 6.1 10.2C4 10.7 2.5 12.4 2.5 14.6C2.5 17 4.5 19 7 19Z\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_51[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M512.1 191l-8.2 14.3c-3 5.3-9.4 7.5-15.1 5.4-11.8-4.4-22.6-10.7-32.1-18.6-4.6-3.8-5.8-10.5-2.8-15.7l8.2-14.3c-6.9-8-12.3-17.3-15.9-27.4h-16.5c-6 0-11.2-4.3-12.2-10.3-2-12-2.1-24.6 0-37.1 1-6 6.2-10.4 12.2-10.4h16.5c3.6-10.1 9-19.4 15.9-27.4l-8.2-14.3c-3-5.2-1.9-11.9 2.8-15.7 9.5-7.9 20.4-14.2 32.1-18.6 5.7-2.1 12.1.1 15.1 5.4l8.2 14.3c10.5-1.9 21.2-1.9 31.7 0L552 6.3c3-5.3 9.4-7.5 15.1-5.4 11.8 4.4 22.6 10.7 32.1 18.6 4.6 3.8 5.8 10.5 2.8 15.7l-8.2 14.3c6.9 8 12.3 17.3 15.9 27.4h16.5c6 0 11.2 4.3 12.2 10.3 2 12 2.1 24.6 0 37.1-1 6-6.2 10.4-12.2 10.4h-16.5c-3.6 10.1-9 19.4-15.9 27.4l8.2 14.3c3 5.2 1.9 11.9-2.8 15.7-9.5 7.9-20.4 14.2-32.1 18.6-5.7 2.1-12.1-.1-15.1-5.4l-8.2-14.3c-10.4 1.9-21.2 1.9-31.7 0zm-10.5-58.8c38.5 29.6 82.4-14.3 52.8-52.8-38.5-29.7-82.4 14.3-52.8 52.8zM386.3 286.1l33.7 16.8c10.1 5.8 14.5 18.1 10.5 29.1-8.9 24.2-26.4 46.4-42.6 65.8-7.4 8.9-20.2 11.1-30.3 5.3l-29.1-16.8c-16 13.7-34.6 24.6-54.9 31.7v33.6c0 11.6-8.3 21.6-19.7 23.6-24.6 4.2-50.4 4.4-75.9 0-11.5-2-20-11.9-20-23.6V418c-20.3-7.2-38.9-18-54.9-31.7L74 403c-10 5.8-22.9 3.6-30.3-5.3-16.2-19.4-33.3-41.6-42.2-65.7-4-10.9.4-23.2 10.5-29.1l33.3-16.8c-3.9-20.9-3.9-42.4 0-63.4L12 205.8c-10.1-5.8-14.6-18.1-10.5-29 8.9-24.2 26-46.4 42.2-65.8 7.4-8.9 20.2-11.1 30.3-5.3l29.1 16.8c16-13.7 34.6-24.6 54.9-31.7V57.1c0-11.5 8.2-21.5 19.6-23.5 24.6-4.2 50.5-4.4 76-.1 11.5 2 20 11.9 20 23.6v33.6c20.3 7.2 38.9 18 54.9 31.7l29.1-16.8c10-5.8 22.9-3.6 30.3 5.3 16.2 19.4 33.2 41.6 42.1 65.8 4 10.9.1 23.2-10 29.1l-33.7 16.8c3.9 21 3.9 42.5 0 63.5zm-117.6 21.1c59.2-77-28.7-164.9-105.7-105.7-59.2 77 28.7 164.9 105.7 105.7zm243.4 182.7l-8.2 14.3c-3 5.3-9.4 7.5-15.1 5.4-11.8-4.4-22.6-10.7-32.1-18.6-4.6-3.8-5.8-10.5-2.8-15.7l8.2-14.3c-6.9-8-12.3-17.3-15.9-27.4h-16.5c-6 0-11.2-4.3-12.2-10.3-2-12-2.1-24.6 0-37.1 1-6 6.2-10.4 12.2-10.4h16.5c3.6-10.1 9-19.4 15.9-27.4l-8.2-14.3c-3-5.2-1.9-11.9 2.8-15.7 9.5-7.9 20.4-14.2 32.1-18.6 5.7-2.1 12.1.1 15.1 5.4l8.2 14.3c10.5-1.9 21.2-1.9 31.7 0l8.2-14.3c3-5.3 9.4-7.5 15.1-5.4 11.8 4.4 22.6 10.7 32.1 18.6 4.6 3.8 5.8 10.5 2.8 15.7l-8.2 14.3c6.9 8 12.3 17.3 15.9 27.4h16.5c6 0 11.2 4.3 12.2 10.3 2 12 2.1 24.6 0 37.1-1 6-6.2 10.4-12.2 10.4h-16.5c-3.6 10.1-9 19.4-15.9 27.4l8.2 14.3c3 5.2 1.9 11.9-2.8 15.7-9.5 7.9-20.4 14.2-32.1 18.6-5.7 2.1-12.1-.1-15.1-5.4l-8.2-14.3c-10.4 1.9-21.2 1.9-31.7 0zM501.6 431c38.5 29.6 82.4-14.3 52.8-52.8-38.5-29.6-82.4 14.3-52.8 52.8z\"/></svg>";
-static const char data_36[] =
+static const char data_52[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M256 32C114.6 32 0 125.1 0 240c0 49.6 21.4 95 57 130.7C44.5 421.1 2.7 466 2.2 466.5c-2.2 2.3-2.8 5.7-1.5 8.7S4.8 480 8 480c66.3 0 116-31.8 140.6-51.4 32.7 12.3 69 19.4 107.4 19.4 141.4 0 256-93.1 256-208S397.4 32 256 32zM128 272c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32zm128 0c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32zm128 0c-17.7 0-32-14.3-32-32s14.3-32 32-32 32 14.3 32 32-14.3 32-32 32z\"/></svg>";
-static const char data_37[] =
+static const char data_53[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M416 192c0-88.4-93.1-160-208-160S0 103.6 0 192c0 34.3 14.1 65.9 38 92-13.4 30.2-35.5 54.2-35.8 54.5-2.2 2.3-2.8 5.7-1.5 8.7S4.8 352 8 352c36.6 0 66.9-12.3 88.7-25 32.2 15.7 70.3 25 111.3 25 114.9 0 208-71.6 208-160zm122 220c23.9-26 38-57.7 38-92 0-66.9-53.5-124.2-129.3-148.1.9 6.6 1.3 13.3 1.3 20.1 0 105.9-107.7 192-240 192-10.8 0-21.3-.8-31.7-1.9C207.8 439.6 281.8 480 368 480c41 0 79.1-9.2 111.3-25 21.8 12.7 52.1 25 88.7 25 3.2 0 6.1-1.9 7.3-4.8 1.3-2.9.7-6.3-1.5-8.7-.3-.3-22.4-24.2-35.8-54.5z\"/></svg>";
-static const char data_38[] =
+static const char data_54[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M12 7V12L14.5 13.5M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_39[] =
+static const char data_55[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"icon icon-tabler icon-tabler-device-sd-card\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" stroke-width=\"2\" stroke=\"currentColor\" fill=\"none\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n"
     "  <path stroke=\"none\" d=\"M0 0h24v24H0z\" fill=\"none\"/>\n"
     "  <path d=\"M7 21h10a2 2 0 0 0 2 -2v-14a2 2 0 0 0 -2 -2h-6.172a2 2 0 0 0 -1.414 .586l-3.828 3.828a2 2 0 0 0 -.586 1.414v10.172a2 2 0 0 0 2 2z\" />\n"
@@ -896,42 +1419,88 @@ static const char data_39[] =
     "</svg>\n"
     "\n"
     "\n";
-static const char data_40[] =
+static const char data_56[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M502.3 190.8c3.9-3.1 9.7-.2 9.7 4.7V400c0 26.5-21.5 48-48 48H48c-26.5 0-48-21.5-48-48V195.6c0-5 5.7-7.8 9.7-4.7 22.4 17.4 52.1 39.5 154.1 113.6 21.1 15.4 56.7 47.8 92.2 47.6 35.7.3 72-32.8 92.3-47.6 102-74.1 131.6-96.3 154-113.7zM256 320c23.2.4 56.6-29.2 73.4-41.4 132.7-96.3 142.8-104.7 173.4-128.7 5.8-4.5 9.2-11.5 9.2-18.9v-19c0-26.5-21.5-48-48-48H48C21.5 64 0 85.5 0 112v19c0 7.4 3.4 14.3 9.2 18.9 30.6 23.9 40.7 32.4 173.4 128.7 16.8 12.2 50.2 41.8 73.4 41.4z\"/></svg>";
-static const char data_41[] =
+static const char data_57[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M9.5 3.5L7 20.5M17 3.5L14.5 20.5M4.5 8.5L20.5 8.5M3.5 15.5L19.5 15.5\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
+    "</svg>\n";
+static const char data_58[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M256 32C114.52 32 0 146.496 0 288v48a32 32 0 0 0 17.689 28.622l14.383 7.191C34.083 431.903 83.421 480 144 480h24c13.255 0 24-10.745 24-24V280c0-13.255-10.745-24-24-24h-24c-31.342 0-59.671 12.879-80 33.627V288c0-105.869 86.131-192 192-192s192 86.131 192 192v1.627C427.671 268.879 399.342 256 368 256h-24c-13.255 0-24 10.745-24 24v176c0 13.255 10.745 24 24 24h24c60.579 0 109.917-48.098 111.928-108.187l14.382-7.191A32 32 0 0 0 512 336v-48c0-141.479-114.496-256-256-256z\"/></svg>";
-static const char data_42[] =
+static const char data_59[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M280.37 148.26L96 300.11V464a16 16 0 0 0 16 16l112.06-.29a16 16 0 0 0 15.92-16V368a16 16 0 0 1 16-16h64a16 16 0 0 1 16 16v95.64a16 16 0 0 0 16 16.05L464 480a16 16 0 0 0 16-16V300L295.67 148.26a12.19 12.19 0 0 0-15.3 0zM571.6 251.47L488 182.56V44.05a12 12 0 0 0-12-12h-56a12 12 0 0 0-12 12v72.61L318.47 43a48 48 0 0 0-61 0L4.34 251.47a12 12 0 0 0-1.6 16.9l25.5 31A12 12 0 0 0 45.15 301l235.22-193.74a12.19 12.19 0 0 1 15.3 0L530.9 301a12 12 0 0 0 16.9-1.6l25.5-31a12 12 0 0 0-1.7-16.93z\"/></svg>";
-static const char data_43[] =
+static const char data_60[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"12\" cy=\"12\" r=\"9\" stroke=\"#000000\" stroke-width=\"2.4\"/>\n"
+    "<path d=\"M7.5 12L16.5 12\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
+    "</svg>\n";
+static const char data_61[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M19 12C19 15.866 15.866 19 12 19M19 12C19 8.13401 15.866 5 12 5M19 12H21M12 19C8.13401 19 5 15.866 5 12M12 19V21M5 12C5 8.13401 8.13401 5 12 5M5 12H3M12 5V3M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_44[] =
+static const char data_62[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
     "<path d=\"M8 11L8 8C8 5.8 9.8 4 12 4C14.2 4 16 5.8 16 8L16 11\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
     "<path d=\"M6 11L18 11L18 21L6 21Z\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n"
     "</svg>\n";
-static const char data_45[] =
+static const char data_63[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M8 11L8 8C8 5.8 9.8 4 12 4C13.9 4 15.5 5.3 15.9 7.1\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
+    "<path d=\"M6 11L18 11L18 21L6 21Z\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_64[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M288 0c-69.59 0-126 56.41-126 126 0 56.26 82.35 158.8 113.9 196.02 6.39 7.54 17.82 7.54 24.2 0C331.65 284.8 414 182.26 414 126 414 56.41 357.59 0 288 0zm0 168c-23.2 0-42-18.8-42-42s18.8-42 42-42 42 18.8 42 42-18.8 42-42 42zM20.12 215.95A32.006 32.006 0 0 0 0 245.66v250.32c0 11.32 11.43 19.06 21.94 14.86L160 448V214.92c-8.84-15.98-16.07-31.54-21.25-46.42L20.12 215.95zM288 359.67c-14.07 0-27.38-6.18-36.51-16.96-19.66-23.2-40.57-49.62-59.49-76.72v182l192 64V266c-18.92 27.09-39.82 53.52-59.49 76.72-9.13 10.77-22.44 16.95-36.51 16.95zm266.06-198.51L416 224v288l139.88-55.95A31.996 31.996 0 0 0 576 426.34V176.02c0-11.32-11.43-19.06-21.94-14.86z\"/></svg>";
-static const char data_46[] =
+static const char data_65[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<circle cx=\"12\" cy=\"5\" r=\"2.2\" fill=\"#000000\"/>\n"
+    "<circle cx=\"12\" cy=\"12\" r=\"2.2\" fill=\"#000000\"/>\n"
+    "<circle cx=\"12\" cy=\"19\" r=\"2.2\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_66[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<path d=\"M2 20L9 8L13 14.5L15.5 11L22 20Z\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_67[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M640 264v-16c0-8.84-7.16-16-16-16H344v-40h72c17.67 0 32-14.33 32-32V32c0-17.67-14.33-32-32-32H224c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h72v40H16c-8.84 0-16 7.16-16 16v16c0 8.84 7.16 16 16 16h104v40H64c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h160c17.67 0 32-14.33 32-32V352c0-17.67-14.33-32-32-32h-56v-40h304v40h-56c-17.67 0-32 14.33-32 32v128c0 17.67 14.33 32 32 32h160c17.67 0 32-14.33 32-32V352c0-17.67-14.33-32-32-32h-56v-40h104c8.84 0 16-7.16 16-16zM256 128V64h128v64H256zm-64 320H96v-64h96v64zm352 0h-96v-64h96v64z\"/></svg>";
-static const char data_47[] =
+static const char data_68[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<path d=\"M3.5 20.5L4.7 15.6L14.9 5.4L18.6 9.1L8.4 19.3Z\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/>\n"
+    "<path d=\"M16.3 4L17.6 2.7C18.3 2 19.4 2 20.1 2.7L21.3 3.9C22 4.6 22 5.7 21.3 6.4L20 7.7Z\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_69[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 16 16\" xmlns=\"http://www.w3.org/2000/svg\" fill=\"#000000\" class=\"bi bi-people-fill\">\n"
     "  <path d=\"M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1H7zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6z\"/>\n"
     "  <path fill-rule=\"evenodd\" d=\"M5.216 14A2.238 2.238 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.325 6.325 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1h4.216z\"/>\n"
     "  <path d=\"M4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z\"/>\n"
     "</svg>";
-static const char data_48[] =
+static const char data_70[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M9 3L9 8M15 3L15 8M12 17L12 21\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
+    "<path d=\"M6 8L18 8L18 11C18 14.3 15.3 17 12 17C8.7 17 6 14.3 6 11Z\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_71[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M400 54.1c63 45 104 118.6 104 201.9 0 136.8-110.8 247.7-247.5 248C120 504.3 8.2 393 8 256.4 7.9 173.1 48.9 99.3 111.8 54.2c11.7-8.3 28-4.8 35 7.7L162.6 90c5.9 10.5 3.1 23.8-6.6 31-41.5 30.8-68 79.6-68 134.9-.1 92.3 74.5 168.1 168 168.1 91.6 0 168.6-74.2 168-169.1-.3-51.8-24.7-101.8-68.1-134-9.7-7.2-12.4-20.5-6.5-30.9l15.8-28.1c7-12.4 23.2-16.1 34.8-7.8zM296 264V24c0-13.3-10.7-24-24-24h-32c-13.3 0-24 10.7-24 24v240c0 13.3 10.7 24 24 24h32c13.3 0 24-10.7 24-24z\"/></svg>";
-static const char data_49[] =
+static const char data_72[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
+    "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M21,2H15a1,1,0,0,0-1,1V9a1,1,0,0,0,1,1h1v2h2V10h2v2h2V3A1,1,0,0,0,21,2ZM18,8H16V4h4V8ZM3,10H9a1,1,0,0,0,1-1V3A1,1,0,0,0,9,2H3A1,1,0,0,0,2,3V9A1,1,0,0,0,3,10ZM4,4H8V8H4ZM5,16v2H3V16ZM3,20H5v2H3Zm4-2v2H5V18Zm0-2H5V14H7V12H9v4ZM5,12v2H3V12Zm9,3v1H13V14H11v4h3v3a1,1,0,0,0,1,1h6a1,1,0,0,0,1-1V15a1,1,0,0,0-1-1H16V12H14Zm6,1v4H16V16ZM9,18h2v2h1v2H7V20H9ZM13,6H11V4h2ZM11,8h2v4H11ZM5,5H7V7H5ZM17,5h2V7H17Zm2,14H17V17h2Z\"/></svg>";
+static const char data_73[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"12\" cy=\"12\" r=\"9\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "</svg>\n";
+static const char data_74[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"12\" cy=\"12\" r=\"9\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "<circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_75[] =
     "<svg height=\"800px\" width=\"800px\" version=\"1.1\" id=\"Capa_1\" xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" viewBox=\"0 0 265.523 265.523\" xml:space=\"preserve\">\n"
     "  <path style=\"fill:#000002;\" d=\"M200.865,212.808H64.882c-12.407,0-22.5-10.093-22.5-22.5V74.917\015\n"
     "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-12.407,10.093-22.5,22.5-22.5h135.982c12.407,0,22.5,10.093,22.5,22.5v115.392\015\n"
@@ -981,34 +1550,74 @@ static const char data_49[] =
     "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011c0-4.142,3.358-7.5,7.5-7.5c4.142,0,7.5,3.358,7.5,7.5v42.159\015\n"
     "\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011\011C196.391,252.753,193.033,256.111,188.891,256.111z\"/>\n"
     "</svg>\n";
-static const char data_50[] =
+static const char data_76[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"5.5\" cy=\"18.5\" r=\"2.8\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "<circle cx=\"18.5\" cy=\"5.5\" r=\"2.8\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "<path d=\"M8.5 18.5L16 18.5C17.9 18.5 19.5 17.1 19.5 15.2C19.5 13.4 17.9 12 16 12L8 12C6.1 12 4.5 10.6 4.5 8.8C4.5 6.9 6.1 5.5 8 5.5L15.5 5.5\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n"
+    "</svg>\n";
+static const char data_77[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><path d=\"M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z\"/></svg>\n";
-static const char data_51[] =
+static const char data_78[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><circle cx=\"12\" cy=\"12\" r=\"5\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\"/><rect x=\"11\" y=\"19\" width=\"2\" height=\"4\" rx=\"1\"/><rect x=\"1\" y=\"11\" width=\"4\" height=\"2\" rx=\"1\"/><rect x=\"19\" y=\"11\" width=\"4\" height=\"2\" rx=\"1\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(45 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(135 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(225 12 12)\"/><rect x=\"11\" y=\"1\" width=\"2\" height=\"4\" rx=\"1\" transform=\"rotate(315 12 12)\"/></svg>\n";
-static const char data_52[] =
+static const char data_79[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"#000000\"><path fill-rule=\"evenodd\" d=\"M12 5C6.5 5 2.4 9.2 1 12c1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8z\"/><circle cx=\"12\" cy=\"12\" r=\"2\"/></svg>\n";
-static const char data_53[] =
+static const char data_80[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"10.5\" cy=\"10.5\" r=\"6.5\" stroke=\"#000000\" stroke-width=\"2.2\"/>\n"
+    "<path d=\"M15.5 15.5L20.5 20.5\" stroke=\"#000000\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>\n"
+    "</svg>\n";
+static const char data_81[] =
     "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
     "<path d=\"M3 3.2L22 12L3 20.8L3 14L15 12L3 10Z\" fill=\"#000000\"/>\n"
     "</svg>\n";
-static const char data_54[] =
+static const char data_82[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -64 640 640\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M128 352H32c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32zm-24-80h192v48h48v-48h192v48h48v-57.59c0-21.17-17.23-38.41-38.41-38.41H344v-64h40c17.67 0 32-14.33 32-32V32c0-17.67-14.33-32-32-32H256c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h40v64H94.41C73.23 224 56 241.23 56 262.41V320h48v-48zm264 80h-96c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32zm240 0h-96c-17.67 0-32 14.33-32 32v96c0 17.67 14.33 32 32 32h96c17.67 0 32-14.33 32-32v-96c0-17.67-14.33-32-32-32z\"/></svg>";
-static const char data_55[] =
+static const char data_83[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M3.5 7L13 7M19.5 7L20.5 7M3.5 17L4.5 17M11 17L20.5 17\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n"
+    "<circle cx=\"16.2\" cy=\"7\" r=\"2.6\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "<circle cx=\"7.8\" cy=\"17\" r=\"2.6\" stroke=\"#000000\" stroke-width=\"2\"/>\n"
+    "</svg>\n";
+static const char data_84[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<path d=\"M12 2.8L14.8 8.6L21.2 9.4L16.5 13.8L17.7 20.2L12 17.1L6.3 20.2L7.5 13.8L2.8 9.4L9.2 8.6Z\" fill=\"#000000\" stroke=\"#000000\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_85[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<path d=\"M12 3.5L14.6 9L20.5 9.7L16.1 13.8L17.3 19.7L12 16.8L6.7 19.7L7.9 13.8L3.5 9.7L9.4 9Z\" stroke=\"#000000\" stroke-width=\"2\" stroke-linejoin=\"round\"/>\n"
+    "</svg>\n";
+static const char data_86[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M501.1 395.7L384 278.6c-23.1-23.1-57.6-27.6-85.4-13.9L192 158.1V96L64 0 0 64l96 128h62.1l106.6 106.6c-13.6 27.8-9.2 62.3 13.9 85.4l117.1 117.1c14.6 14.6 38.2 14.6 52.7 0l52.7-52.7c14.5-14.6 14.5-38.2 0-52.7zM331.7 225c28.3 0 54.9 11 74.9 31l19.4 19.4c15.8-6.9 30.8-16.5 43.8-29.5 37.1-37.1 49.7-89.3 37.9-136.7-2.2-9-13.5-12.1-20.1-5.5l-74.4 74.4-67.9-11.3L334 98.9l74.4-74.4c6.6-6.6 3.4-17.9-5.7-20.2-47.4-11.7-99.6.9-136.6 37.9-28.5 28.5-41.9 66.1-41.2 103.6l82.1 82.1c8.1-1.9 16.5-2.9 24.7-2.9zm-103.9 82l-56.7-56.7L18.7 402.8c-25 25-25 65.5 0 90.5s65.5 25 90.5 0l123.6-123.6c-7.6-19.9-9.9-41.6-5-62.7zM64 472c-13.2 0-24-10.8-24-24 0-13.3 10.7-24 24-24s24 10.7 24 24c0 13.2-10.7 24-24 24z\"/></svg>";
-static const char data_56[] =
+static const char data_87[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M16.2429 5.75732C18.586 8.10047 18.586 11.8995 16.2429 14.2426M7.75758 14.2426C5.41443 11.8995 5.41443 8.10047 7.75758 5.75732M4.92893 17.0711C1.02369 13.1658 1.02369 6.8342 4.92893 2.92896M19.0715 2.92896C22.9768 6.8342 22.9768 13.1658 19.0715 17.0711M12.0002 12C13.1048 12 14.0002 11.1046 14.0002 10C14.0002 8.89543 13.1048 8 12.0002 8C10.8957 8 10.0002 8.89543 10.0002 10C10.0002 11.1046 10.8957 12 12.0002 12ZM12.0002 12V21\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\015\n"
     "</svg>";
-static const char data_57[] =
+static const char data_88[] =
+    "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
+    "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"-32 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M32 464a48 48 0 0 0 48 48h288a48 48 0 0 0 48-48V128H32zm272-256a16 16 0 0 1 32 0v224a16 16 0 0 1-32 0zm-96 0a16 16 0 0 1 32 0v224a16 16 0 0 1-32 0zm-96 0a16 16 0 0 1 32 0v224a16 16 0 0 1-32 0zM432 32H312l-9.4-18.7A24 24 0 0 0 281.1 0H166.8a23.72 23.72 0 0 0-21.4 13.3L136 32H16A16 16 0 0 0 0 48v32a16 16 0 0 0 16 16h416a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16z\"/></svg>";
+static const char data_89[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\">\n"
+    "<circle cx=\"12\" cy=\"7.5\" r=\"4.5\" fill=\"#000000\"/>\n"
+    "<path d=\"M4 21C4 16.6 7.6 14 12 14C16.4 14 20 16.6 20 21Z\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_90[] =
+    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\">\n"
+    "<circle cx=\"9\" cy=\"8\" r=\"4\" fill=\"#000000\"/>\n"
+    "<path d=\"M2 21C2 16.9 5.1 14 9 14C12.9 14 16 16.9 16 21Z\" fill=\"#000000\"/>\n"
+    "<path d=\"M16 6.8C16 5.5 17.1 4.5 18.5 4.5C19.9 4.5 21 5.5 21 6.8C21 8.6 18.5 8.7 18.5 11\" stroke=\"#000000\" stroke-width=\"2\" stroke-linecap=\"round\"/>\n"
+    "<circle cx=\"18.5\" cy=\"14.5\" r=\"1.3\" fill=\"#000000\"/>\n"
+    "</svg>\n";
+static const char data_91[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 0 512 512\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97zM461.64 256l45.64-45.64c6.3-6.3 6.3-16.52 0-22.82l-22.82-22.82c-6.3-6.3-16.52-6.3-22.82 0L416 210.36l-45.64-45.64c-6.3-6.3-16.52-6.3-22.82 0l-22.82 22.82c-6.3 6.3-6.3 16.52 0 22.82L370.36 256l-45.63 45.63c-6.3 6.3-6.3 16.52 0 22.82l22.82 22.82c6.3 6.3 16.52 6.3 22.82 0L416 301.64l45.64 45.64c6.3 6.3 16.52 6.3 22.82 0l22.82-22.82c6.3-6.3 6.3-16.52 0-22.82L461.64 256z\"/></svg>";
-static const char data_58[] =
+static const char data_92[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\n"
     "<svg fill=\"#000000\" width=\"800px\" height=\"800px\" viewBox=\"0 -32 576 576\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M215.03 71.05L126.06 160H24c-13.26 0-24 10.74-24 24v144c0 13.25 10.74 24 24 24h102.06l88.97 88.95c15.03 15.03 40.97 4.47 40.97-16.97V88.02c0-21.46-25.96-31.98-40.97-16.97zm233.32-51.08c-11.17-7.33-26.18-4.24-33.51 6.95-7.34 11.17-4.22 26.18 6.95 33.51 66.27 43.49 105.82 116.6 105.82 195.58 0 78.98-39.55 152.09-105.82 195.58-11.17 7.32-14.29 22.34-6.95 33.5 7.04 10.71 21.93 14.56 33.51 6.95C528.27 439.58 576 351.33 576 256S528.27 72.43 448.35 19.97zM480 256c0-63.53-32.06-121.94-85.77-156.24-11.19-7.14-26.03-3.82-33.12 7.46s-3.78 26.21 7.41 33.36C408.27 165.97 432 209.11 432 256s-23.73 90.03-63.48 115.42c-11.19 7.14-14.5 22.07-7.41 33.36 6.51 10.36 21.12 15.14 33.12 7.46C447.94 377.94 480 319.54 480 256zm-141.77-76.87c-11.58-6.33-26.19-2.16-32.61 9.45-6.39 11.61-2.16 26.2 9.45 32.61C327.98 228.28 336 241.63 336 256c0 14.38-8.02 27.72-20.92 34.81-11.61 6.41-15.84 21-9.45 32.61 6.43 11.66 21.05 15.8 32.61 9.45 28.23-15.55 45.77-45 45.77-76.88s-17.54-61.32-45.78-76.86z\"/></svg>";
-static const char data_59[] =
+static const char data_93[] =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><!-- Uploaded to: SVG Repo, www.svgrepo.com, Generator: SVG Repo Mixer Tools -->\015\n"
     "<svg width=\"800px\" height=\"800px\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\">\015\n"
     "<path d=\"M1.33309 8.07433C0.92156 8.44266 0.886539 9.07485 1.25487 9.48638C1.62319 9.89791 2.25539 9.93293 2.66691 9.5646L1.33309 8.07433ZM21.3331 9.5646C21.7446 9.93293 22.3768 9.89791 22.7451 9.48638C23.1135 9.07485 23.0784 8.44266 22.6669 8.07433L21.3331 9.5646ZM12 19C11.4477 19 11 19.4477 11 20C11 20.5523 11.4477 21 12 21V19ZM12.01 21C12.5623 21 13.01 20.5523 13.01 20C13.01 19.4477 12.5623 19 12.01 19V21ZM14.6905 17.04C15.099 17.4116 15.7315 17.3817 16.1031 16.9732C16.4748 16.5646 16.4448 15.9322 16.0363 15.5605L14.6905 17.04ZM18.0539 13.3403C18.4624 13.7119 19.0949 13.682 19.4665 13.2734C19.8381 12.8649 19.8082 12.2324 19.3997 11.8608L18.0539 13.3403ZM7.96372 15.5605C7.55517 15.9322 7.52524 16.5646 7.89687 16.9732C8.2685 17.3817 8.90095 17.4116 9.3095 17.04L7.96372 15.5605ZM4.60034 11.8608C4.19179 12.2324 4.16185 12.8649 4.53348 13.2734C4.90511 13.682 5.53756 13.7119 5.94611 13.3403L4.60034 11.8608ZM2.66691 9.5646C5.14444 7.34716 8.41371 6 12 6V4C7.90275 4 4.16312 5.54138 1.33309 8.07433L2.66691 9.5646ZM12 6C15.5863 6 18.8556 7.34716 21.3331 9.5646L22.6669 8.07433C19.8369 5.54138 16.0972 4 12 4V6ZM12 21H12.01V19H12V21ZM12 16C13.0367 16 13.9793 16.3931 14.6905 17.04L16.0363 15.5605C14.9713 14.5918 13.5536 14 12 14V16ZM12 11C14.3319 11 16.4546 11.8855 18.0539 13.3403L19.3997 11.8608C17.4466 10.0842 14.8487 9 12 9V11ZM9.3095 17.04C10.0207 16.3931 10.9633 16 12 16V14C10.4464 14 9.02872 14.5918 7.96372 15.5605L9.3095 17.04ZM5.94611 13.3403C7.54544 11.8855 9.66815 11 12 11V9C9.15127 9 6.55344 10.0842 4.60034 11.8608L5.94611 13.3403Z\" fill=\"#000000\"/>\015\n"
@@ -1020,60 +1629,94 @@ const ui_bundle_entry_t ui_bundle[] = {
     {"ui/chat_entry.xml", data_2, 1381},
     {"ui/dash_card.xml", data_3, 335},
     {"ui/dash_panel.xml", data_4, 254},
-    {"ui/globals.xml", data_5, 8286},
-    {"ui/info_row.xml", data_6, 622},
-    {"ui/menu_tile.xml", data_7, 775},
-    {"ui/message_separator.xml", data_8, 570},
-    {"ui/node_entry.xml", data_9, 535},
-    {"ui/reaction_chip.xml", data_10, 549},
-    {"ui/received_message.xml", data_11, 1304},
-    {"ui/screen_boot.xml", data_12, 516},
-    {"ui/screen_chats.xml", data_13, 6272},
-    {"ui/screen_clock.xml", data_14, 856},
-    {"ui/screen_dashboard.xml", data_15, 14185},
-    {"ui/screen_generic.xml", data_16, 530},
-    {"ui/screen_groups.xml", data_17, 1216},
-    {"ui/screen_menu.xml", data_18, 1490},
-    {"ui/screen_nodes.xml", data_19, 593},
-    {"ui/screen_settings.xml", data_20, 831},
-    {"ui/sent_message.xml", data_21, 1978},
-    {"ui/status_bar.xml", data_22, 1212},
-    {"ui/status_dot.xml", data_23, 444},
-    {"ui/tapback_menu.xml", data_24, 2068},
-    {"ui/virtual_keyboard.xml", data_25, 411},
-    {"assets/alert.svg", data_26, 323},
-    {"assets/angle-left.svg", data_27, 434},
-    {"assets/apps.svg", data_28, 1438},
-    {"assets/bell.svg", data_29, 985},
-    {"assets/bell-slash.svg", data_30, 798},
-    {"assets/chart-bar.svg", data_31, 905},
-    {"assets/check.svg", data_32, 219},
-    {"assets/check-double.svg", data_33, 247},
-    {"assets/clock.svg", data_34, 290},
-    {"assets/cogs.svg", data_35, 2630},
-    {"assets/comment-dots.svg", data_36, 678},
-    {"assets/comments.svg", data_37, 744},
-    {"assets/dazzle-clock.svg", data_38, 455},
-    {"assets/device-sd-card.svg", data_39, 511},
-    {"assets/envelope.svg", data_40, 707},
-    {"assets/headphones.svg", data_41, 711},
-    {"assets/home.svg", data_42, 730},
-    {"assets/location-crosshairs.svg", data_43, 593},
-    {"assets/lock.svg", data_44, 335},
-    {"assets/map-marked.svg", data_45, 890},
-    {"assets/network-wired.svg", data_46, 787},
-    {"assets/people.svg", data_47, 547},
-    {"assets/power-off.svg", data_48, 706},
-    {"assets/ram-memory.svg", data_49, 4426},
-    {"assets/scheme-dark.svg", data_50, 151},
-    {"assets/scheme-light.svg", data_51, 618},
-    {"assets/scheme-red.svg", data_52, 256},
-    {"assets/send.svg", data_53, 155},
-    {"assets/sitemap.svg", data_54, 827},
-    {"assets/tools.svg", data_55, 934},
-    {"assets/tower-broadcast.svg", data_56, 751},
-    {"assets/volume-mute.svg", data_57, 782},
-    {"assets/volume-up.svg", data_58, 1223},
-    {"assets/wifi.svg", data_59, 1806},
+    {"ui/detail_field.xml", data_5, 816},
+    {"ui/filter_item.xml", data_6, 749},
+    {"ui/globals.xml", data_7, 12024},
+    {"ui/info_row.xml", data_8, 622},
+    {"ui/menu_item.xml", data_9, 668},
+    {"ui/menu_item_danger.xml", data_10, 692},
+    {"ui/menu_tile.xml", data_11, 775},
+    {"ui/message_separator.xml", data_12, 570},
+    {"ui/node_confirm.xml", data_13, 1250},
+    {"ui/node_entry.xml", data_14, 4820},
+    {"ui/node_filter.xml", data_15, 1962},
+    {"ui/node_menu.xml", data_16, 1030},
+    {"ui/node_qr.xml", data_17, 969},
+    {"ui/node_rename.xml", data_18, 2110},
+    {"ui/node_trace.xml", data_19, 1841},
+    {"ui/reaction_chip.xml", data_20, 549},
+    {"ui/received_message.xml", data_21, 1304},
+    {"ui/screen_boot.xml", data_22, 516},
+    {"ui/screen_chats.xml", data_23, 6272},
+    {"ui/screen_clock.xml", data_24, 856},
+    {"ui/screen_dashboard.xml", data_25, 14185},
+    {"ui/screen_generic.xml", data_26, 530},
+    {"ui/screen_groups.xml", data_27, 1216},
+    {"ui/screen_menu.xml", data_28, 1490},
+    {"ui/screen_nodes.xml", data_29, 8765},
+    {"ui/screen_settings.xml", data_30, 831},
+    {"ui/sent_message.xml", data_31, 1978},
+    {"ui/sort_item.xml", data_32, 726},
+    {"ui/status_bar.xml", data_33, 1212},
+    {"ui/status_dot.xml", data_34, 444},
+    {"ui/tapback_menu.xml", data_35, 2068},
+    {"ui/trace_hop.xml", data_36, 859},
+    {"ui/virtual_keyboard.xml", data_37, 411},
+    {"assets/alert.svg", data_38, 323},
+    {"assets/angle-left.svg", data_39, 434},
+    {"assets/apps.svg", data_40, 1438},
+    {"assets/bell.svg", data_41, 985},
+    {"assets/bell-slash.svg", data_42, 798},
+    {"assets/chart-bar.svg", data_43, 905},
+    {"assets/check.svg", data_44, 219},
+    {"assets/check-double.svg", data_45, 247},
+    {"assets/checkbox-off.svg", data_46, 197},
+    {"assets/checkbox-on.svg", data_47, 321},
+    {"assets/chip.svg", data_48, 411},
+    {"assets/clock.svg", data_49, 290},
+    {"assets/cloud.svg", data_50, 279},
+    {"assets/cogs.svg", data_51, 2630},
+    {"assets/comment-dots.svg", data_52, 678},
+    {"assets/comments.svg", data_53, 744},
+    {"assets/dazzle-clock.svg", data_54, 455},
+    {"assets/device-sd-card.svg", data_55, 511},
+    {"assets/envelope.svg", data_56, 707},
+    {"assets/hash.svg", data_57, 243},
+    {"assets/headphones.svg", data_58, 711},
+    {"assets/home.svg", data_59, 730},
+    {"assets/ignore.svg", data_60, 258},
+    {"assets/location-crosshairs.svg", data_61, 593},
+    {"assets/lock.svg", data_62, 335},
+    {"assets/lock-open.svg", data_63, 335},
+    {"assets/map-marked.svg", data_64, 890},
+    {"assets/more.svg", data_65, 237},
+    {"assets/mountain.svg", data_66, 211},
+    {"assets/network-wired.svg", data_67, 787},
+    {"assets/pencil.svg", data_68, 332},
+    {"assets/people.svg", data_69, 547},
+    {"assets/plug.svg", data_70, 290},
+    {"assets/power-off.svg", data_71, 706},
+    {"assets/qr-code.svg", data_72, 655},
+    {"assets/radio-off.svg", data_73, 169},
+    {"assets/radio-on.svg", data_74, 216},
+    {"assets/ram-memory.svg", data_75, 4426},
+    {"assets/route.svg", data_76, 446},
+    {"assets/scheme-dark.svg", data_77, 151},
+    {"assets/scheme-light.svg", data_78, 618},
+    {"assets/scheme-red.svg", data_79, 256},
+    {"assets/search.svg", data_80, 269},
+    {"assets/send.svg", data_81, 155},
+    {"assets/sitemap.svg", data_82, 827},
+    {"assets/sliders.svg", data_83, 364},
+    {"assets/star.svg", data_84, 267},
+    {"assets/star-outline.svg", data_85, 258},
+    {"assets/tools.svg", data_86, 934},
+    {"assets/tower-broadcast.svg", data_87, 751},
+    {"assets/trash.svg", data_88, 604},
+    {"assets/user.svg", data_89, 217},
+    {"assets/user-unknown.svg", data_90, 425},
+    {"assets/volume-mute.svg", data_91, 782},
+    {"assets/volume-up.svg", data_92, 1223},
+    {"assets/wifi.svg", data_93, 1806},
 };
-const unsigned int ui_bundle_count = 60;
+const unsigned int ui_bundle_count = 94;
