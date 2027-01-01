@@ -75,7 +75,7 @@ class LGFX_ELECROW_P4_70_90_101 : public lgfx::LGFX_Device
 #if defined(USE_FULL_DOUBLE_BUFFER)
             cfg.num_fbs = 2;
 #endif
-            cfg.dpi_freq_mhz = 51;
+            cfg.dpi_freq_mhz = 55;
             cfg.hsync_back_porch = 160;
             cfg.hsync_pulse_width = 70;
             cfg.hsync_front_porch = 160;
