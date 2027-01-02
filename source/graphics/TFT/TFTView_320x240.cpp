@@ -259,18 +259,8 @@ static bool isFocusableInside(const lv_obj_t *obj, const lv_obj_t *ancestor, con
 }
 
 // Bubbled scroll events toggle LV_STATE_SCROLLED on every ancestor up to the screen, and LVGL answers
-// each toggle with a style refresh of the whole object tree, so keep them local. Text areas also jump
-// to the cursor instead of animating the scroll.
-static void textareaScrollEvent(lv_event_t *e)
-{
-    if (lv_event_get_code(e) == LV_EVENT_SCROLL_BEGIN) {
-        lv_anim_t *a = static_cast<lv_anim_t *>(lv_event_get_param(e));
-        if (a)
-            lv_anim_set_duration(a, 0);
-    }
-    lv_event_stop_bubbling(e);
-}
-
+// each toggle with a style refresh of the whole object tree, so keep them local. Text areas use
+// TextareaEditContext::handleScrollEvent, which also makes them jump to the cursor.
 static void containerScrollEvent(lv_event_t *e)
 {
     lv_event_stop_bubbling(e);
@@ -1641,7 +1631,7 @@ void TFTView_320x240::ui_events_init(void)
             // touch hotfix strips EVENT_BUBBLE from main-screen widgets, including text areas; register
             // text areas by type regardless, so their scroll-begin callback still runs
             if (isTextarea || (lv_obj_is_scrollable(obj) && lv_obj_is_event_bubble(obj))) {
-                keepScrollEventsLocal(obj, isTextarea ? textareaScrollEvent : containerScrollEvent);
+                keepScrollEventsLocal(obj, isTextarea ? TextareaEditContext::handleScrollEvent : containerScrollEvent);
             }
             return LV_OBJ_TREE_WALK_NEXT;
         },

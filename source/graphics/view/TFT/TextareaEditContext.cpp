@@ -45,3 +45,16 @@ void TextareaEditContext::handleEvent(lv_event_t *event)
         release(lv_event_get_target_obj(event));
     }
 }
+
+void TextareaEditContext::handleScrollEvent(lv_event_t *event)
+{
+    if (lv_event_get_code(event) == LV_EVENT_SCROLL_BEGIN) {
+        auto *anim = static_cast<lv_anim_t *>(lv_event_get_param(event));
+        if (anim) {
+            lv_anim_set_duration(anim, 0);
+            // LVGL 9.6 leaves a zero-duration animation at its start value unless the path is a step
+            lv_anim_set_path_cb(anim, lv_anim_path_step);
+        }
+    }
+    lv_event_stop_bubbling(event);
+}
