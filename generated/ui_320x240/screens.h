@@ -239,6 +239,8 @@ typedef struct _objects_t {
     lv_obj_t *basic_settings_language_label;
     lv_obj_t *basic_settings_timezone_button;
     lv_obj_t *basic_settings_timezone_label;
+    lv_obj_t *basic_settings_orientation_button;
+    lv_obj_t *basic_settings_orientation_label;
     lv_obj_t *basic_settings_reset_button;
     lv_obj_t *basic_settings_reset_label;
     lv_obj_t *basic_settings_backup_restore_button;
@@ -581,6 +583,12 @@ typedef struct _objects_t {
     lv_obj_t *alert_panel;
     lv_obj_t *alert_label;
     lv_obj_t *keyboard;
+    lv_obj_t *settings_orientation_panel;
+    lv_obj_t *settings_orientation_dropdown;
+    lv_obj_t *obj29;
+    lv_obj_t *obj29__ok_cancel_panel_w;
+    lv_obj_t *obj29__ok_button_w;
+    lv_obj_t *obj29__cancel_button_w;
     lv_obj_t *blank_screen_button;
     lv_obj_t *screen_lock_button_matrix;
     lv_obj_t *lock_screen_digits_label;
