@@ -245,3 +245,95 @@ TEST_CASE("screen wake restores textarea edit context when encoder focus state i
 
     lv_group_delete(group);
 }
+
+namespace
+{
+// the cursor may sit in the text area's right padding, but not outside the widget
+bool cursorIsOnScreen(lv_obj_t *textarea)
+{
+    lv_obj_t *label = lv_textarea_get_label(textarea);
+    lv_point_t letter;
+    lv_label_get_letter_pos(label, lv_textarea_get_cursor_pos(textarea), &letter);
+    lv_area_t text, box;
+    lv_obj_get_coords(label, &text);
+    lv_obj_get_coords(textarea, &box);
+    const int32_t x = text.x1 + letter.x;
+    const int32_t y = text.y1 + letter.y;
+    return x >= box.x1 && x <= box.x2 && y >= box.y1 && y <= box.y2;
+}
+
+void attachScrollHandler(lv_obj_t *textarea)
+{
+    for (auto code : {LV_EVENT_SCROLL_BEGIN, LV_EVENT_SCROLL, LV_EVENT_SCROLL_END})
+        lv_obj_add_event_cb(textarea, TextareaEditContext::handleScrollEvent, code, nullptr);
+}
+
+const char *const longText = "the quick brown fox jumps over the lazy dog and keeps running until it is far away";
+} // namespace
+
+TEST_CASE("one-line textarea scrolls to keep the cursor visible")
+{
+    TextareaFixture f;
+    lv_textarea_set_one_line(f.textarea, true);
+    lv_textarea_set_max_length(f.textarea, 220);
+    lv_obj_set_width(f.textarea, 200);
+    lv_obj_update_layout(f.textarea);
+    attachScrollHandler(f.textarea);
+
+    SUBCASE("physical keyboard")
+    {
+        for (const char *c = longText; *c; c++) {
+            uint32_t key = *c;
+            lv_obj_send_event(f.textarea, LV_EVENT_KEY, &key);
+        }
+    }
+    SUBCASE("on-screen keyboard")
+    {
+        for (const char *c = longText; *c; c++) {
+            const char letter[] = {*c, 0};
+            lv_textarea_add_text(f.textarea, letter);
+        }
+    }
+
+    // no timer has run: the scroll must be immediate, not animated
+    CHECK(lv_obj_get_scroll_x(f.textarea) > 0);
+    CHECK(cursorIsOnScreen(f.textarea));
+    lv_textarea_set_cursor_pos(f.textarea, 0);
+    CHECK(lv_obj_get_scroll_x(f.textarea) == 0);
+    CHECK(cursorIsOnScreen(f.textarea));
+    lv_textarea_set_cursor_pos(f.textarea, LV_TEXTAREA_CURSOR_LAST);
+    CHECK(cursorIsOnScreen(f.textarea));
+}
+
+TEST_CASE("multi-line textarea scrolls to keep the cursor visible")
+{
+    TextareaFixture f;
+    lv_obj_set_size(f.textarea, 100, 50);
+    lv_obj_update_layout(f.textarea);
+    attachScrollHandler(f.textarea);
+
+    lv_textarea_add_text(f.textarea, longText);
+    CHECK(lv_obj_get_scroll_y(f.textarea) > 0);
+    CHECK(cursorIsOnScreen(f.textarea));
+    lv_textarea_set_cursor_pos(f.textarea, 0);
+    CHECK(lv_obj_get_scroll_y(f.textarea) == 0);
+    CHECK(cursorIsOnScreen(f.textarea));
+}
+
+TEST_CASE("textarea scroll events do not bubble to the parent")
+{
+    TextareaFixture f;
+    lv_textarea_set_one_line(f.textarea, true);
+    lv_obj_add_flag(f.textarea, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_set_width(f.textarea, 100);
+    lv_obj_update_layout(f.textarea);
+    attachScrollHandler(f.textarea);
+    uint32_t bubbled = 0;
+    for (auto code : {LV_EVENT_SCROLL_BEGIN, LV_EVENT_SCROLL, LV_EVENT_SCROLL_END})
+        lv_obj_add_event_cb(
+            f.screen, [](lv_event_t *e) { ++*static_cast<uint32_t *>(lv_event_get_user_data(e)); }, code, &bubbled);
+
+    lv_textarea_add_text(f.textarea, longText);
+    lv_textarea_set_cursor_pos(f.textarea, 0);
+    CHECK(bubbled == 0);
+}
